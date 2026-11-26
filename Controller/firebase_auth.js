@@ -353,3 +353,5 @@ exports.signOut = async (req, res) => {
 };
 
 module.exports.phoneFromToken = phoneFromToken;
+// The one session format, shared with the beta password door.
+module.exports.signSession = sign;

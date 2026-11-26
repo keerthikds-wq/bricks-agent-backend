@@ -16,6 +16,13 @@ const fb = require("../Controller/firebase_auth");
 router.post('/firebase', fb.firebaseLogin);
 router.post('/firebase/register', fb.firebaseRegister);
 
+// ── Beta: username + password ───────────────────────────────────────────────
+// See Controller/password_auth.js. Phone numbers given here are unverified and
+// never used to attach anyone to a project.
+const pw = require("../Controller/password_auth");
+router.post('/password/login', pw.passwordLogin);
+router.post('/password/register', pw.passwordRegister);
+
 // Ending a session, unlike starting one, requires already having it.
 const { Auth } = require("../Middleware");
 const attachRole = require("../Middleware/attachRole");

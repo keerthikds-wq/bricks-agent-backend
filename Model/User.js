@@ -15,6 +15,28 @@ const userSchema = new Schema(
             required: true,
             unique:true
         },
+        /**
+         * Beta username + password sign-in (Controller/password_auth.js).
+         * Absent on phone-OTP accounts until an admin sets one with
+         * scripts/beta_account.js. Sparse, so the many accounts without a
+         * username do not collide on the unique index.
+         */
+        username: {
+            type: String,
+            lowercase: true,
+            trim: true,
+            unique: true,
+            sparse: true,
+        },
+        // scrypt$N$r$p$salt$hash — never returned unless asked for.
+        password_hash: { type: String, select: false },
+        /**
+         * false = the phone was typed at password sign-up and nothing proved
+         * the person owns it. Such an account must never be auto-attached to a
+         * project by phone match. Absent on older accounts, which all came in
+         * through a phone OTP.
+         */
+        phone_verified: { type: Boolean },
         pincode: {
             type: String,
             min: 6,

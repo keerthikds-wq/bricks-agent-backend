@@ -42,6 +42,11 @@ const OPEN_BY_DESIGN = new Map([
     // not control. That is strictly more than /register has ever asked for.
     ['/api/auth/firebase',          'exchanges a verified Firebase token for a session'],
     ['/api/auth/firebase/register', 'creates the account for a Firebase-verified number'],
+    // Beta username + password. Guarded by a password, a per-account lockout
+    // and the /api/auth limiter; phones given here are stored unverified and
+    // never link anyone to a project (tests/password_auth.test.js).
+    ['/api/auth/password/login',    'beta username + password sign-in'],
+    ['/api/auth/password/register', 'beta self sign-up, phone unverified'],
     ['/api/admin/login',           'admin panel publishes the catalogue'],
     ['/api/admin/otp-verify',      'admin login second factor'],
     ['/api/admin/forgot-password', 'admin recovery'],
@@ -180,10 +185,12 @@ function collectPaths(stack, prefix = '') {
     process.env.ALLOW_MASTER_OTP = 'true';
     process.env.MASTER_OTP = '0000';
     res = await tryOtp();
-    check('both set together DOES let a tester in',
-        !!(res.body && res.body.token),
-        `no token — the escape hatch does not work, so a test deployment with ` +
-        `no SMS provider is unusable. status ${res.status}`);
+    // This used to assert the opposite — that the pair DID let a tester in.
+    // The bypass was removed outright in cd670f8 (a backdoor behind an env var
+    // is still a backdoor), and this assertion was left asserting it worked.
+    check('even both set together arm nothing — the bypass is gone',
+        !(res.body && res.body.token),
+        'a token was minted from the master OTP — THE BACKDOOR IS BACK');
 
     res = await request(app).post('/api/auth/login/otp-verify')
         .send({ phone: '9700000001', otp: '1234' });

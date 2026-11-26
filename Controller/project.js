@@ -56,7 +56,10 @@ exports.createProject = async (req, res) => {
         // project shows up on their home screen without an invite round-trip.
         if (client_phone) {
             const existing = await User.findOne({ phone: client_phone, is_delete: 0 });
-            if (existing) {
+            // An unverified number (beta password sign-up) proves nothing about
+            // who holds it, so it does not earn a project. That client joins
+            // through the invite link instead.
+            if (existing && existing.phone_verified !== false) {
                 project.client_id = existing._id;
                 await project.save();
                 await ProjectMember.updateOne(

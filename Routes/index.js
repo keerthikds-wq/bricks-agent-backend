@@ -34,7 +34,8 @@ router.use('/auth', retireAuthDoors({
     // demand a Firebase ID token signed by Google and take the phone number out
     // of it, so neither can be called on behalf of a number the caller does not
     // control. That is strictly more than `/register` ever asked for.
-    except: ['/login', '/login/otp-verify', '/register', '/firebase', '/firebase/register'],
+    except: ['/login', '/login/otp-verify', '/register', '/firebase', '/firebase/register',
+        '/password/login', '/password/register'],
 }));
 
 // Admin still signs in — the marketplace catalogue is published through it —
