@@ -18,15 +18,13 @@ const userSchema = new Schema(
         /**
          * Beta username + password sign-in (Controller/password_auth.js).
          * Absent on phone-OTP accounts until an admin sets one with
-         * scripts/beta_account.js. Sparse, so the many accounts without a
-         * username do not collide on the unique index.
+         * scripts/beta_account.js. Unique only among real usernames — see the
+         * partial index below the schema.
          */
         username: {
             type: String,
             lowercase: true,
             trim: true,
-            unique: true,
-            sparse: true,
         },
         // scrypt$N$r$p$salt$hash — never returned unless asked for.
         password_hash: { type: String, select: false },
@@ -141,6 +139,18 @@ const userSchema = new Schema(
         trial_started_at: { type: Date },
     },
     { timestamps: true }
+);
+
+// Unique among non-empty string usernames only.
+//
+// Not 'sparse': a sparse index still indexes null and '', and this collection
+// carries accounts from the marketplace era whose shape is not fully known.
+// Two of them holding username:null would make a sparse unique index fail to
+// build on deploy. A partial index ignores everything that is not a real
+// username, so it builds whatever old data is there.
+userSchema.index(
+    { username: 1 },
+    { unique: true, partialFilterExpression: { username: { $gt: '' } } }
 );
 
 userSchema.index({ role: 1, is_delete: 1 });

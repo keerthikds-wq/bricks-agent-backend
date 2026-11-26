@@ -77,6 +77,28 @@ const eq = (n, a, e) => check(`${n} = ${e}`, a === e, `got ${JSON.stringify(a)},
     eq('self-declared field staff refused', (await api.post('/api/auth/password/register').send({
         name: 'A', username: 'staffer', password: 'longenough', role: 'field_staff', phone: '9000000002' })).status, 400);
 
+    console.log('\n--- The username index survives old data ---');
+    // Marketplace-era accounts may carry username null or ''. A sparse unique
+    // index would refuse to build over two of them; the partial one must not.
+    let legacyOk = true;
+    try {
+        await User.collection.insertMany([
+            { name: 'Legacy A', phone: '9333333331', pincode: '1', username: null },
+            { name: 'Legacy B', phone: '9333333332', pincode: '1', username: null },
+            { name: 'Legacy C', phone: '9333333333', pincode: '1', username: '' },
+            { name: 'Legacy D', phone: '9333333334', pincode: '1', username: '' },
+        ]);
+    } catch (e) { legacyOk = false; }
+    check('accounts with null or empty usernames coexist', legacyOk);
+    let dupBlocked = false;
+    try {
+        await User.collection.insertOne({ name: 'Dup', phone: '9333333335', pincode: '1', username: 'ravi.k' });
+    } catch (e) { dupBlocked = e.code === 11000; }
+    check('the database itself refuses a second real ravi.k', dupBlocked);
+    const idx = (await User.collection.indexes()).find((i) => i.key && i.key.username === 1);
+    check('the username index is unique and partial', !!(idx && idx.unique && idx.partialFilterExpression),
+        JSON.stringify(idx));
+
     console.log('\n--- Sign-in ---');
     const good = await api.post('/api/auth/password/login').send({ username: 'RAVI.K', password: 'bricks2026' });
     eq('right password signs in (username any case)', good.status, 200);
