@@ -10,6 +10,7 @@ const memory   = require("../Controller/memory");
 const intel    = require("../Controller/intelligence");
 const attendance = require("../Controller/attendance");
 const cashflow   = require("../Controller/cashflow");
+const checks     = require("../Controller/site_checks");
 
 const { verifyTokenwithAuthorization } = require("../Middleware");
 const { projectAccess, requireCapability } = require("../Middleware/projectAccess");
@@ -45,6 +46,20 @@ router.put   ("/:pid/phase/:index", Auth, projectAccess("builder", "field_staff"
                                           requireCapability("can_log_progress"), ctrl.updatePhase);
 
 /* ── Workflow ─────────────────────────────────────────────────────────── */
+// ── Site inspections: stage checklists, curing, cube tests ──────────────────
+// Everyone on the project can read them (an owner seeing that the cover was
+// checked is the point); the builder and site staff write them.
+const checkWriters = projectAccess("builder", "field_staff");
+router.get  ("/:pid/checks",                       Auth, projectAccess("any"), checks.overview);
+router.get  ("/:pid/checks/templates/:key",        Auth, projectAccess("any"), checks.template);
+router.get  ("/:pid/checks/:cid",                  Auth, projectAccess("any"), checks.getRun);
+router.post ("/:pid/checks",                       Auth, checkWriters, checks.startRun);
+router.patch("/:pid/checks/:cid/items/:key",       Auth, checkWriters, checks.answerItem);
+router.patch("/:pid/checks/:cid/complete",         Auth, checkWriters, checks.completeRun);
+router.post ("/:pid/curing",                       Auth, checkWriters, checks.addCuring);
+router.post ("/:pid/curing/:lid/water",            Auth, checkWriters, checks.markWatered);
+router.post ("/:pid/curing/:lid/cubes",            Auth, checkWriters, checks.addCubes);
+
 router.get("/:pid/workflow", Auth, projectAccess("any"), workflow.getWorkflow);
 
 /* ── Memory & Intelligence ────────────────────────────────────────────── */
