@@ -25,5 +25,6 @@ const financeRoles = (req, res, next) =>
 
 router.get("/overview", Auth, financeRoles, ledger.financeOverview);
 router.get("/cashflow", Auth, financeRoles, cashflow.cashflow);
+router.post("/split-entry", Auth, financeRoles, require("../Controller/site_context").splitEntry);
 
 module.exports = router;

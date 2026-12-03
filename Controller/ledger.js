@@ -644,7 +644,12 @@ exports.financeOverview = async (req, res) => {
 
         const userId = callerId(req);
         const filter = await visibleProjectFilter(userId, req.user);
-        const projects = await Project.find(filter).select("_id budget").lean();
+        let projects = await Project.find(filter).select("_id budget name builder_id status").lean();
+        // "One site" view: the same screen, scoped to the site asked for.
+        if (req.query.project_id) {
+            projects = projects.filter((p) => String(p._id) === String(req.query.project_id));
+            if (!projects.length) return fail(res, 404, "Site not found");
+        }
         const ids = projects.map((p) => p._id);
 
         const months = Math.min(Math.max(parseInt(req.query.months, 10) || 6, 1), 24);
@@ -735,11 +740,55 @@ exports.financeOverview = async (req, res) => {
             }))
             .sort((a, b) => b.amount_paise - a.amount_paise);
 
+        // Site by site, for the builder's own sites: what came in, what went
+        // out, what is still owed each way, and the budget used. The purchase
+        // side is the builder's book, so a site appears here only for its
+        // builder — an owner never sees another party's margin.
+        const own = projects.filter((p) => String(p.builder_id) === String(userId));
+        const by_project = [];
+        if (own.length) {
+            const rows = await LedgerEntry.aggregate([
+                { $match: { project_id: { $in: own.map((p) => p._id) }, is_delete: 0, status: { $in: ["pending", "settled"] } } },
+                { $group: { _id: { p: "$project_id", d: "$direction", s: "$status" }, total: { $sum: "$amount_paise" } } },
+            ]);
+            const acc = new Map(own.map((p) => [String(p._id), { received: 0, receivable: 0, paid: 0, payable: 0 }]));
+            for (const r of rows) {
+                const a = acc.get(String(r._id.p));
+                if (!a) continue;
+                if (r._id.d === "in") a[r._id.s === "settled" ? "received" : "receivable"] += r.total;
+                else a[r._id.s === "settled" ? "paid" : "payable"] += r.total;
+            }
+            for (const p of own) {
+                const a = acc.get(String(p._id));
+                const budget = money.toPaise(p.budget || 0);
+                by_project.push({
+                    project_id: p._id,
+                    name: p.name,
+                    status: p.status,
+                    received_paise: a.received,
+                    receivable_paise: a.receivable,
+                    paid_paise: a.paid,
+                    payable_paise: a.payable,
+                    // Cash in minus cash out so far, and what it will be once
+                    // everything owed both ways is settled.
+                    net_paise: a.received - a.paid,
+                    expected_net_paise: a.received + a.receivable - a.paid - a.payable,
+                    budget_paise: budget,
+                    budget_used_pct: budget > 0 ? Math.round(((a.paid + a.payable) / budget) * 100) : null,
+                });
+            }
+            // Needs attention first: losing money, then over budget, then the rest by size.
+            const rank = (x) => (x.expected_net_paise < 0 ? 0 : (x.budget_used_pct || 0) > 100 ? 1 : 2);
+            by_project.sort((x, y) => rank(x) - rank(y) ||
+                (y.received_paise + y.paid_paise) - (x.received_paise + x.paid_paise));
+        }
+
         return ok(res, {
             position,
             series,
             change_pct,
             top_expenses,
+            by_project,
             projects_count: projects.length,
             total_budget: money.toRupees(
                 money.sum(projects.map((p) => money.toPaise(p.budget || 0)))

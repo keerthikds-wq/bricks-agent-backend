@@ -147,6 +147,15 @@ const ledgerEntrySchema = new Schema(
          */
         source_ref: { type: Schema.Types.ObjectId, index: true },
 
+        /**
+         * A bill shared by several sites is saved as one entry per site, all
+         * carrying the same split_group and the whole bill's amount, so the
+         * split can be read back ("₹60,000 cement, 3 sites") and each site's
+         * books still add up on their own.
+         */
+        split_group:       { type: Schema.Types.ObjectId, index: true },
+        split_total_paise: { type: Number },
+
         created_by: { type: Schema.Types.ObjectId, ref: "user" },
         is_delete:  { type: Number, enum: [0, 1], default: 0 },
     },

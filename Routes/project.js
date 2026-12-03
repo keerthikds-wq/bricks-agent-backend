@@ -35,6 +35,7 @@ router.post("/invite/:token/accept", Auth, ctrl.acceptInvite);
 
 /* ── Collections ──────────────────────────────────────────────────────── */
 router.get ("/dashboard", Auth, ctrl.dashboard);
+router.get ("/site-context", Auth, require("../Controller/site_context").siteContext);
 router.get ("/",          Auth, ctrl.listProjects);
 router.post("/",          Auth, requireActivePlan("create_project"), ctrl.createProject);
 

@@ -4,6 +4,40 @@ const WageRate = require("../Model/WageRate");
 const LedgerEntry = require("../Model/LedgerEntry");
 const money = require("../Utils/money");
 const { callerId } = require("../Middleware/projectAccess");
+const Project = require("../Model/Project");
+
+/**
+ * One person has one day. A mason marked present all day at Villa 12 cannot
+ * also be present all day at Villa 15 — that is two days' wages for one day's
+ * work, and it is the commonest way multi-site labour bills go wrong.
+ * Present counts as a whole day, half day as half; across every site of the
+ * builder, a worker's day may not add up to more than one.
+ */
+const DAY_SHARE = { present: 1, half_day: 0.5, absent: 0 };
+
+/** Each worker's marks at OTHER sites on this day: { worker_id: [{project_id, project_name, status}] } */
+async function elsewhereOn(builderId, projectId, day, workerIds) {
+    const next = new Date(day.getTime() + 864e5);
+    const marks = await Attendance.find({
+        builder_id: builderId,
+        worker_id: { $in: workerIds },
+        project_id: { $ne: projectId },
+        date: { $gte: day, $lt: next },
+        status: { $ne: "absent" },
+        is_delete: 0,
+    }).select("worker_id project_id status").lean();
+    if (!marks.length) return new Map();
+    const names = new Map((await Project.find({ _id: { $in: [...new Set(marks.map((m) => String(m.project_id)))] } })
+        .select("name").lean()).map((p) => [String(p._id), p.name]));
+    const out = new Map();
+    for (const m of marks) {
+        const k = String(m.worker_id);
+        if (!out.has(k)) out.set(k, []);
+        out.get(k).push({ project_id: m.project_id, project_name: names.get(String(m.project_id)) || "another site", status: m.status });
+    }
+    return out;
+}
+const shareOf = (list) => (list || []).reduce((a, m) => a + (DAY_SHARE[m.status] || 0), 0);
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
@@ -282,6 +316,7 @@ exports.getSheet = async (req, res) => {
         ]);
 
         const byWorker = new Map(marked.map((m) => [String(m.worker_id), m]));
+        const elsewhere = await elsewhereOn(project.builder_id, project._id, day, roster.map((w) => w._id));
 
         // Every active worker, with their mark if there is one. Returning only
         // the marked ones would mean the app had to fetch the roster separately
@@ -301,6 +336,10 @@ exports.getSheet = async (req, res) => {
                 overtime_hours: m ? m.overtime_hours : 0,
                 amount: m ? money.toRupees(m.amount_paise || 0) : null,
                 amount_paise: m ? m.amount_paise || 0 : null,
+                // Marked at another site today, and what is left of the day
+                // for this one (1 = free, 0.5 = half a day, 0 = fully used).
+                elsewhere: elsewhere.get(String(w._id)) || [],
+                day_left: Math.max(0, 1 - shareOf(elsewhere.get(String(w._id)))),
             };
         });
 
@@ -351,6 +390,36 @@ exports.markSheet = async (req, res) => {
             is_delete: 0,
         }).lean();
         const byId = new Map(workers.map((w) => [String(w._id), w]));
+
+        const elsewhere = await elsewhereOn(project.builder_id, project._id, day, workers.map((w) => w._id));
+        const conflicts = [];
+        for (const e of entries) {
+            const worker = byId.get(String(e.worker_id));
+            if (!worker) continue;
+            const status = ["present", "half_day", "absent"].includes(e.status) ? e.status : "present";
+            const other = elsewhere.get(String(worker._id));
+            const used = shareOf(other);
+            if (used + DAY_SHARE[status] > 1) {
+                conflicts.push({
+                    worker_id: worker._id,
+                    name: worker.name,
+                    wanted: status,
+                    day_left: Math.max(0, 1 - used),
+                    elsewhere: other,
+                });
+            }
+        }
+        if (conflicts.length) {
+            const first = conflicts[0];
+            const where = first.elsewhere.map((x) => x.project_name).join(", ");
+            return res.status(409).json({
+                success: false,
+                message: conflicts.length === 1
+                    ? `${first.name} is already marked at ${where} today. Mark a half day here, or change the other site first.`
+                    : `${conflicts.length} people are already marked at another site today. Nothing was saved.`,
+                conflicts,
+            });
+        }
 
         const missingRates = [];
         const saved = [];
