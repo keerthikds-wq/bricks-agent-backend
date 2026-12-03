@@ -154,7 +154,7 @@ exports.quotation = async (req, res) => {
             title: "Quotation ready",
             body:  `A quotation was drafted for ${project.name}`,
             kind:  "ai",
-            route: `/project/${project._id}?tab=documents`,
+            route: `/project/${project._id}/ai/floor-plan`,
             excludeUserId: userId,
         });
 

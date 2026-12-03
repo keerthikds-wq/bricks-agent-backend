@@ -98,6 +98,19 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('closes once every item is answered', done.body.data.status, 'done');
     eq('counts are right', [done.body.data.counts.pass, done.body.data.counts.fail, done.body.data.counts.na], [6, 1, 1]);
 
+    const wf = await api.get(`${base}/workflow`).set(tok(builder));
+    const insp = (wf.body.data.stages || []).find((s) => s.key === 'inspection');
+    check('a closed checklist marks the workflow\'s inspection step done', insp && insp.done === true, JSON.stringify(insp));
+
+    console.log('\n--- Site update photos ---');
+    const badPhoto = await api.post(`${base}/updates`).set(tok(builder)).send({ title: 'Slab cast', photos: ['not-an-image'] });
+    eq('a photo that is not an image is refused', badPhoto.status, 400);
+    const tiny = 'data:image/jpeg;base64,/9j/4AAQ';
+    const tooMany = await api.post(`${base}/updates`).set(tok(builder)).send({ title: 'Slab cast', photos: [tiny, tiny, tiny, tiny, tiny] });
+    eq('more than four photos is refused', tooMany.status, 400);
+    const plain = await api.post(`${base}/updates`).set(tok(builder)).send({ title: 'Slab cast' });
+    eq('an update without photos still posts', plain.status, 201);
+
     const ownerWrite = await api.post(`${base}/checks`).set(tok(owner)).send({ template_key: 'brickwork' });
     eq('the owner cannot write checks', ownerWrite.status, 403);
     const ownerRead = await api.get(`${base}/checks`).set(tok(owner));

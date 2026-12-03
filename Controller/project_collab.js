@@ -40,18 +40,43 @@ exports.recomputeProgress = recomputeProgress;
 
 /* ───────────────────────────── Site updates ─────────────────────────── */
 
+const MAX_PHOTOS = 4;
+const PHOTO_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PHOTO_CHARS = 3 * 1024 * 1024; // ~2.2 MB of image once decoded
+
 // POST /api/projects/:pid/updates
 exports.addUpdate = async (req, res) => {
     try {
-        const { title, description, category, images } = req.body;
+        const { title, description, category, images, photos } = req.body;
         if (!title) return fail(res, 400, "Title is required");
+
+        // Photos taken on the phone arrive as data URIs and are stored in
+        // Cloudinary like every other image here. Checked before anything is
+        // uploaded, so a bad one leaves no half-posted update behind.
+        const raw = Array.isArray(photos) ? photos : [];
+        if (raw.length > MAX_PHOTOS) return fail(res, 400, `At most ${MAX_PHOTOS} photos per update`);
+        for (const p of raw) {
+            if (typeof p !== "string" || !PHOTO_RE.test(p)) return fail(res, 400, "Photos must be JPEG, PNG or WebP images");
+            if (p.length > MAX_PHOTO_CHARS) return fail(res, 400, "A photo is too large — send it at a lower quality");
+        }
+        const uploaded = [];
+        if (raw.length) {
+            const { cloudinary } = require("../config");
+            for (const p of raw) {
+                const u = await cloudinary.uploader.upload(p, {
+                    folder: `bricksagent/projects/${req.project._id}/updates`,
+                    resource_type: "image",
+                });
+                uploaded.push(u.secure_url);
+            }
+        }
 
         const doc = await ProjectUpdate.create({
             project_id: req.project._id,
             title,
             description: description || "",
             category:    category || "progress",
-            images:      Array.isArray(images) ? images : [],
+            images:      [...(Array.isArray(images) ? images : []), ...uploaded],
             ...(await authorOf(req)),
         });
 

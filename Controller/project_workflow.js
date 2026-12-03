@@ -8,6 +8,7 @@ const RFQ             = require("../Model/RFQ");
 const HomeDesign      = require("../Model/HomeDesign");
 const VendorLink      = require("../Model/VendorLink");
 const AiArtifact      = require("../Model/AiArtifact");
+const SiteCheck       = require("../Model/SiteCheck");
 
 const { callerId } = require("../Middleware/projectAccess");
 
@@ -41,7 +42,11 @@ exports.getWorkflow = async (req, res) => {
             has(AiArtifact, { project_id: pid, kind: "floor_plan" }),
             has(AiArtifact, { project_id: pid, kind: "vastu" }),
             has(AiArtifact, { project_id: pid, kind: "site_analysis" }),
-            has(AiArtifact, { project_id: pid, kind: "inspection" }),
+            // A closed stage checklist counts, and so does an AI review.
+            Promise.all([
+                has(AiArtifact, { project_id: pid, kind: "inspection" }),
+                has(SiteCheck,  { project_id: pid, status: "done" }),
+            ]).then(([a, b]) => a || b),
             has(AiArtifact, { project_id: pid, kind: "report" }),
             has(BOQ,        { project_id: pid, is_delete: 0 }),
             has(RFQ,        { project_id: pid, is_delete: 0 }),
@@ -87,7 +92,7 @@ exports.getWorkflow = async (req, res) => {
             rfq:           { title: "Send material RFQs",           cta: "Raise RFQ",          why: "Get competing prices from your vendors straight off the BOQ.",        route: `/project/${pid}/rfq/new`,                  icon: "pricetags" },
             construction:  { title: "Start construction",           cta: "Post first update",  why: "Your first site update — the owner sees it the moment you post.",     route: `/project/${pid}?tab=feed&action=add`,     icon: "construct" },
             daily_logs:    { title: "Post today's daily log",       cta: "Post daily log",     why: "Labour, materials and weather — keeps everyone honest and in sync.",  route: `/project/${pid}?tab=feed&action=daily_log`, icon: "clipboard" },
-            inspection:    { title: "Run an AI site inspection",    cta: "Run inspection",     why: "AI reviews your site photos for safety and quality issues.",          route: `/project/${pid}/ai/inspection`,            icon: "shield-checkmark" },
+            inspection:    { title: "Run a site inspection",        cta: "Open inspections",   why: "Close the checklist for the stage you are on — cover, plumb, curing.", route: `/project/${pid}/checks`,                  icon: "shield-checkmark" },
             reports:       { title: "Generate a progress report",   cta: "Generate report",    why: "One tap to send the owner a professional update.",                    route: `/project/${pid}/ai/report`,                icon: "reader" },
         };
 
