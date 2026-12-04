@@ -63,6 +63,12 @@ router.post ("/:pid/curing/:lid/cubes",            Auth, checkWriters, checks.ad
 
 router.get("/:pid/workflow", Auth, projectAccess("any"), workflow.getWorkflow);
 
+// Bringing a site that was already under way into the app (Controller/catch_up.js)
+const catchUp = require("../Controller/catch_up");
+router.get   ("/:pid/catch-up",      Auth, projectAccess("builder"), catchUp.status);
+router.post  ("/:pid/catch-up",      Auth, projectAccess("builder"), catchUp.record);
+router.delete("/:pid/catch-up/:cid", Auth, projectAccess("builder"), catchUp.undo);
+
 /* ── Memory & Intelligence ────────────────────────────────────────────── */
 // Anyone on the project can read its timeline: a client asking "when was the
 // staircase changed" deserves the same answer as the builder. Money inside the
@@ -144,5 +150,6 @@ router.post("/:pid/ai/inspection",    Auth, projectAccess("builder", "field_staf
 router.post("/:pid/ai/report",        Auth, projectAccess("builder"), ai.progressReport);
 router.post("/:pid/ai/site-plan",     Auth, projectAccess("builder"), ai.sitePlan);
 router.post("/:pid/ai/floor-plan",    Auth, projectAccess("builder"), ai.floorPlan);
+router.get ("/:pid/ai/plan-3d",       Auth, projectAccess("any"),     ai.plan3d);
 
 module.exports = router;

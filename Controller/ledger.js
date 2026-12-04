@@ -672,6 +672,9 @@ exports.financeOverview = async (req, res) => {
                               is_delete: 0,
                               status: "settled",
                               occurred_on: { $gte: start },
+                              // money from before the site came onto Bricks Agent is in every
+                              // balance, but a year of it in one month is not a trend
+                              opening: { $ne: true },
                           },
                       },
                       {
@@ -783,12 +786,24 @@ exports.financeOverview = async (req, res) => {
                 (y.received_paise + y.paid_paise) - (x.received_paise + x.paid_paise));
         }
 
+        // what came in and went out before these sites were on Bricks Agent —
+        // part of every balance above, left out of the monthly series
+        const openingRows = ids.length ? await LedgerEntry.aggregate([
+            { $match: { project_id: { $in: ids }, opening: true, is_delete: 0, status: "settled" } },
+            { $group: { _id: "$direction", paise: { $sum: "$amount_paise" } } },
+        ]) : [];
+        const before_app = {
+            received_paise: openingRows.find((r) => r._id === "in")?.paise || 0,
+            spent_paise: openingRows.find((r) => r._id === "out")?.paise || 0,
+        };
+
         return ok(res, {
             position,
             series,
             change_pct,
             top_expenses,
             by_project,
+            before_app,
             projects_count: projects.length,
             total_budget: money.toRupees(
                 money.sum(projects.map((p) => money.toPaise(p.budget || 0)))

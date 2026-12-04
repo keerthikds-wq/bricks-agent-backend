@@ -14,7 +14,7 @@ const projectDocumentSchema = new Schema(
         name: { type: String, required: true, trim: true },
         doc_type: {
             type: String,
-            enum: ["drawing", "permit", "receipt", "contract", "boq", "quotation", "photo", "other"],
+            enum: ["approved_plan", "drawing", "permit", "receipt", "contract", "boq", "quotation", "photo", "other"],
             default: "other",
             index: true,
         },
@@ -30,6 +30,7 @@ const projectDocumentSchema = new Schema(
         uploaded_by:      { type: Schema.Types.ObjectId, ref: "user" },
         uploaded_by_name: { type: String, default: "" },
 
+        catch_up_id: { type: Schema.Types.ObjectId, index: true },
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },
     { timestamps: true }

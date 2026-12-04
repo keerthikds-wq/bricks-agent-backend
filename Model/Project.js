@@ -94,6 +94,19 @@ const projectSchema = new Schema(
         // Set when a legacy ProjectTimeline row was migrated into this project.
         migrated_from_timeline: { type: Schema.Types.ObjectId, ref: "ProjectTimeline", default: null },
 
+        /**
+         * A site that was already under way when the builder started on Bricks
+         * Agent. `prior_stages` are workflow steps done before (approved plan,
+         * estimate…) so the app doesn't ask for a site plan on a half-built house;
+         * `as_of` is the day the books were brought up to date.
+         */
+        catch_up: {
+            as_of:        { type: Date },
+            done_at:      { type: Date },
+            prior_stages: { type: [String], default: [] },
+            last_id:      { type: Schema.Types.ObjectId },
+        },
+
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },
     { timestamps: true }

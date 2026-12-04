@@ -60,6 +60,8 @@ exports.getWorkflow = async (req, res) => {
         const hasLocation = Boolean(project.address);
         const hasPlot     = Boolean(project.area_sqft);
 
+        // steps done before the site came onto Bricks Agent (Controller/catch_up.js)
+        const prior = new Set(project.catch_up?.prior_stages || []);
         const stages = [
             { key: "location",      label: "Location",            phase: "Planning",     done: hasLocation,     deps: [] },
             { key: "plot",          label: "Plot dimensions",     phase: "Planning",     done: hasPlot,         deps: [] },
@@ -77,6 +79,9 @@ exports.getWorkflow = async (req, res) => {
             { key: "inspection",    label: "Site inspection",     phase: "Construction", done: hasInspection,   deps: ["site_visit", "construction"] },
             { key: "reports",       label: "Progress reports",    phase: "Construction", done: hasReport,       deps: ["daily_logs"] },
         ];
+        for (const s of stages) {
+            if (!s.done && prior.has(s.key)) { s.done = true; s.done_before = true; }
+        }
 
         const ACTIONS = {
             location:      { title: "Add the project location",     cta: "Add location",       why: "Location drives site analysis, local material rates and Vastu.",       route: `/project/${pid}?edit=details`,             icon: "location" },

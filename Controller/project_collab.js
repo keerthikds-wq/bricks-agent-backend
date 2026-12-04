@@ -43,6 +43,9 @@ exports.recomputeProgress = recomputeProgress;
 const MAX_PHOTOS = 4;
 const PHOTO_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PHOTO_CHARS = 3 * 1024 * 1024; // ~2.2 MB of image once decoded
+// Project documents (approved plan, permit, agreement): a photo or a PDF.
+const DOC_RE = /^data:(image\/(?:jpeg|jpg|png|webp)|application\/pdf);base64,/;
+const MAX_DOC_CHARS = 8 * 1024 * 1024;   // ~6 MB once decoded; the JSON body limit is 10 MB
 
 // POST /api/projects/:pid/updates
 exports.addUpdate = async (req, res) => {
@@ -391,8 +394,34 @@ exports.decideApproval = async (req, res) => {
 // Expects a Cloudinary URL from the existing upload flow — never raw base64.
 exports.addDocument = async (req, res) => {
     try {
-        const { name, doc_type, file_url, file_public_id, mime_type, size_bytes, visible_to_client } = req.body;
-        if (!name || !file_url) return fail(res, 400, "name and file_url are required");
+        const { name, doc_type, file, visible_to_client, catch_up_id } = req.body;
+        let { file_url, file_public_id, mime_type, size_bytes } = req.body;
+        if (!name) return fail(res, 400, "name is required");
+
+        // The app sends the file itself (a photo of the approved plan, or its
+        // PDF) as a data URI; it is stored in Cloudinary like update photos.
+        if (!file_url && file) {
+            const m = DOC_RE.exec(String(file).slice(0, 64));
+            if (!m) return fail(res, 400, "Send a photo (JPEG, PNG, WebP) or a PDF");
+            if (String(file).length > MAX_DOC_CHARS) return fail(res, 400, "That file is too large — under 6 MB please");
+            const isPdf = m[1] === "application/pdf";
+            const { cloudinary } = require("../config");
+            try {
+                const up = await cloudinary.uploader.upload(String(file), {
+                    folder: `bricksagent/projects/${req.project._id}/documents`,
+                    // PDFs as raw files: image-type PDFs are blocked from delivery on many accounts
+                    resource_type: isPdf ? "raw" : "image",
+                });
+                file_url = up.secure_url;
+                file_public_id = up.public_id;
+                mime_type = m[1];
+                size_bytes = up.bytes || Math.round(String(file).length * 0.75);
+            } catch (e) {
+                console.error("document upload failed:", e.message || e);
+                return fail(res, 502, "The file could not be stored just now. Please try again.");
+            }
+        }
+        if (!file_url) return fail(res, 400, "Attach the file");
 
         const me = await User.findById(callerId(req)).select("name").lean();
 
@@ -405,6 +434,7 @@ exports.addDocument = async (req, res) => {
             mime_type:      mime_type || "application/pdf",
             size_bytes:     Number(size_bytes) || 0,
             visible_to_client: visible_to_client !== false,
+            ...(catch_up_id && /^[a-f\d]{24}$/i.test(String(catch_up_id)) ? { catch_up_id } : {}),
             uploaded_by:      callerId(req),
             uploaded_by_name: me?.name || "",
         });

@@ -4,7 +4,7 @@
  * Cost strategy (near-zero for 2000 users):
  *  1. Rate limit  — 15 AI queries / user / day
  *  2. Exact cache — MongoDB stores Q&A pairs; same question = free answer
- *  3. Groq API    — free tier (llama-3.1-8b-instant, 14,400 req/day)
+ *  3. AI model    — Utils/aiProvider (RapidRouter first, Groq backup)
  *  4. Short prompts — system prompt <400 tokens, output capped at
  *     280 tokens for English / 700 tokens for Indic scripts
  *     (Telugu/Tamil/Kannada/Hindi/Devanagari etc. cost ~2–3× more tokens
@@ -12,14 +12,12 @@
  */
 
 const crypto  = require('crypto');
-const axios   = require('axios');
 const AiCache = require('../Model/AiCache');
 const AiUsage = require('../Model/AiUsage');
+const aiProvider = require('../Utils/aiProvider');   // RapidRouter first, Groq backup
 
 // ── Config ────────────────────────────────────────────────────────────────────
 const DAILY_LIMIT   = 15;   // free queries per user per day
-const GROQ_API_URL  = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL    = 'llama-3.1-8b-instant';   // fastest free model
 const MAX_TOKENS_EN    = 400;    // English — enough for a complete structured answer
 const MAX_TOKENS_INDIC = 1500;   // Telugu/Tamil/Kannada/Hindi Unicode needs 3–4 tokens/char
 
@@ -50,20 +48,6 @@ const needsIndicTokens = (text) => hasIndicScript(text) || ROMANIZED_INDIC_RE.te
 // Keywords that mean the user wants to continue the previous answer
 const CONTINUATION_RE = /^(continue|go on|tell me more|more|next|aur\s*batao|aage\s*batao|ముందు\s*చెప్పు|కొనసాగించు|ಮುಂದುವರೆಸು|தொடரவும்|आगे\s*बताओ|jari\s*rakho)\.?$/i;
 
-// Rotating keys: add up to 3 free Groq keys in your .env to triple the free quota
-const GROQ_KEYS = [
-    process.env.GROQ_API_KEY,
-    process.env.GROQ_API_KEY_2,
-    process.env.GROQ_API_KEY_3,
-].filter(Boolean);
-
-let _keyIndex = 0;
-const getKey = () => {
-    if (!GROQ_KEYS.length) throw new Error('GROQ_API_KEY not set in environment');
-    const key = GROQ_KEYS[_keyIndex % GROQ_KEYS.length];
-    _keyIndex++;
-    return key;
-};
 
 // ── System prompt (construction-specific, multilingual) ───────────────────────
 const SYSTEM_PROMPT = `You are Bricks AI — a practical construction assistant for Indian construction workers, buyers, builders and masons.
@@ -447,28 +431,10 @@ async function checkAndIncrementUsage(userId) {
     return usage.count;
 }
 
-// ── Call Groq API — returns { answer, truncated } ────────────────────────────
+// ── Call the model (RapidRouter → Groq) — returns { answer, truncated } ──────
 async function callGroq(messages, maxTokens = MAX_TOKENS_EN) {
-    const resp = await axios.post(
-        GROQ_API_URL,
-        {
-            model:       GROQ_MODEL,
-            messages,
-            max_tokens:  maxTokens,
-            temperature: 0.4,
-        },
-        {
-            headers: {
-                'Authorization': `Bearer ${getKey()}`,
-                'Content-Type':  'application/json',
-            },
-            timeout: 20000,
-        }
-    );
-    const choice       = resp.data.choices[0];
-    const answer       = choice.message.content.trim();
-    const truncated    = choice.finish_reason === 'length';
-    return { answer, truncated };
+    const out = await aiProvider.chat({ messages, maxTokens, temperature: 0.4 });
+    return { answer: out.text, truncated: out.finishReason === 'length' };
 }
 
 // ── POST /api/ai/chat ─────────────────────────────────────────────────────────
@@ -589,12 +555,12 @@ exports.chat = async (req, res) => {
         try {
             groqResult = await callGroq(messages, maxTokens);
         } catch (groqErr) {
-            console.error('Groq API error:', groqErr?.response?.data || groqErr.message);
-            const keyMissing = !process.env.GROQ_API_KEY;
+            console.error('AI provider error:', groqErr.message);
+            const keyMissing = !aiProvider.configured();
             return res.status(503).json({
                 error:   true,
                 message: keyMissing
-                    ? 'AI assistant needs setup: add GROQ_API_KEY to server environment variables. Get a free key at console.groq.com'
+                    ? 'AI assistant needs setup: add RAPIDROUTER_API_KEY to the server environment.'
                     : 'AI service temporarily unavailable. Please try again in a moment.',
             });
         }

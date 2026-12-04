@@ -1,4 +1,3 @@
-const axios  = require("axios");
 const crypto = require("crypto");
 const AiCache = require("../Model/AiCache");
 const AiUsage = require("../Model/AiUsage");
@@ -11,32 +10,10 @@ const AiUsage = require("../Model/AiUsage");
  * that codebase. Every AI feature ported from v2 goes through this module
  * instead, reusing the AiCache / AiUsage models the live app already has.
  *
- * Provider: Groq (free tier, rotating keys) — see MERGE_PLAN.md §AI for why,
- * and for which features stay on a paid provider.
+ * Provider: Utils/aiProvider — RapidRouter first, Groq as the backup.
  */
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-
-// 8B is fine for chat; structured JSON (BOQ, quotation, vastu) needs 70B or it
-// produces malformed schemas often enough to break the UI.
-const MODEL_FAST      = process.env.GROQ_MODEL_FAST      || "llama-3.1-8b-instant";
-const MODEL_STRUCTURED = process.env.GROQ_MODEL_STRUCTURED || "llama-3.3-70b-versatile";
-
-const GROQ_KEYS = [
-    process.env.GROQ_API_KEY,
-    process.env.GROQ_API_KEY_2,
-    process.env.GROQ_API_KEY_3,
-].filter(Boolean);
-
-let _keyIndex = 0;
-function nextKey() {
-    if (!GROQ_KEYS.length) {
-        const e = new Error("AI is not configured on the server (GROQ_API_KEY missing).");
-        e.status = 503;
-        throw e;
-    }
-    return GROQ_KEYS[_keyIndex++ % GROQ_KEYS.length];
-}
+const provider = require("./aiProvider");
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const hashKey  = (text) => crypto.createHash("md5").update(String(text).toLowerCase().trim()).digest("hex");
@@ -98,25 +75,19 @@ function extractJson(raw) {
 }
 
 /** Raw provider call. Callers should prefer `run()`. */
-async function callGroq({ system, prompt, structured = false, maxTokens = 1400, temperature = 0.3 }) {
-    const { data } = await axios.post(
-        GROQ_URL,
-        {
-            model: structured ? MODEL_STRUCTURED : MODEL_FAST,
-            messages: [
-                ...(system ? [{ role: "system", content: system }] : []),
-                { role: "user", content: prompt },
-            ],
-            max_tokens: maxTokens,
-            temperature,
-            ...(structured ? { response_format: { type: "json_object" } } : {}),
-        },
-        {
-            headers: { Authorization: `Bearer ${nextKey()}`, "Content-Type": "application/json" },
-            timeout: 60000,
-        }
-    );
-    return data?.choices?.[0]?.message?.content || "";
+async function callModel({ system, prompt, structured = false, maxTokens = 1400, temperature = 0.3, timeoutMs }) {
+    const out = await provider.chat({
+        messages: [
+            ...(system ? [{ role: "system", content: system }] : []),
+            { role: "user", content: prompt },
+        ],
+        maxTokens,
+        temperature,
+        json: structured,
+        tier: structured ? "structured" : "fast",
+        timeoutMs,
+    });
+    return out.text;
 }
 
 /**
@@ -128,7 +99,7 @@ async function callGroq({ system, prompt, structured = false, maxTokens = 1400, 
  * @param {string} o.cacheSeed   what makes this request unique (feature + inputs)
  * @param {string} o.system      system prompt
  * @param {string} o.prompt      user prompt
- * @param {boolean} o.structured true ⇒ 70B + JSON mode + parsed result
+ * @param {boolean} o.structured true ⇒ JSON mode + parsed result
  * @param {boolean} o.cache      false for per-project outputs that must be fresh
  *
  * @returns {{ ok, cached, data|text, usage }}
@@ -143,6 +114,7 @@ async function run({
     maxTokens = 1400,
     temperature = 0.3,
     cache = true,
+    timeoutMs,
 }) {
     const quota = await consumeQuota(userId, plan);
     if (!quota.allowed) {
@@ -178,15 +150,17 @@ async function run({
 
     let raw;
     try {
-        raw = await callGroq({ system, prompt, structured, maxTokens, temperature });
+        raw = await callModel({ system, prompt, structured, maxTokens, temperature, timeoutMs });
     } catch (err) {
         await refundQuota(userId);
+        // "Not configured" is the one failure the builder can't fix by retrying,
+        // so it keeps its own words instead of becoming "please try again".
         const e = new Error(
-            err.response?.status === 429
-                ? "AI is busy right now. Please try again in a moment."
-                : "AI request failed. Please try again."
+            err.status === 503 ? err.message
+            : err.status === 429 ? "AI is busy right now. Please try again in a moment."
+            : "AI request failed. Please try again."
         );
-        e.status = err.response?.status === 429 ? 429 : 502;
+        e.status = err.status === 503 ? 503 : err.status === 429 ? 429 : 502;
         throw e;
     }
 
@@ -205,4 +179,4 @@ async function run({
     return { ok: true, cached: false, data: parsed, text: raw, usage: quota };
 }
 
-module.exports = { run, callGroq, consumeQuota, refundQuota, extractJson, limitForPlan, hashKey, LIMITS };
+module.exports = { run, callModel, consumeQuota, refundQuota, extractJson, limitForPlan, hashKey, LIMITS };

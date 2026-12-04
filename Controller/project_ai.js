@@ -20,9 +20,10 @@ const fail = (res, s, message)    => res.status(s).json({ success: false, messag
  * Two deliberate changes from v2:
  *   1. Every call goes through Utils/aiGuard (cache + per-user daily cap).
  *      v2 hit a paid API on every request with neither.
- *   2. Provider is Groq rather than the Emergent proxy, removing both the
- *      markup and the platform lock-in. Image generation still needs a
- *      dedicated provider — see `_generateImage`.
+ *   2. Provider is Utils/aiProvider (RapidRouter, Groq backup) rather than
+ *      the Emergent proxy, removing both the
+ *      markup and the platform lock-in. Plans are drawn to scale by
+ *      Utils/planDrawing rather than painted by an image model.
  */
 
 async function planOf(userId) {
@@ -402,53 +403,57 @@ exports.progressReport = async (req, res) => {
     }
 };
 
-/* ─────────────────── Image generation (plans) ───────────────────────── */
+/* ───────────────────────── Plans drawn to scale ─────────────────────── */
 
 /**
- * Floor plans and site plans need an image model that follows instructions
- * precisely enough to render labels and dimensions. Gemini's image model is
- * called directly here — the Emergent proxy that v2 used is gone, but the
- * model choice is deliberately unchanged because FLUX (used elsewhere in this
- * codebase for interior restyling) is not reliable for dimensioned blueprints.
+ * Site and floor plans are DRAWN (Utils/planDrawing), not painted by an image
+ * model. The image model garbled dimension labels and its rooms never added up
+ * to the plot — and it needed a separate Gemini key that was never set, so the
+ * buttons simply failed. Now the site plan is pure geometry (no AI at all) and
+ * for the floor plan the AI picks which rooms go where while the drawing makes
+ * every number exact.
+ *
+ * The SVG is kept on the artifact (the app draws it crisply at any zoom) and a
+ * PNG copy goes to Cloudinary for older app builds and for sharing.
  */
-async function _generateImage({ prompt, systemHint }) {
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) {
-        const e = new Error("Plan generation is not configured on the server (GEMINI_API_KEY missing).");
-        e.status = 503;
-        throw e;
-    }
-    const axios = require("axios");
-    const model = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
+const plans = require("../Utils/planDrawing");
+const building = require("../Utils/planBuilding");
+const plan3d = require("../Utils/plan3d");
 
-    const { data } = await axios.post(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-        {
-            contents: [{ role: "user", parts: [{ text: `${systemHint}\n\n${prompt}` }] }],
-            generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
-        },
-        { headers: { "Content-Type": "application/json" }, timeout: 90000 }
-    );
-
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find((p) => p.inlineData?.data);
-    const textPart = parts.find((p) => p.text);
-    if (!imgPart) {
-        const e = new Error("The plan generator did not return an image. Please try again.");
-        e.status = 502;
-        throw e;
+async function _uploadSvgAsPng(svg, folder) {
+    try {
+        const { cloudinary } = require("../config");
+        const uploaded = await cloudinary.uploader.upload(
+            `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+            { folder, resource_type: "image", format: "png" }
+        );
+        return { url: uploaded.secure_url, public_id: uploaded.public_id };
+    } catch (e) {
+        // The drawing itself is saved either way; only the PNG copy is missing.
+        console.error("plan PNG upload (non-fatal):", e.message || e);
+        return { url: null, public_id: null };
     }
-    return { base64: imgPart.inlineData.data, mime: imgPart.inlineData.mimeType || "image/png", notes: textPart?.text || "" };
 }
 
-/** Upload a generated image to Cloudinary so we never store base64 in Mongo. */
-async function _uploadGenerated(base64, mime, folder) {
-    const { cloudinary } = require("../config");
-    const uploaded = await cloudinary.uploader.upload(`data:${mime};base64,${base64}`, {
-        folder,
-        resource_type: "image",
-    });
-    return { url: uploaded.secure_url, public_id: uploaded.public_id };
+const sane = (v) => (Number.isFinite(Number(v)) && Number(v) >= 10 && Number(v) <= 500 ? Number(v) : null);
+
+/**
+ * Plot frontage (width, along the road) and depth. From the request first,
+ * then the last site plan of this project, then the project's area at about
+ * 3:4, then 30 × 40.
+ */
+async function plotOf(body, project) {
+    let width = sane(body.plot_width), depth = sane(body.plot_length);
+    if (width && depth) return { width, depth, from: "request" };
+    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 })
+        .sort({ createdAt: -1 }).select("input").lean();
+    width = sane(last?.input?.plot_width); depth = sane(last?.input?.plot_length);
+    if (width && depth) return { width, depth, from: "site_plan" };
+    if (project.area_sqft >= 100) {
+        const w = Math.round(Math.sqrt(project.area_sqft * 0.75));
+        return { width: w, depth: Math.round(project.area_sqft / w), from: "area" };
+    }
+    return { width: 30, depth: 40, from: "default" };
 }
 
 // POST /api/projects/:pid/ai/site-plan   (builder)
@@ -456,57 +461,37 @@ exports.sitePlan = async (req, res) => {
     try {
         const userId  = callerId(req);
         const project = req.project;
+        const { width, depth } = await plotOf(req.body, project);
+        const facing = String(req.body.facing || "North").slice(0, 20);
 
-        let { plot_length, plot_width } = req.body;
-        if ((!plot_length || !plot_width) && project.area_sqft) {
-            const s = Math.sqrt(project.area_sqft);
-            plot_length = Math.round(s * 1.2 * 10) / 10;
-            plot_width  = Math.round((s / 1.2) * 10) / 10;
-        }
-        plot_length = plot_length || 40;
-        plot_width  = plot_width  || 30;
+        const drawn = plans.sitePlanSvg({
+            plotWidth: width, plotDepth: depth, facing,
+            road: `${facing} side`,
+            title: `Site plan · ${project.name}`,
+            place: project.address || "",
+            setbacks: req.body,
+        });
+        const b = drawn.summary.buildable, sb = drawn.summary.setbacks_ft;
+        const notes =
+            `Plot ${plans.ftIn(width)} × ${plans.ftIn(depth)}, ${facing}-facing. ` +
+            `Leaving ${plans.ftIn(sb.front)} in front, ${plans.ftIn(sb.rear)} at the back and ${plans.ftIn(sb.side)} on each side, ` +
+            `you can build ${plans.ftIn(b.width_ft)} × ${plans.ftIn(b.depth_ft)} — about ${b.area_sqft.toLocaleString("en-IN")} sq ft per floor. ` +
+            `Setbacks differ by city and road width; confirm them with your local authority.`;
 
-        const facing = req.body.facing || "North";
-        const road   = req.body.road_position || "front (north side)";
-
-        const quota = await ai.consumeQuota(userId, await planOf(userId));
-        if (!quota.allowed) {
-            return res.status(429).json({ success: false, limit_reached: true, usage: quota,
-                message: `Daily AI limit of ${quota.limit} reached.` });
-        }
-
-        let gen;
-        try {
-            gen = await _generateImage({
-                systemHint:
-                    "You generate professional 2D architectural site plans (top-down blueprints). " +
-                    "Clean scaled drawing, white background, clear labels, blueprint style.",
-                prompt:
-                    `Generate a professional 2D top-down site plan for a plot at ${project.address || "the site"}. ` +
-                    `Plot: ${plot_length} ft × ${plot_width} ft. Facing: ${facing}. Road: ${road}. ` +
-                    `Show (1) plot boundary with dimensions, (2) a north arrow, (3) the road labelled, ` +
-                    `(4) buildable area with 5ft front, 3ft side and 5ft rear setbacks shaded, ` +
-                    `(5) a scale bar, (6) the title "AI Preliminary Site Plan". ` +
-                    `Notes: ${req.body.notes || "none"}. Clean, minimal, professional.`,
-            });
-        } catch (e) {
-            await ai.refundQuota(userId);
-            throw e;
-        }
-
-        const img = await _uploadGenerated(gen.base64, gen.mime, `bricksagent/projects/${project._id}/site-plans`);
-
+        const img = await _uploadSvgAsPng(drawn.svg, `bricksagent/projects/${project._id}/site-plans`);
         const artifact = await saveArtifact({
             project_id: project._id, user_id: userId, kind: "site_plan",
-            input: { plot_length, plot_width, facing, road_position: road },
-            text: gen.notes,
+            input: { plot_length: depth, plot_width: width, facing },
+            text: notes,
+            result: { svg: drawn.svg, ...drawn.summary },
             image_url: img.url, image_public_id: img.public_id,
             is_preliminary: true,
         });
 
         return ok(res, {
-            id: artifact?._id, image_url: img.url, notes: gen.notes,
-            context: { plot_length, plot_width, facing, road }, usage: quota,
+            id: artifact?._id, image_url: img.url, svg: drawn.svg, notes,
+            summary: drawn.summary, is_preliminary: true,
+            context: { plot_length: depth, plot_width: width, facing },
         }, 201);
     } catch (err) {
         console.error("sitePlan error:", err);
@@ -515,58 +500,138 @@ exports.sitePlan = async (req, res) => {
 };
 
 // POST /api/projects/:pid/ai/floor-plan   (builder)
+//
+// The whole building, floor by floor (Utils/planBuilding), drawn to scale,
+// with a 3D cut-away of each floor and a 3D view of the building (Utils/plan3d).
+// No model is called and no AI quota is spent — see planBuilding for why
+// templates are authored from conventions rather than copied from anywhere.
+//
+// Body: prompt (required), facing, type (house | duplex | villa | villament |
+// rental | flat), floors (else the project's), area_sqft (flats), setbacks.
 exports.floorPlan = async (req, res) => {
     try {
         const userId  = callerId(req);
         const project = req.project;
-        const { prompt } = req.body;
-        if (!prompt) return fail(res, 400, "prompt is required (describe the layout you want)");
+        const brief = String(req.body.prompt || "").trim().slice(0, 600);
+        if (!brief) return fail(res, 400, "prompt is required (describe the layout you want)");
 
-        const quota = await ai.consumeQuota(userId, await planOf(userId));
-        if (!quota.allowed) {
-            return res.status(429).json({ success: false, limit_reached: true, usage: quota,
-                message: `Daily AI limit of ${quota.limit} reached.` });
+        const kind   = building.typeOf(req.body.type, brief);
+        const facing = String(req.body.facing || (await lastFacing(project)) || "North").slice(0, 20);
+        const floors = Math.max(1, Math.min(4, Number(req.body.floors) || Number(project.floors) || 1));
+
+        // a flat has no plot: its footprint comes from its carpet area
+        let plot, fp, sb;
+        if (kind === "flat") {
+            const area = Math.max(300, Math.min(5000, Number(req.body.area_sqft) || 1200));
+            const w = Math.round(Math.sqrt(area * 0.85));
+            fp = { width: w, depth: Math.round(area / w) };
+            plot = { width: fp.width, depth: fp.depth, from: "area" };
+            sb = { front: 0, rear: 0, side: 0 };
+        } else {
+            plot = await plotOf(req.body, project);
+            sb = plans.setbacksFor(req.body);
+            fp = plans.footprint(plot.width, plot.depth, sb);
         }
 
-        let gen;
-        try {
-            gen = await _generateImage({
-                systemHint:
-                    "You generate architectural residential floor plans. Output a clean top-down 2D " +
-                    "floor plan with room labels and dimensions.",
-                prompt:
-                    `Generate a professional 2D top-down architectural floor plan (blueprint style). ` +
-                    `Requirements: ${prompt}. Plot area about ${project.area_sqft || "1200"} sqft, ` +
-                    `${project.floors || 1} floor(s). Include room labels, dimensions in feet, doors ` +
-                    `and windows. Clean minimal style, white background.`,
+        let planned = building.planBuilding({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth });
+        if (!planned) {
+            // nothing in the rules fits this footprint: the single-floor planner always answers
+            const one = plans.layoutFromBrief({ brief, floors: 1, facing, fpWidth: fp.width, fpDepth: fp.depth });
+            planned = { type: "house", label: building.LABELS.house, floors: [{ label: "Ground floor", rows: one.rows, entrance: true }],
+                notes: [...one.notes, "This footprint is too tight for that building type — drawn as one floor."] };
+        }
+
+        const drawnFloors = planned.floors.map((fl) => {
+            const d = plans.floorPlanSvg({
+                rows: fl.rows, fpWidth: fp.width, fpDepth: fp.depth,
+                plotWidth: plot.width, plotDepth: plot.depth, facing,
+                title: `${kind === "flat" ? "Flat plan" : "Floor plan"} · ${project.name}`, floorLabel: fl.label, entrance: fl.entrance,
             });
-        } catch (e) {
-            await ai.refundQuota(userId);
-            throw e;
-        }
+            return { label: fl.label, svg: d.svg, rooms: d.rooms, geometry: d.geometry };
+        });
 
-        const img = await _uploadGenerated(gen.base64, gen.mime, `bricksagent/projects/${project._id}/floor-plans`);
+        const plotLine = kind === "flat" ? `Flat of about ${fp.width * fp.depth} sq ft.`
+            : plot.from === "site_plan" ? `Plot size and facing taken from your site plan (${plot.width}' × ${plot.depth}').`
+            : plot.from === "area" ? "Plot size estimated from the project area — make a site plan with the exact sizes for a truer layout."
+            : plot.from === "default" ? "No plot size yet, so this is drawn on a 30' × 40' plot — make a site plan with your sizes first."
+            : "";
+        const notes = [...planned.notes, plotLine].filter(Boolean).join("\n");
 
+        const first = drawnFloors[0];
+        const img = await _uploadSvgAsPng(first.svg, `bricksagent/projects/${project._id}/floor-plans`);
+        const result = {
+            type: planned.type, type_label: planned.label,
+            svg: first.svg, rooms: first.rooms,   // the ground floor, for older app builds
+            floors: drawnFloors.map(({ label, svg, rooms, geometry }) => ({ label, svg, rooms, geometry })),
+            footprint: { width_ft: fp.width, depth_ft: fp.depth },
+            plot: { width_ft: plot.width, depth_ft: plot.depth }, setbacks_ft: sb,
+        };
         const artifact = await saveArtifact({
             project_id: project._id, user_id: userId, kind: "floor_plan",
-            input: { prompt }, text: gen.notes,
+            input: { prompt: brief, type: kind, floors, plot_width: plot.width, plot_length: plot.depth, facing },
+            text: notes, result,
             image_url: img.url, image_public_id: img.public_id,
+            is_preliminary: true,
         });
 
         await notifyProject(project._id, {
-            title: "Floor plan generated",
-            body:  `A new floor plan is available for ${project.name}`,
+            title: "Floor plan ready",
+            body:  `A new ${planned.label.toLowerCase()} plan is available for ${project.name}`,
             kind:  "ai",
-            route: `/project/${project._id}?tab=documents`,
+            route: `/project/${project._id}/ai/floor-plan`,
             excludeUserId: userId,
         });
 
-        return ok(res, { id: artifact?._id, image_url: img.url, notes: gen.notes, usage: quota }, 201);
+        return ok(res, {
+            id: artifact?._id, image_url: img.url, notes, is_preliminary: true,
+            type: planned.type, type_label: planned.label,
+            svg: first.svg, rooms: first.rooms,
+            floors: drawnFloors.map(({ label, svg, rooms }) => ({ label, svg, rooms })),
+            // the first 3D views come with the plan; other angles via GET /ai/plan-3d
+            view3d: plan3d.dollhouseSvg(first.geometry, { title: project.name, floorLabel: first.label }),
+            building3d: kind === "flat" ? null : plan3d.buildingSvg(drawnFloors.map((f) => f.geometry), { title: project.name, plot: { width: plot.width, depth: plot.depth }, setbacks: sb }),
+        }, 201);
     } catch (err) {
         console.error("floorPlan error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
     }
 };
+
+// GET /api/projects/:pid/ai/plan-3d?id=<artifact>&floor=0&view=0[&building=1]
+// A 3D view of a saved plan from any of four corners, made on the spot from the
+// plan's geometry (milliseconds, nothing stored).
+exports.plan3d = async (req, res) => {
+    try {
+        const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+        if (req.query.id) q._id = req.query.id;
+        const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
+        const floorsGeo = (a?.result?.floors || []).map((f) => f.geometry).filter(Boolean);
+        if (!floorsGeo.length) return fail(res, 404, "Draw a floor plan first.");
+        const view = ((parseInt(req.query.view, 10) || 0) % 4 + 4) % 4;
+        const name = req.project.name;
+        if (req.query.building === "1" || req.query.building === "true") {
+            if (a.result.type === "flat") return fail(res, 400, "A flat has no building view.");
+            const r = a.result;
+            return ok(res, { view, svg: plan3d.buildingSvg(floorsGeo, {
+                view, title: name,
+                plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null,
+                setbacks: r.setbacks_ft || null,
+            }) });
+        }
+        const fi = Math.max(0, Math.min(floorsGeo.length - 1, parseInt(req.query.floor, 10) || 0));
+        return ok(res, { view, floor: fi, svg: plan3d.dollhouseSvg(floorsGeo[fi], { view, title: name, floorLabel: a.result.floors[fi].label }) });
+    } catch (err) {
+        console.error("plan3d error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+/** The facing chosen on this project's last site plan, if any. */
+async function lastFacing(project) {
+    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 })
+        .sort({ createdAt: -1 }).select("input").lean();
+    return last?.input?.facing || null;
+}
 
 /* ────────────────────────────── Listing ─────────────────────────────── */
 
@@ -576,10 +641,15 @@ exports.listArtifacts = async (req, res) => {
         const q = { project_id: req.project._id, is_delete: 0 };
         if (req.query.kind) q.kind = req.query.kind;
 
-        const items = await AiArtifact.find(q).sort({ createdAt: -1 }).limit(100).lean();
+        // a plan artifact carries its drawings, so screens that show only the latest ask for one
+        const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 100));
+        const items = await AiArtifact.find(q).sort({ createdAt: -1 }).limit(limit).lean();
         return ok(res, items);
     } catch (err) {
         console.error("listArtifacts error:", err);
         return fail(res, 500, "Server error");
     }
 };
+
+// Exposed for tests.
+exports._planInternals = { plotOf };

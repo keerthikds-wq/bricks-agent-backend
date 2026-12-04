@@ -33,6 +33,7 @@ const projectPaymentSchema = new Schema(
         paid_offline:        { type: Boolean, default: false },   // builder marked it received in cash
 
         raised_by: { type: Schema.Types.ObjectId, ref: "user" },
+        catch_up_id: { type: Schema.Types.ObjectId, index: true },   // raised while bringing an existing site in
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },
     { timestamps: true }

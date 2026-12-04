@@ -18,14 +18,12 @@
  */
 
 const crypto     = require('crypto');
-const axios      = require('axios');
 const HomeDesign = require('../Model/HomeDesign');
 const AiCache    = require('../Model/AiCache');
 const AiUsage    = require('../Model/AiUsage');
+const aiProvider = require('../Utils/aiProvider');   // RapidRouter first, Groq backup
 
-// ── Groq config (mirrors ai_assistant.js) ─────────────────────────────────────
-const GROQ_API_URL    = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL      = 'llama-3.1-8b-instant';
+// ── AI config (mirrors ai_assistant.js) ───────────────────────────────────────
 const MAX_TOKENS_EN   = 400;
 const MAX_TOKENS_INDIC = 900;
 const DAILY_LIMIT     = 15;
@@ -45,30 +43,12 @@ const INDIC_SCRIPT_RE = new RegExp(
 );
 const isIndic = (t) => INDIC_SCRIPT_RE.test(String(t || ''));
 
-const GROQ_KEYS = [
-    process.env.GROQ_API_KEY,
-    process.env.GROQ_API_KEY_2,
-    process.env.GROQ_API_KEY_3,
-].filter(Boolean);
-let _ki = 0;
-const getKey = () => {
-    if (!GROQ_KEYS.length) throw new Error('GROQ_API_KEY not set');
-    return GROQ_KEYS[(_ki++) % GROQ_KEYS.length];
-};
-
 const todayKey  = () => new Date().toISOString().slice(0, 10);
 const hashText  = (t) => crypto.createHash('md5').update(t.toLowerCase().trim()).digest('hex');
 
 async function callGroq(messages, maxTokens = MAX_TOKENS_EN) {
-    const resp = await axios.post(
-        GROQ_API_URL,
-        { model: GROQ_MODEL, messages, max_tokens: maxTokens, temperature: 0.5 },
-        {
-            headers: { Authorization: `Bearer ${getKey()}`, 'Content-Type': 'application/json' },
-            timeout: 18000,
-        }
-    );
-    return resp.data.choices[0].message.content.trim();
+    const out = await aiProvider.chat({ messages, maxTokens, temperature: 0.5 });
+    return out.text;
 }
 
 async function checkAndIncrementUsage(userId) {
@@ -83,11 +63,11 @@ async function checkAndIncrementUsage(userId) {
 }
 
 const groqUnavailable = (res, err) => {
-    console.error('Groq error (home_design):', err?.response?.data || err.message);
+    console.error('AI error (home_design):', err.message);
     return res.status(503).json({
         error:   true,
-        message: GROQ_KEYS.length === 0
-            ? 'AI needs setup: add GROQ_API_KEY to environment. Free key at console.groq.com'
+        message: !aiProvider.configured()
+            ? 'AI needs setup: add RAPIDROUTER_API_KEY to the server environment.'
             : 'AI temporarily unavailable. Vastu & cost estimate tools still work. Try again shortly.',
     });
 };
