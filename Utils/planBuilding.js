@@ -26,6 +26,17 @@
 const P = require("./planDrawing");
 
 const R = (name, type, width_ft) => ({ name, type, width_ft });
+
+/**
+ * The stair bay's width, pinned so the fitter can't squeeze it: two flights of
+ * about 3'4" (1.03 m — over NBC 2016's 0.9 m for a common stair) and the wall
+ * between. A 10' floor is 17 risers of ≤ 190 mm; at 250 mm treads the longer
+ * flight runs 8 treads, so with its landing the bay wants ~11'6" of depth.
+ * It used to be a 5' wish the fitter squeezed to 4' — no code stair fits that
+ * (found when the plans were first built as 3D models, Utils/planToWadi).
+ */
+const STAIR_BAY_FT = 7.5;
+const STAIRS = () => ({ ...R("Stairs", "stairs", STAIR_BAY_FT), fixed_ft: STAIR_BAY_FT });
 const S = (width_ft, a, c) => ({ width_ft, stack: [{ name: a[0], type: a[1], depth_ft: a[2] }, { name: c[0], type: c[1], depth_ft: c[2] }] });
 
 const TYPE_ALIASES = {
@@ -79,7 +90,7 @@ function homeSpec(b, { beds, stairs, stairsRow = 1, guestOnly = false, balcony =
     const fixed = [[R("Living", "living", 15)], [R("Dining", "dining", 10)], []];
     if (parking && b.parking) fixed[0].push(R("Car parking", "parking", 10));
     if (parking && b.sitout && !b.parking) fixed[0].push(R("Sit-out", "sitout", 6));
-    if (stairs) fixed[stairsRow].push(R("Stairs", "stairs", 5));
+    if (stairs) fixed[stairsRow].push(STAIRS());
     const movable = [[R("Kitchen", "kitchen", 9), [1, 0, 2]]];
     const masterBath = beds >= 2;
     if (guestOnly) {
@@ -181,8 +192,8 @@ function planBuilding({ brief, type, floors = 1, facing = "North", fpWidth, fpDe
 
     // house with upper floors to let, or a rental building: a common stair at the front
     const ownerBeds = kind === "rental" ? Math.min(b.bhk, 2) : Math.min(b.bhk, maxBeds);
-    const groundSpec = kind === "rental" ? unitSpec(b, ownerBeds, { row: 0, width: 5 }) : homeSpec(b, { beds: ownerBeds, stairs: true, stairsRow: 0 });
-    if (kind === "rental") groundSpec.fixed[0] = groundSpec.fixed[0].map((c) => (c.type === "stairs" ? R("Stairs", "stairs", 5) : c));
+    const groundSpec = kind === "rental" ? unitSpec(b, ownerBeds, { row: 0, width: STAIR_BAY_FT }) : homeSpec(b, { beds: ownerBeds, stairs: true, stairsRow: 0 });
+    if (kind === "rental") groundSpec.fixed[0] = groundSpec.fixed[0].map((c) => (c.type === "stairs" ? STAIRS() : c));
     const g = arrangeWithStairs(groundSpec, base, 0);
     if (!g) return null;
     push("Ground floor", g, true);

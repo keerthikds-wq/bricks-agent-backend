@@ -173,5 +173,7 @@ router.post("/:pid/ai/report",        Auth, projectAccess("builder"), ai.progres
 router.post("/:pid/ai/site-plan",     Auth, projectAccess("builder"), ai.sitePlan);
 router.post("/:pid/ai/floor-plan",    Auth, projectAccess("builder"), ai.floorPlan);
 router.get ("/:pid/ai/plan-3d",       Auth, projectAccess("any"),     ai.plan3d);
+router.get ("/:pid/ai/plan-wadi",     Auth, projectAccess("any"),     ai.planWadi);
+router.get ("/:pid/ai/plan-quantities", Auth, projectAccess("any"),   ai.planQuantities);
 
 module.exports = router;

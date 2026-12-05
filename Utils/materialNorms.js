@@ -90,10 +90,26 @@ function expectedFor(work) {
         }
         case "plaster": {
             if (!(area > 0)) throw new Error("Give the plastered area in sq ft");
+            // 12 mm CM 1:4 inside is the default; outside is usually 20 mm CM 1:6.
+            // wet volume × 1.27 (bulking + joints) = dry; cement 1440 kg/m³, 50 kg bags
+            const t = [12, 15, 20].includes(Number(w.thickness_mm)) ? Number(w.thickness_mm) : 12;
+            const s = { "1:3": 3, "1:4": 4, "1:5": 5, "1:6": 6 }[w.mix] || 4;
+            // per 100 sq ft; the 12 mm 1:4 default keeps its published figures exactly
+            const dry100 = 100 * 0.09290304 * (t / 1000) * 1.27;
+            const [c100, s100] = t === 12 && s === 4 ? [0.81, 4.0] : [(dry100 / (1 + s)) * 28.8, dry100 * (s / (1 + s)) * CFT];
             return {
-                label: `Plaster, ${Math.round(area)} sq ft`,
-                expected: { cement: round((area / 100) * 0.81), sand: round((area / 100) * 4.0) },
-                basis: "12 mm in CM 1:4: 0.81 bag cement and 4 cft sand per 100 sq ft",
+                label: `${t === 12 && s === 4 ? "Plaster" : `Plaster ${t} mm`}, ${Math.round(area)} sq ft`,
+                expected: { cement: round((area / 100) * c100), sand: round((area / 100) * s100) },
+                basis: `${t} mm in CM 1:${s}: ${round(c100, 2)} bag cement and ${round(s100, 1)} cft sand per 100 sq ft`,
+            };
+        }
+        case "paint": {
+            if (!(area > 0)) throw new Error("Give the painted area in sq ft");
+            // emulsion, two finish coats at about 120 sq ft per litre per coat (primer extra)
+            return {
+                label: `Paint, ${Math.round(area)} sq ft`,
+                expected: { paint: round((area * 2) / 120) },
+                basis: "Emulsion, 2 coats at ~120 sq ft per litre per coat (primer not included)",
             };
         }
         case "tiling": {
@@ -101,7 +117,7 @@ function expectedFor(work) {
             return { label: `Tiling, ${Math.round(area)} sq ft`, expected: { tiles: Math.round(area) }, basis: "1 sq ft of tile per sq ft of floor" };
         }
         default:
-            throw new Error("work type must be concrete, brickwork, plaster or tiling");
+            throw new Error("work type must be concrete, brickwork, plaster, paint or tiling");
     }
 }
 

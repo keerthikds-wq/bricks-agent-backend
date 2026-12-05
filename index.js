@@ -22,6 +22,26 @@ app.use(cors({
 }));
 app.use(cookieParser());
 app.use("/public", express.static("public"));
+
+// The Wadi 3D viewer (vendor/wadi, MIT). Static and user-data-free: the app
+// passes the design in with window.wadi.load, never a token. Its page needs
+// inline scripts + handlers, blob workers and WebAssembly, so it gets its own
+// content policy on this path only; the API keeps helmet's strict default.
+app.use("/wadi", helmet({
+    contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+            "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", "blob:"],
+            "script-src-attr": ["'unsafe-inline'"],
+            "worker-src": ["'self'", "blob:"],
+            "img-src": ["'self'", "data:", "blob:"],
+            "connect-src": ["'self'", "blob:", "data:"],
+            "style-src": ["'self'", "'unsafe-inline'"],
+            "font-src": ["'self'", "data:"],
+        },
+    },
+    crossOriginEmbedderPolicy: false,
+}), express.static("vendor/wadi", { maxAge: "7d", index: "index.html" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10mb' }));
 app.use(session({

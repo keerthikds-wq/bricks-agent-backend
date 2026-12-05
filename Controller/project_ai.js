@@ -419,6 +419,9 @@ exports.progressReport = async (req, res) => {
 const plans = require("../Utils/planDrawing");
 const building = require("../Utils/planBuilding");
 const plan3d = require("../Utils/plan3d");
+const { planToWadi } = require("../Utils/planToWadi");
+const { wallQuantities } = require("../Utils/wallQuantities");
+const mongoose = require("mongoose");
 
 async function _uploadSvgAsPng(svg, folder) {
     try {
@@ -622,6 +625,56 @@ exports.plan3d = async (req, res) => {
         return ok(res, { view, floor: fi, svg: plan3d.dollhouseSvg(floorsGeo[fi], { view, title: name, floorLabel: a.result.floors[fi].label }) });
     } catch (err) {
         console.error("plan3d error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+// GET /api/projects/:pid/ai/plan-wadi?id=<artifact>
+// The saved plan as a Wadi design (Utils/planToWadi) for the in-app 3D viewer:
+// a real model with dimensioned plans, elevations and wall areas, built from
+// the same rooms, doors and windows the drawing shows. Nothing stored; the
+// app hands this JSON to the viewer itself, so no token ever reaches the page.
+/** The saved plan (latest, or ?id=) as a Wadi design; { status, message } when there isn't one. */
+async function savedPlanAsWadi(req) {
+    const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+    if (req.query.id) {
+        if (!mongoose.isValidObjectId(req.query.id)) return { status: 400, message: "Unknown plan" };
+        q._id = req.query.id;
+    }
+    const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
+    const r = a?.result;
+    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
+    if (!floors.length) return { status: 404, message: "Draw a floor plan first." };
+    return planToWadi(floors, {
+        name: req.project.name,
+        kind: r.type,
+        plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null,
+        setbacks: r.setbacks_ft || null,
+    });
+}
+
+exports.planWadi = async (req, res) => {
+    try {
+        const out = await savedPlanAsWadi(req);
+        if (out.status) return fail(res, out.status, out.message);
+        return ok(res, { design: out.config, issues: out.issues, stairs: out.stairs, skipped: out.skipped, viewer: "/wadi/app/?load" });
+    } catch (err) {
+        console.error("planWadi error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+// GET /api/projects/:pid/ai/plan-quantities?id=<artifact>
+// Wall areas, brickwork and the material they take, measured from the saved
+// plan's walls, doors and windows (Utils/wallQuantities) — the same walls the
+// drawing and the 3D model show. Milliseconds; nothing stored.
+exports.planQuantities = async (req, res) => {
+    try {
+        const out = await savedPlanAsWadi(req);
+        if (out.status) return fail(res, out.status, out.message);
+        return ok(res, wallQuantities(out.config));
+    } catch (err) {
+        console.error("planQuantities error:", err);
         return fail(res, 500, "Server error");
     }
 };
