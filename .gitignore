@@ -44,3 +44,6 @@ firebase-service-account.json
 # FindMyFuture restore scripts that ended up in this working directory.
 # Left on disk, kept out of the BricksAgent repo.
 scripts_fmf_*.js
+
+# headless Chrome profile used to render eval bills (now in the OS temp dir)
+eval/bills/.chrome/

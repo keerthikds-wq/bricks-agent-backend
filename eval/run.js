@@ -43,7 +43,7 @@ function billImage(c) {
     if (!fs.existsSync(png) || fs.readFileSync(html, "utf8") !== c.html) {
         fs.writeFileSync(html, c.html);
         if (!CHROME) throw new Error("Chrome not found — set CHROME=path to draw the bills");
-        execFileSync(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${path.join(dir, ".chrome")}`, "--hide-scrollbars",
+        execFileSync(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${path.join(require("os").tmpdir(), "bricks-eval-chrome")}`, "--hide-scrollbars",
             "--window-size=720,900", `--screenshot=${png}`, `file:///${html.replace(/\\/g, "/")}`], { timeout: 240000, stdio: "ignore" });
     }
     return `data:image/png;base64,${fs.readFileSync(png).toString("base64")}`;
