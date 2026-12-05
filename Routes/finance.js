@@ -25,6 +25,8 @@ const financeRoles = (req, res, next) =>
 
 router.get("/overview", Auth, financeRoles, ledger.financeOverview);
 router.get("/cashflow", Auth, financeRoles, cashflow.cashflow);
+// the next weeks across every site, computed; ?advice=1 adds a few grounded sentences (Controller/forecast.js)
+router.get("/forecast", Auth, financeRoles, require("../Controller/forecast").forecast);
 router.post("/split-entry", Auth, financeRoles, require("../Controller/site_context").splitEntry);
 
 module.exports = router;

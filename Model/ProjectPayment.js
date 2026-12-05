@@ -21,7 +21,9 @@ const projectPaymentSchema = new Schema(
 
         status: {
             type: String,
-            enum: ["pending", "paid", "cancelled"],
+            // scheduled: part of the payment plan, not asked for yet (not owed, not in
+            // the books); raising it — by hand or when its phase completes — makes it pending
+            enum: ["scheduled", "pending", "paid", "cancelled"],
             default: "pending",
             index: true,
         },
@@ -31,6 +33,25 @@ const projectPaymentSchema = new Schema(
         razorpay_payment_id: { type: String, default: "" },
         paid_at:             { type: Date },
         paid_offline:        { type: Boolean, default: false },   // builder marked it received in cash
+
+        // ── the payment plan (Controller/billing.js) ─────────────────────────
+        kind:        { type: String, enum: ["stage", "advance", "extra", "other"], default: "other" },
+        stage_name:  { type: String, default: "" },
+        percent:     { type: Number },
+        phase_index: { type: Number, default: null },     // raised when this phase is completed
+        auto_raise:  { type: Boolean, default: true },
+        with_next_stage: { type: Boolean, default: false },   // an extra billed with the next stage
+        sort:        { type: Number, default: 0 },
+        raised_at:   { type: Date },
+        variation_id: { type: Schema.Types.ObjectId, ref: "approval" },
+
+        // proof of stage: what the latest site photos show (Controller/ai_stage.js)
+        stage_check: { type: Schema.Types.Mixed, default: null },
+
+        // ── the receipt ───────────────────────────────────────────────────────
+        receipt_no: { type: Number },
+        paid_mode:  { type: String, default: "" },
+        paid_ref:   { type: String, default: "" },
 
         raised_by: { type: Schema.Types.ObjectId, ref: "user" },
         catch_up_id: { type: Schema.Types.ObjectId, index: true },   // raised while bringing an existing site in

@@ -63,6 +63,28 @@ router.post ("/:pid/curing/:lid/cubes",            Auth, checkWriters, checks.ad
 
 router.get("/:pid/workflow", Auth, projectAccess("any"), workflow.getWorkflow);
 
+// Getting paid by the owner: plan, raise, reminders, receipts, the bank's stage letter
+const billing = require("../Controller/billing");
+router.get ("/:pid/payment-plan",                 Auth, projectAccess("builder", "client"), requireCapability("can_view_finance"), billing.getPlan);
+router.put ("/:pid/payment-plan",                 Auth, projectAccess("builder"), billing.setPlan);
+router.post("/:pid/payments/:payId/raise",        Auth, projectAccess("builder"), billing.raiseNow);
+router.get ("/:pid/payments/:payId/reminder",     Auth, projectAccess("builder"), billing.reminder);
+router.post("/:pid/payments/:payId/check-stage",  Auth, projectAccess("builder"), require("../Controller/ai_stage").check);
+router.get ("/:pid/payments/:payId/receipt",      Auth, projectAccess("builder", "client"), requireCapability("can_view_finance"), billing.receipt);
+router.get ("/:pid/stage-letter",                 Auth, projectAccess("builder", "client"), requireCapability("can_view_finance"), billing.stageLetter);
+router.put ("/:pid/bank",                         Auth, projectAccess("builder", "client"), billing.setBank);
+
+// Site material stock: received, used (checked against the work), moved, wasted
+const mat = require("../Controller/site_materials");
+const siteCrew = projectAccess("builder", "field_staff");
+router.get   ("/:pid/materials",            Auth, siteCrew, mat.overview);
+router.post  ("/:pid/materials/receive",    Auth, siteCrew, mat.receive);
+router.post  ("/:pid/materials/use",        Auth, siteCrew, mat.use);
+router.post  ("/:pid/materials/estimate",   Auth, siteCrew, mat.estimate);
+router.post  ("/:pid/materials/move",       Auth, projectAccess("builder"), mat.move);
+router.post  ("/:pid/materials/adjust",     Auth, siteCrew, mat.adjust);
+router.delete("/:pid/materials/moves/:mid", Auth, projectAccess("builder"), mat.remove);
+
 // Bringing a site that was already under way into the app (Controller/catch_up.js)
 const catchUp = require("../Controller/catch_up");
 router.get   ("/:pid/catch-up",      Auth, projectAccess("builder"), catchUp.status);

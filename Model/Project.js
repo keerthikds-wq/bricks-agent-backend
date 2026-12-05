@@ -100,6 +100,14 @@ const projectSchema = new Schema(
          * estimate…) so the app doesn't ask for a site plan on a half-built house;
          * `as_of` is the day the books were brought up to date.
          */
+        // For the bank's stage letter when the owner builds on a home loan
+        bank: {
+            name:         { type: String, default: "" },
+            branch:       { type: String, default: "" },
+            loan_account: { type: String, default: "" },
+        },
+        plan_approval_no: { type: String, default: "" },
+
         catch_up: {
             as_of:        { type: Date },
             done_at:      { type: Date },

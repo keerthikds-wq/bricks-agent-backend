@@ -213,6 +213,9 @@ exports.updatePhase = async (req, res) => {
                 route: `/project/${req.project._id}`,
                 excludeUserId: callerId(req),
             });
+            // that stage's payment is now owed (Controller/billing.js)
+            const raised = await require("./billing").onPhaseCompleted(updated, idx, callerId(req));
+            if (raised.length) return ok(res, { ...updated.toObject(), payments_raised: raised.map((p) => p._id) });
         }
         return ok(res, updated);
     } catch (err) {

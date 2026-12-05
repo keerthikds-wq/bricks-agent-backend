@@ -226,7 +226,11 @@ exports.addPayment = async (req, res) => {
 // GET /api/projects/:pid/payments   (finance-gated)
 exports.listPayments = async (req, res) => {
     try {
-        const items = await ProjectPayment.find({ project_id: req.project._id, is_delete: 0 })
+        // Planned-but-not-raised stage payments only go to screens that know
+        // about them (?include=scheduled): an older app would list them as paid.
+        const q = { project_id: req.project._id, is_delete: 0 };
+        if (req.query.include !== "scheduled") q.status = { $ne: "scheduled" };
+        const items = await ProjectPayment.find(q)
             .sort({ createdAt: -1 })
             .lean();
         return ok(res, items);
@@ -243,9 +247,16 @@ exports.markPaid = async (req, res) => {
         if (!p) return fail(res, 404, "Payment not found");
         if (p.status === "paid") return ok(res, p);
 
+        // when, how and the reference, for the receipt — today in cash by default
+        const b = req.body || {};
+        const when = /^\d{4}-\d{2}-\d{2}$/.test(String(b.paid_on || "")) ? new Date(`${b.paid_on}T12:00:00Z`) : new Date();
+        if (when.getTime() > Date.now() + 18 * 3600 * 1000) return fail(res, 400, "A payment can't be received in the future");
         p.status       = "paid";
-        p.paid_at      = new Date();
+        p.paid_at      = when;
         p.paid_offline = true;
+        p.paid_mode    = ["cash", "upi", "bank_transfer", "cheque"].includes(b.mode) ? b.mode : "cash";
+        p.paid_ref     = String(b.reference || "").trim().slice(0, 40);
+        if (!p.receipt_no) p.receipt_no = await require("../Model/Counter").next(`receipt:${req.project.builder_id}`);
         await p.save();
 
         // See addPayment: this is money received, not spent. The ledger mirror
@@ -276,7 +287,7 @@ exports.createApproval = async (req, res) => {
     try {
         const {
             title, description, category, cost_delta, attachments,
-            priority, needed_by,
+            priority, needed_by, bill_with, days_delta,
         } = req.body;
         if (!title) return fail(res, 400, "Title is required");
 
@@ -288,6 +299,8 @@ exports.createApproval = async (req, res) => {
             description:    description || "",
             category:       category || "change",
             cost_delta:     Number(cost_delta) || 0,
+            bill_with:      ["now", "next_stage", "handover"].includes(bill_with) ? bill_with : "next_stage",
+            days_delta:     Number.isFinite(Number(days_delta)) ? Math.round(Number(days_delta)) : 0,
             attachments:    Array.isArray(attachments) ? attachments : [],
             // Unknown values fall back to the default rather than being
             // rejected: an approval that fails to save because a client sent
@@ -370,6 +383,9 @@ exports.decideApproval = async (req, res) => {
         // client agreed to and the number they're billed against diverge.
         if (decision === "approved" && a.cost_delta) {
             await Project.updateOne({ _id: req.project._id }, { $inc: { budget: a.cost_delta } });
+            // …and approved extra work is billed the way it was agreed (Controller/billing.js)
+            const pay = await require("./billing").onVariationApproved(req.project, a, callerId(req));
+            if (pay && a.cost_delta > 0) { a.payment_id = pay._id; await a.save(); }
         }
 
         emitToProject(req.project._id, "approval:decided", { approval: a });

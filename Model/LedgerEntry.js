@@ -133,7 +133,8 @@ const ledgerEntrySchema = new Schema(
          */
         source: {
             type: String,
-            enum: ["manual", "project_payment", "daily_log", "attendance", "catch_up"],
+            enum: ["manual", "project_payment", "daily_log", "attendance", "catch_up",
+                   "wage_payment", "piece_rate", "petty_cash", "material_receipt"],
             default: "manual",
             index: true,
         },
@@ -146,6 +147,13 @@ const ledgerEntrySchema = new Schema(
          * landing in one month would look like a boom.
          */
         opening:     { type: Boolean, default: false, index: true },
+
+        /**
+         * Earned wages (sources attendance, daily_log, piece_rate) keep what was
+         * earned here; `amount_paise` then shows only what is still unpaid, with
+         * payments as their own "wage_payment" entries. See Utils/labourBooks.js.
+         */
+        accrued_paise: { type: Number, min: 0 },
         catch_up_id: { type: Schema.Types.ObjectId, index: true },
 
         /**

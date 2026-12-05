@@ -28,6 +28,10 @@ const approvalSchema = new Schema(
         // Positive = costs more, negative = saving. Drives the "this will add
         // ₹X to your budget" line the client sees before deciding.
         cost_delta: { type: Number, default: 0 },
+        // extra work: how an approved cost is billed, and what it does to the timeline
+        bill_with:  { type: String, enum: ["now", "next_stage", "handover"], default: "next_stage" },
+        days_delta: { type: Number, default: 0 },
+        payment_id: { type: Schema.Types.ObjectId, ref: "projectpayment" },
 
         attachments: { type: [String], default: [] },   // Cloudinary secure_urls
 

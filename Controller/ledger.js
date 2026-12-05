@@ -194,6 +194,12 @@ async function mirror(source, sourceRef, doc) {
 /** Mirror a ProjectPayment — a stage payment owed by, or received from, the client. */
 async function mirrorProjectPayment(payment, project) {
     if (!payment) return;
+    // A planned stage payment that hasn't been asked for isn't owed yet, and a
+    // deleted one never was: neither belongs in the books.
+    if (payment.status === "scheduled" || payment.is_delete) {
+        await LedgerEntry.updateOne({ source: "project_payment", source_ref: payment._id }, { $set: { is_delete: 1 } });
+        return;
+    }
     const money = require("../Utils/money");
     // Both units set explicitly: findOneAndUpdate does not run the pre-save
     // hook that normally derives one from the other.
@@ -215,9 +221,10 @@ async function mirrorProjectPayment(payment, project) {
         due_date: payment.due_date,
         settled_on: payment.paid_at,
         payment_mode: payment.razorpay_payment_id ? "razorpay"
-            : payment.paid_offline ? "cash" : "",
-        reference_no: payment.razorpay_payment_id || "",
+            : payment.paid_mode || (payment.paid_offline ? "cash" : ""),
+        reference_no: payment.razorpay_payment_id || payment.paid_ref || "",
         source: "project_payment",
+        is_delete: 0,
         source_ref: payment._id,
         created_by: payment.raised_by,
     });
@@ -302,6 +309,7 @@ async function accrueWagesForLog(log, project) {
             category: "labour_wage",
             amount_paise: total,
             amount: money.toRupees(total),
+            accrued_paise: total,
             status: "pending",
             description: `Labour — ${(log.labour || [])
                 .filter((l) => l.count)
@@ -313,6 +321,9 @@ async function accrueWagesForLog(log, project) {
             created_by: log.author_id,
         });
     }
+
+    // re-apply wages already paid to workers on this site (Utils/labourBooks.js)
+    if (total > 0) await require("../Utils/labourBooks").reconcileLabour(log.project_id);
 
     const money2 = require("../Utils/money");
     return {
@@ -462,6 +473,11 @@ exports.settleEntry = async (req, res) => {
         if (!entry) return fail(res, 404, "Entry not found");
         if (entry.status === "settled") return fail(res, 409, "Already settled");
         if (entry.status === "cancelled") return fail(res, 409, "This entry was cancelled");
+        // Earned wages are paid per worker (advance / settlement), so each
+        // worker's balance stays right — not by ticking a whole day settled.
+        if (["attendance", "daily_log", "piece_rate"].includes(entry.source) && entry.accrued_paise != null) {
+            return fail(res, 409, "Pay wages from Labour → Pay, so every worker's balance stays right.");
+        }
 
         entry.status = "settled";
         entry.settled_on = req.body.settled_on ? new Date(req.body.settled_on) : new Date();

@@ -158,6 +158,7 @@ async function accrueAttendanceFor(projectId, builderId, date, userId) {
         // Everyone absent, or every rate missing. Remove any entry a previous
         // marking left behind rather than leaving a stale wage bill standing.
         await LedgerEntry.updateOne(key, { $set: { is_delete: 1 } });
+        await require("../Utils/labourBooks").reconcileLabour(projectId);
         return { accrued_paise: 0, workers: presentCount };
     }
 
@@ -170,6 +171,7 @@ async function accrueAttendanceFor(projectId, builderId, date, userId) {
                 category: "labour_wage",
                 amount_paise: total,
                 amount: money.toRupees(total),
+                accrued_paise: total,
                 status: "pending",
                 description: `Attendance — ${presentCount} worker${presentCount === 1 ? "" : "s"}`,
                 created_by: userId || null,
@@ -177,6 +179,8 @@ async function accrueAttendanceFor(projectId, builderId, date, userId) {
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+    // re-apply wages already paid to workers on this site (Utils/labourBooks.js)
+    await require("../Utils/labourBooks").reconcileLabour(projectId);
 
     return { accrued_paise: total, workers: presentCount };
 }
