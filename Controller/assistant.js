@@ -300,8 +300,9 @@ exports.ask = async (req, res) => {
             const project = await Project.findOne({ ...filter, _id: pid }).lean();
             if (project) {
                 const [health, timeline] = await Promise.all([
-                    intelligence.healthFor(project).catch(() => null),
-                    memory.timelineFor(project._id, 25).catch(() => []),
+                    intelligence.healthFor(project, { builder: String(project.builder_id) === String(userId) }).catch(() => null),
+                    // the builder's own estimates only for the builder
+                    memory.timelineFor(project._id, 25, { builder: String(project.builder_id) === String(userId) }).catch(() => []),
                 ]);
                 ctx.focus_project = {
                     name: project.name,
@@ -316,6 +317,38 @@ exports.ask = async (req, res) => {
                         detail: e.detail,
                     })),
                 };
+            }
+        }
+
+        // The builder's own numbers (Utils/builderBook) and, for a site, how it
+        // compares with their others (Utils/insights) — so "what am I paying for
+        // cement?" is answered from their bills, not from general knowledge.
+        // Builders only: an owner never sees their builder's rates or margins.
+        const ownsSites = await Project.exists({ builder_id: userId, is_delete: 0 });
+        if (ownsSites) {
+            try {
+                const { bookFor } = require("../Utils/builderBook");
+                const book = await bookFor(userId);
+                const own = (f) => f && f.value != null ? `${f.value} ${f.unit} (${f.source}${f.n ? `, ${f.n} records` : ""})` : null;
+                ctx.your_numbers = {
+                    material_rates: Object.values(book.materials)
+                        .filter((m) => m.rate && m.rate.value != null)
+                        .map((m) => ({ material: m.material, rate: own(m.rate), last: m.last ? `${m.last.rate} on ${m.last.on}${m.last.supplier ? ` from ${m.last.supplier}` : ""}` : null, cheapest_supplier: m.suppliers && m.suppliers[0] ? `${m.suppliers[0].name} at ${m.suppliers[0].rate}` : null })),
+                    labour_rates: book.labour.trades.map((t) => ({ trade: t.trade, per_day: own(t.day_rate) })),
+                    cost_per_sqft: own(book.cost_per_sqft.all_in),
+                    labour_per_sqft: own(book.cost_per_sqft.labour),
+                    stage_days: book.stages.map((s) => ({ stage: s.phase, days: own(s.days) })),
+                };
+            } catch (e) { /* the book is extra context; the answer still stands without it */ }
+            if (ctx.focus_project && pid) {
+                const focus = await Project.findOne({ _id: pid, builder_id: userId }).lean().catch(() => null);
+                if (focus) {
+                    try {
+                        const { insightsFor } = require("../Utils/insights");
+                        const ins = await insightsFor(focus);
+                        ctx.focus_project.from_your_sites = ins.insights.map((i) => i.text);
+                    } catch (e) { /* as above */ }
+                }
             }
         }
 
@@ -336,6 +369,10 @@ exports.ask = async (req, res) => {
             "7. If DATA contains `focus_project`, the question is about that project.",
             "   Answer about it specifically, using its own health and recent events,",
             "   and do not substitute the portfolio totals for its figures.",
+            "8. If DATA contains `your_numbers`, they are THIS builder's own rates, labour and costs,",
+            "   from their bills and sites — use them for questions about what things cost them,",
+            "   and say where a figure comes from (their bills, their sites, or a market sample).",
+            "   `from_your_sites` compares the focus project with their other sites.",
         ].join("\n");
 
         const prompt = [
@@ -380,7 +417,8 @@ exports.ask = async (req, res) => {
         }
 
         return ok(res, {
-            answer: (result.text || "").trim(),
+            // a sentence quoting a figure the DATA does not hold is dropped (Utils/grounded)
+            answer: require("../Utils/grounded").keepGrounded((result.text || "").trim(), JSON.stringify(ctx)).text,
             usage: result.usage,
         });
     } catch (err) {

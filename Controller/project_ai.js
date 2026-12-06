@@ -56,49 +56,22 @@ async function saveArtifact(fields) {
 
 // POST /api/projects/:pid/ai/cost-estimate
 exports.costEstimate = async (req, res) => {
+    // Was: three tiers invented by a model from area, floors and city — the
+    // answer any phone assistant gives. Now priced from the builder's own bills,
+    // wages and sites (Utils/builderBook, Utils/estimate), measured from the
+    // site's floor plan when there is one. Same response shape, so apps already
+    // in the field show the grounded numbers without an update; no AI allowance
+    // is spent.
     try {
-        const userId  = callerId(req);
-        const project = req.project;
-
-        const area   = Number(req.body.area_sqft) || project.area_sqft || 1500;
-        const floors = Number(req.body.floors)    || project.floors    || 1;
-        const city   = req.body.city || project.address || "Bengaluru";
-
-        const system =
-            "You are a construction cost estimator for Indian residential projects. " +
-            "Return ONLY a JSON object with three tier estimates. Schema: " +
-            '{"tiers":{"economy":T,"standard":T,"premium":T},"notes":string} where T is ' +
-            '{"total_cost_inr":number,"cost_per_sqft":number,"timeline_months":number,' +
-            '"labour_cost_inr":number,"material_cost_inr":number,"equipment_cost_inr":number,' +
-            '"finishing_cost_inr":number,"builder_margin_inr":number,"contingency_inr":number,' +
-            '"breakdown":[{"category":string,"cost_inr":number,"percent":number}],' +
-            '"materials":[{"name":string,"quantity":string,"cost_inr":number}]}';
-
-        const prompt =
-            `Estimate 3-tier construction cost (Economy / Standard / Premium) for a ${area} sqft ` +
-            `residential build with ${floors} floor(s) at ${city}, India. Include cement, steel, ` +
-            `bricks, sand, aggregates, tiles, paint, plumbing and electrical. Include material, ` +
-            `labour, equipment and finishing cost, builder margin (8-12%) and contingency (~5%). ` +
-            `All amounts in INR. Return only JSON.`;
-
-        const out = await ai.run({
-            userId,
-            plan: await planOf(userId),
-            cacheSeed: `cost_estimate|${area}|${floors}|${city}`,
-            system, prompt,
-            structured: true,
-            maxTokens: 2600,
-        });
-
-        if (!out.ok) return guardFailure(res, out);
-
-        const artifact = await saveArtifact({
-            project_id: project._id, user_id: userId, kind: "cost_estimate",
-            input: { area_sqft: area, floors, city }, result: out.data, cached: out.cached,
-        });
-
-        return ok(res, { id: artifact?._id, estimate: out.data, cached: out.cached, usage: out.usage });
+        if (req.body && req.body.area_sqft && !(req.project.area_sqft > 0)) {
+            req.project.area_sqft = Number(req.body.area_sqft) || 0;
+            if (req.body.floors) req.project.floors = Number(req.body.floors) || req.project.floors;
+        }
+        const { estimateForRequest } = require("./builder_book");
+        const { id, est } = await estimateForRequest(req);
+        return ok(res, { id, estimate: { ...est, notes: est.notes.join(" ") }, cached: false, usage: null });
     } catch (err) {
+        if (err.status) return fail(res, err.status, err.message);
         console.error("costEstimate error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
     }
@@ -108,61 +81,113 @@ exports.costEstimate = async (req, res) => {
 
 // POST /api/projects/:pid/ai/quotation   (builder only)
 exports.quotation = async (req, res) => {
+    // Was: a model writing a line-item quote from a sentence of scope. Now laid
+    // out from the site's estimate (the adopted tier, else a fresh standard
+    // one) — the builder's own rates, the floor plan's quantities — grouped the
+    // way an owner reads a quote, the builder's margin spread across the lines
+    // (as builders quote), GST on top, and paid in the same stages as the
+    // owner payment plan. No model, no AI allowance.
     try {
-        const userId  = callerId(req);
         const project = req.project;
-        const { scope } = req.body;
-        if (!scope) return fail(res, 400, "scope is required");
+        const { estimateForRequest } = require("./builder_book");
+        const baseline = await AiArtifact.findOne({ project_id: project._id, kind: "cost_estimate", is_delete: 0, "input.baseline": true })
+            .sort({ createdAt: -1 }).lean();
+        let est, estimateId, tierName;
+        if (baseline) {
+            est = baseline.result; estimateId = baseline._id; tierName = baseline.input.baseline_tier;
+        } else {
+            const out = await estimateForRequest(req);
+            est = out.est; estimateId = out.id; tierName = ["economy", "standard", "premium"].includes(req.body.tier) ? req.body.tier : "standard";
+        }
+        const t = est.tiers[tierName];
+        const gstPct = req.body.gst_pct != null ? Math.max(0, Math.min(28, Number(req.body.gst_pct) || 0)) : 18;
 
-        // Ground the quote in the real BOQ when one exists — a quotation built
-        // off actual quantities is worth far more than one the model invented.
-        const boq = await BOQ.findOne({ project_id: project._id, is_delete: 0 }).sort({ createdAt: -1 }).lean();
-        const boqContext = boq
-            ? `\nUse these BOQ quantities as the basis:\n` +
-              boq.items.slice(0, 40).map((i) => `- ${i.material}: ${i.quantity} ${i.unit} @ ₹${i.rate}`).join("\n")
-            : "";
-
-        const system =
-            "You are a professional construction quotation writer for Indian residential projects. " +
-            "Return ONLY a JSON object matching: " +
-            '{"summary":string,"line_items":[{"description":string,"qty":string,"rate_inr":number,' +
-            '"amount_inr":number}],"subtotal_inr":number,"tax_inr":number,"total_inr":number,' +
-            '"validity_days":number,"terms":[string]}';
-
-        const prompt =
-            `Generate a detailed line-item quotation for "${project.name}" at ${project.address || "site"}. ` +
-            `Scope: ${scope}. Budget target: ₹${(project.budget || 0).toLocaleString("en-IN")}. ` +
-            `Include GST at 18%.${boqContext}\nReturn only JSON.`;
-
-        const out = await ai.run({
-            userId,
-            plan: await planOf(userId),
-            cacheSeed: `quotation|${project._id}|${scope}|${boq?._id || "noboq"}`,
-            system, prompt,
-            structured: true,
-            maxTokens: 2600,
-            cache: false,     // project-specific and money-bearing — always fresh
+        // owner-facing groups; margin and contingency spread in proportion
+        const groups = new Map();
+        for (const l of t.lines) {
+            const key = l.category;
+            groups.set(key, (groups.get(key) || 0) + l.amount);
+        }
+        groups.set("Labour — masonry, concrete, plaster, tiling, painting", t.labour.amount);
+        groups.set("Equipment, scaffolding and tools", t.equipment_cost_inr);
+        const base = [...groups.values()].reduce((a, v) => a + v, 0);
+        const uplift = (t.builder_margin_inr + t.contingency_inr) / base;
+        const sqft = est.basis.built_up_sqft;
+        const line_items = [...groups.entries()].map(([description, amount]) => {
+            const amt = Math.round(amount * (1 + uplift));
+            return { description, qty: `${sqft.toLocaleString("en-IN")} sq ft`, rate_inr: Math.round(amt / sqft), amount_inr: amt };
         });
-
-        if (!out.ok) return guardFailure(res, out);
-
+        // rounding lands on the largest line, so the lines add up to the total exactly
+        const subtotal_inr = t.total_cost_inr;
+        const drift = subtotal_inr - line_items.reduce((a, l) => a + l.amount_inr, 0);
+        line_items.sort((a, b) => b.amount_inr - a.amount_inr)[0].amount_inr += drift;
+        const tax_inr = Math.round(subtotal_inr * gstPct / 100);
+        const { TEMPLATE } = require("./billing");
+        const quote = {
+            summary: `${tierName[0].toUpperCase()}${tierName.slice(1)} specification for ${project.name}: ${sqft.toLocaleString("en-IN")} sq ft built-up over ${est.basis.floors} floor${est.basis.floors > 1 ? "s" : ""}` +
+                (req.body.scope ? ` — ${String(req.body.scope).slice(0, 300)}` : "") + ".",
+            tier: tierName,
+            line_items,
+            subtotal_inr,
+            gst_pct: gstPct,
+            tax_inr,
+            total_inr: subtotal_inr + tax_inr,
+            cost_per_sqft_inr: Math.round((subtotal_inr + tax_inr) / sqft),
+            validity_days: 30,
+            payment_schedule: TEMPLATE.map((s) => ({ stage: s.stage_name, percent: s.percent, amount_inr: Math.round((subtotal_inr + tax_inr) * s.percent / 100) })),
+            terms: [
+                `Rates hold for 30 days from the date of this quotation.`,
+                `Payment in stages as scheduled; each stage is due when that stage of work is complete.`,
+                `Changes to the agreed scope or specification are quoted and approved in writing before the work.`,
+                `GST at ${gstPct}% is shown separately.`,
+            ],
+            basis: { estimate_id: String(estimateId), from: est.basis.from },
+        };
         const artifact = await saveArtifact({
-            project_id: project._id, user_id: userId, kind: "quotation",
-            input: { scope, boq_id: boq?._id }, result: out.data,
+            project_id: project._id, user_id: callerId(req), kind: "quotation",
+            input: { estimate_id: estimateId, tier: tierName, gst_pct: gstPct, scope: req.body.scope || "" }, result: quote,
         });
-
-        await notifyProject(project._id, {
-            title: "Quotation ready",
-            body:  `A quotation was drafted for ${project.name}`,
-            kind:  "ai",
-            route: `/project/${project._id}/ai/floor-plan`,
-            excludeUserId: userId,
-        });
-
-        return ok(res, { id: artifact?._id, quotation: out.data, usage: out.usage });
+        return ok(res, { id: artifact?._id, quotation: quote, usage: null });
     } catch (err) {
+        if (err.status) return fail(res, err.status, err.message);
         console.error("quotation error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
+    }
+};
+
+// POST /api/projects/:pid/ai/quotation/accept   { id }
+// The owner agreed: the quote's total becomes the contract value, and — when
+// the site has no payment plan yet — the stages are laid out from it, through
+// the payment plan's own rules (Controller/billing setPlan).
+exports.acceptQuotation = async (req, res) => {
+    try {
+        const q = { project_id: req.project._id, kind: "quotation", is_delete: 0 };
+        if (req.body && req.body.id) {
+            if (!mongoose.isValidObjectId(req.body.id)) return fail(res, 400, "Unknown quotation");
+            q._id = req.body.id;
+        }
+        const art = await AiArtifact.findOne(q).sort({ createdAt: -1 });
+        if (!art || !art.result || !art.result.total_inr) return fail(res, 404, "Make a quotation first.");
+        const ProjectPayment = require("../Model/ProjectPayment");
+        const hasPlan = await ProjectPayment.exists({ project_id: req.project._id, is_delete: 0, status: { $ne: "cancelled" } });
+        const billing = require("./billing");
+        let plan = null;
+        if (!hasPlan) {
+            plan = await new Promise((resolve) => {
+                const fake = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { resolve({ code: this.statusCode, body: b }); } };
+                billing.setPlan({ ...req, project: req.project, body: { contract_value: art.result.total_inr, items: billing.TEMPLATE.map((x) => ({ ...x, phase_index: x.phase_index != null && x.phase_index < (req.project.phases || []).length ? x.phase_index : null })) } }, fake);
+            });
+            if (plan.code >= 400) return fail(res, plan.code, plan.body.message || "Could not lay out the payment plan");
+        } else {
+            await Project.updateOne({ _id: req.project._id }, { $set: { budget: art.result.total_inr } });
+        }
+        art.input = { ...(art.input || {}), accepted: true, accepted_at: new Date() };
+        art.markModified("input");
+        await art.save();
+        return ok(res, { contract_inr: art.result.total_inr, plan_created: !hasPlan, plan: plan ? plan.body.data : null });
+    } catch (err) {
+        console.error("accept quotation error:", err);
+        return fail(res, 500, "Server error");
     }
 };
 
@@ -275,38 +300,54 @@ exports.inspection = async (req, res) => {
         const userId  = callerId(req);
         const project = req.project;
 
-        // Ground the inspection in the actual recent log record rather than
-        // asking a text model to imagine what photos might show.
-        const logs = await DailyLog.find({ project_id: project._id, is_delete: 0 })
-            .sort({ log_date: -1 }).limit(7).lean();
+        // The site's own record: the last week of daily logs and the IS site
+        // checks of the last month (what failed, and whether it was critical).
+        // The model reads these and words them; the risk score is counted from
+        // them, not guessed; any sentence quoting a figure the record doesn't
+        // contain is dropped (Utils/grounded).
+        const SiteCheck = require("../Model/SiteCheck");
+        const since = new Date(Date.now() - 30 * 864e5);
+        const [logs, checks] = await Promise.all([
+            DailyLog.find({ project_id: project._id, is_delete: 0 }).sort({ log_date: -1 }).limit(7).lean(),
+            SiteCheck.find({ project_id: project._id, is_delete: { $ne: 1 }, updatedAt: { $gte: since } }).sort({ updatedAt: -1 }).limit(12).lean(),
+        ]);
 
-        if (!logs.length) {
-            return fail(res, 400, "Post at least one daily log before running an inspection.");
+        if (!logs.length && !checks.length) {
+            return fail(res, 400, "Post at least one daily log or site check before running a site review.");
         }
 
+        const failed = [];
+        for (const c of checks) for (const it of c.items || []) if (it.result === "fail") failed.push({ check: c.title, item: it.label, critical: !!it.critical, note: it.note || "", stage: c.stage || "" });
+        const logIssues = logs.filter((l) => l.issues && String(l.issues).trim());
         const logSummary = logs.map((l) =>
             `- ${new Date(l.log_date).toISOString().slice(0, 10)}: ${l.total_workers} workers, ` +
             `weather ${l.weather}. Work: ${l.work_done || "not recorded"}. ` +
             `Issues: ${l.issues || "none"}.`
         ).join("\n");
+        const checkSummary = failed.length
+            ? failed.map((f) => `- FAILED${f.critical ? " (critical)" : ""}: ${f.item} — ${f.check}${f.stage ? `, ${f.stage}` : ""}${f.note ? `. Note: ${f.note}` : ""}`).join("\n")
+            : checks.length ? "- All recorded site checks passed." : "- No site checks recorded this month.";
 
+        // counted, not guessed: a critical failed check weighs most, then any failed check, then reported issues
+        const criticalFails = failed.filter((f) => f.critical).length;
+        const risk_score = Math.min(100, 10 + criticalFails * 25 + (failed.length - criticalFails) * 8 + logIssues.length * 6 + (logs.length ? 0 : 10));
+
+        const facts =
+            `Site: "${project.name}", ${project.area_sqft || "?"} sq ft, ${project.progress || 0}% complete.\n` +
+            `Daily logs (last ${logs.length}):\n${logSummary || "- none"}\n` +
+            `Site checks (last 30 days):\n${checkSummary}`;
         const system =
-            "You are a construction quality-and-safety inspector reviewing site reports. " +
-            "Return ONLY JSON: " +
+            "You are a construction quality-and-safety inspector reviewing this site's own record. " +
+            "Use ONLY the facts given; never add, change or estimate a number. Return ONLY JSON: " +
             '{"summary":string,"safety_issues":[string],"quality_issues":[string],' +
-            '"missing_work":[string],"suggestions":[string],"risk_score":number}';
-
-        const prompt =
-            `Review the last ${logs.length} daily logs for "${project.name}" ` +
-            `(${project.area_sqft || "?"} sqft, ${project.progress || 0}% complete). Focus: ` +
-            `${req.body.focus || "general"}.\n${logSummary}\n` +
-            `Identify safety, quality and missing-work risks, give actionable suggestions ` +
-            `and a risk score 0-100 (higher = more risk). Return only JSON.`;
+            '"missing_work":[string],"suggestions":[string]}';
+        const prompt = `Focus: ${req.body.focus || "general"}.\n${facts}\n` +
+            "Name the safety and quality risks the record shows (failed checks first), what work looks missing, and practical next steps. Return only JSON.";
 
         const out = await ai.run({
             userId,
             plan: await planOf(userId),
-            cacheSeed: `inspection|${project._id}|${logs[0]?._id}`,
+            cacheSeed: `inspection|${project._id}|${logs[0]?._id}|${checks[0]?._id}`,
             system, prompt,
             structured: true,
             maxTokens: 2000,
@@ -315,21 +356,35 @@ exports.inspection = async (req, res) => {
 
         if (!out.ok) return guardFailure(res, out);
 
+        const { keepGrounded, keepGroundedList } = require("../Utils/grounded");
+        const d = out.data || {};
+        const result = {
+            summary: keepGrounded(d.summary || "", facts).text,
+            safety_issues: keepGroundedList(d.safety_issues, facts),
+            quality_issues: keepGroundedList(d.quality_issues, facts),
+            missing_work: keepGroundedList(d.missing_work, facts),
+            suggestions: keepGroundedList(d.suggestions, facts),
+            risk_score,
+            // what the score is made of, so it can be explained and trusted
+            basis: { failed_checks: failed.length, critical_failed: criticalFails, logs_with_issues: logIssues.length, logs_reviewed: logs.length, checks_reviewed: checks.length },
+            failed_checks: failed.slice(0, 10),
+        };
+
         const artifact = await saveArtifact({
             project_id: project._id, user_id: userId, kind: "inspection",
-            input: { focus: req.body.focus || "general", logs_reviewed: logs.length },
-            result: out.data,
+            input: { focus: req.body.focus || "general", logs_reviewed: logs.length, checks_reviewed: checks.length },
+            result,
         });
 
         await notifyProject(project._id, {
-            title: "Site inspection complete",
-            body:  String(out.data?.summary || "Inspection finished").slice(0, 120),
+            title: "Site review ready",
+            body:  String(result.summary || "Site review finished").slice(0, 120),
             kind:  "ai",
             route: `/project/${project._id}`,
             excludeUserId: userId,
         });
 
-        return ok(res, { id: artifact?._id, inspection: out.data, logs_reviewed: logs.length, usage: out.usage });
+        return ok(res, { id: artifact?._id, inspection: result, logs_reviewed: logs.length, usage: out.usage });
     } catch (err) {
         console.error("inspection error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
@@ -344,36 +399,52 @@ exports.progressReport = async (req, res) => {
         const userId  = callerId(req);
         const project = req.project;
 
-        const [updates, milestones, payments] = await Promise.all([
+        // FOR THE OWNER: the stages, what happened on site, and the owner's own
+        // payment stages — never the builder's costs, rates or margins. Every
+        // line comes from the site's record (the timeline, Controller/memory);
+        // the model writes it up, and a line quoting a figure the record doesn't
+        // contain is dropped (Utils/grounded).
+        const { timelineFor } = require("./memory");
+        const [updates, milestones, payments, timeline] = await Promise.all([
             ProjectUpdate.find({ project_id: project._id, is_delete: 0 }).sort({ createdAt: -1 }).limit(15).lean(),
             Milestone.find({ project_id: project._id, is_delete: 0 }).lean(),
-            ProjectPayment.find({ project_id: project._id, is_delete: 0 }).lean(),
+            ProjectPayment.find({ project_id: project._id, is_delete: 0, status: { $ne: "cancelled" } }).sort({ sort: 1, createdAt: 1 }).lean(),
+            timelineFor(project._id, 60),
         ]);
-
-        const paid    = payments.filter((p) => p.status === "paid").reduce((s, p) => s + p.amount, 0);
-        const done    = milestones.filter((m) => m.completed).map((m) => m.title);
-        const pending = milestones.filter((m) => !m.completed).map((m) => m.title);
+        const day = (d) => new Date(d).toISOString().slice(0, 10);
+        const rs = (v) => `₹${Math.round(Number(v) || 0).toLocaleString("en-IN")}`;
+        const phases = (project.phases || []).map((p) => `${p.name}: ${p.status === "completed" ? `done${p.completed_at ? ` ${day(p.completed_at)}` : ""}` : p.status === "in_progress" ? "under way" : "to come"}`);
+        const paid = payments.filter((p) => p.status === "paid"), due = payments.filter((p) => p.status === "pending"), next = payments.filter((p) => p.status === "scheduled").slice(0, 2);
+        const fortnight = Date.now() - 14 * 864e5;
+        // what happened on site lately — not the builder's bills or wages
+        const happened = timeline
+            .filter((e) => new Date(e.at).getTime() >= fortnight && ["site", "update", "milestone", "approval"].includes(e.kind))
+            .slice(0, 20)
+            .map((e) => `- ${day(e.at)}: ${e.title}${e.detail ? ` (${e.detail})` : ""}`);
 
         const context =
             `Project: ${project.name} at ${project.address || "site"}\n` +
-            `Budget: ₹${(project.budget || 0).toLocaleString("en-IN")}, ` +
-            `Spent: ₹${(project.spent || 0).toLocaleString("en-IN")}, Progress: ${project.progress || 0}%\n` +
-            `Completed milestones: ${done.join(", ") || "none"}\n` +
-            `Pending milestones: ${pending.join(", ") || "none"}\n` +
-            `Payments: ${payments.length} entries, ₹${paid.toLocaleString("en-IN")} paid\n\n` +
-            `Recent site updates:\n` +
-            updates.map((u) => `- ${new Date(u.createdAt).toISOString().slice(0, 10)}: ${u.title} (${u.category})`).join("\n");
+            `Overall progress: ${project.progress || 0}%\n` +
+            `Stages:\n${phases.map((p) => `- ${p}`).join("\n") || "- none recorded"}\n` +
+            `Milestones done: ${milestones.filter((m) => m.completed).map((m) => m.title).join(", ") || "none"}\n` +
+            `Milestones to come: ${milestones.filter((m) => !m.completed).map((m) => m.title).join(", ") || "none"}\n` +
+            `Your payments: ${paid.length ? paid.map((p) => `${p.stage_name || p.purpose} ${rs(p.amount)} paid`).join("; ") : "none paid yet"}\n` +
+            `Due now: ${due.length ? due.map((p) => `${p.stage_name || p.purpose} ${rs(p.amount)}`).join("; ") : "nothing"}\n` +
+            `Next stages to pay: ${next.length ? next.map((p) => `${p.stage_name || p.purpose} ${rs(p.amount)}`).join("; ") : "none scheduled"}\n` +
+            `On site in the last two weeks:\n${happened.join("\n") || "- nothing recorded"}\n` +
+            `Recent updates:\n` + updates.slice(0, 8).map((u) => `- ${day(u.createdAt)}: ${u.title} (${u.category})`).join("\n");
 
         const system =
             "You are a construction project manager writing a progress report FOR THE HOMEOWNER. " +
             "Write clear markdown with these sections: Executive Summary, Work Completed, " +
-            "Upcoming Work, Budget & Payments, Issues & Delays, Next Steps. " +
-            "Plain language, no jargon, under 500 words. Do not invent facts not present in the data.";
+            "Upcoming Work, Payments, Issues & Delays, Next Steps. " +
+            "Plain language, no jargon, under 500 words. Use ONLY the facts given: never add, change or estimate a number, " +
+            "and quote amounts and dates exactly as given.";
 
         const out = await ai.run({
             userId,
             plan: await planOf(userId),
-            cacheSeed: `report|${project._id}|${updates[0]?._id || ""}|${project.progress}`,
+            cacheSeed: `report|${project._id}|${updates[0]?._id || ""}|${project.progress}|${timeline[0]?.ref?.id || ""}`,
             system,
             prompt: `Write the progress report from this data:\n\n${context}`,
             structured: false,
@@ -383,9 +454,11 @@ exports.progressReport = async (req, res) => {
 
         if (!out.ok) return guardFailure(res, out);
 
+        const { keepGrounded } = require("../Utils/grounded");
+        const grounded = keepGrounded(out.text, context, "line");
         const artifact = await saveArtifact({
             project_id: project._id, user_id: userId, kind: "report",
-            input: { progress: project.progress }, text: out.text,
+            input: { progress: project.progress, lines_dropped: grounded.dropped }, text: grounded.text,
         });
 
         await notifyProject(project._id, {
@@ -396,12 +469,13 @@ exports.progressReport = async (req, res) => {
             excludeUserId: userId,
         });
 
-        return ok(res, { id: artifact?._id, content: out.text, project_name: project.name, usage: out.usage });
+        return ok(res, { id: artifact?._id, content: grounded.text, project_name: project.name, usage: out.usage });
     } catch (err) {
         console.error("progressReport error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
     }
 };
+
 
 /* ───────────────────────── Plans drawn to scale ─────────────────────── */
 
@@ -733,6 +807,8 @@ exports.listArtifacts = async (req, res) => {
     try {
         const q = { project_id: req.project._id, is_delete: 0 };
         if (req.query.kind) q.kind = req.query.kind;
+        // an estimate carries the builder's own rates and margin — theirs alone; the owner sees the quotation
+        if (!["builder", "admin"].includes(req.projectRole)) q.kind = req.query.kind && req.query.kind !== "cost_estimate" ? req.query.kind : { $ne: "cost_estimate" };
 
         // a plan artifact carries its drawings, so screens that show only the latest ask for one
         const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 100));
@@ -745,4 +821,20 @@ exports.listArtifacts = async (req, res) => {
 };
 
 // Exposed for tests.
-exports._planInternals = { plotOf };
+/**
+ * The saved floor plan as an estimate basis: the built-up area it draws (its
+ * footprint × floors) and its walls measured (Utils/wallQuantities). Null when
+ * the site has no plan yet — the estimate then works from the site details.
+ */
+async function planBasis(req) {
+    const a = await AiArtifact.findOne({ project_id: req.project._id, kind: "floor_plan", is_delete: 0 })
+        .sort({ createdAt: -1 }).select("result").lean().catch(() => null);
+    const r = a && a.result;
+    if (!r || !r.footprint || !Array.isArray(r.floors) || !r.floors.length) return null;
+    const out = await savedPlanAsWadi({ ...req, query: {} });
+    const walls = out && out.config ? wallQuantities(out.config) : null;
+    const floors = r.floors.length;
+    return { id: String(a._id), floors, built_up_sqft: Math.round(r.footprint.width_ft * r.footprint.depth_ft * floors), walls };
+}
+
+exports._planInternals = { plotOf, planBasis };

@@ -1,0 +1,193 @@
+/**
+ * The estimate, from the builder's own numbers.
+ *
+ * It used to be one question to a language model: "estimate a 1500 sq ft
+ * house in Bengaluru" — an answer any phone assistant gives, built on nobody's
+ * real costs. Now nothing in it is guessed by a model:
+ *
+ *   quantities  the BOQ thumb rules on the built-up area (Controller/boq.js),
+ *               with the masonry and paint taken from the site's own floor plan
+ *               when one is saved (Utils/wallQuantities)
+ *   prices      the builder's own bill rates (Utils/builderBook), else the
+ *               market sample, else the thumb-rule rate — each line says which
+ *   labour      what the builder's own sites cost in labour per sq ft, else a
+ *               typical contract rate, labelled
+ *   tiers       economy / standard / premium are the BOQ's specification steps
+ *               (the same rule, a better spec), never a model's mood
+ *
+ * The result keeps the shape the app's cost-estimate screen already reads
+ * (tiers → totals, breakdown, materials) and adds the line-by-line source.
+ */
+const { THUMB_RULES_PER_SQFT } = require("../Controller/boq");
+const { rateFor, fig } = require("./builderBook");
+
+const TIERS = ["economy", "standard", "premium"];
+
+/** Which tracked material a BOQ line is, by name — explicit, never fuzzy (an adhesive is not cement). */
+const RULE_MATERIAL = {
+    "OPC Cement 53 Grade": "cement",
+    "TMT Steel Bars Fe-500D": "steel",
+    "River Sand (Fine Aggregate)": "sand",
+    "M-Sand (Manufactured Sand)": "sand",
+    "Coarse Aggregate 20mm (Jelly)": "aggregate",
+    "Red Clay Bricks (Modular)": "bricks",
+    "Ceramic Floor Tiles": "tiles",
+    "Wall Tiles (Bathroom & Kitchen)": "tiles",
+    "Interior Emulsion Paint": "paint",
+    "Exterior Weather-Proof Paint": "paint",
+    "Plywood (18mm, BWR Grade)": "plywood",
+};
+
+/** Labour contract rates by spec, ₹ per sq ft built-up — used only when the builder's own sites can't say. */
+const TYPICAL_LABOUR = { economy: 300, standard: 360, premium: 450 };
+const EQUIPMENT_SHARE = 0.03;   // scaffolding, mixer, vibrator, small tools
+const CONTINGENCY = 0.05;
+
+/**
+ * A rate from the book is only used if it is the same kind of number as the
+ * rule's: more than 4× away from the typical rate means a different unit (a
+ * bill "per 1000 bricks", a bundle of steel), and is left out — a wrong unit
+ * read as a rate is the one mistake that would make every total wrong.
+ */
+function plausible(rate, typical) {
+    return rate > 0 && typical > 0 && rate / typical <= 4 && rate / typical >= 0.25;
+}
+
+/**
+ * @param project  { area_sqft, floors, name }
+ * @param book     Utils/builderBook bookFor(...)
+ * @param opts     { plan: { built_up_sqft, floors, walls (wallQuantities) } | null, margin_pct }
+ */
+function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
+    const floors = (plan && plan.floors) || Math.max(1, Number(project.floors) || 1);
+    const builtUp = (plan && plan.built_up_sqft) || (Number(project.area_sqft) || 0) * floors;
+    if (!(builtUp >= 100)) {
+        const e = new Error("Add the site's plot size (sq ft per floor) or draw its floor plan first — an estimate needs the area.");
+        e.status = 400;
+        throw e;
+    }
+    // what the plan says about masonry and paint, when there is one
+    const fromPlan = {};
+    if (plan && plan.walls && Array.isArray(plan.walls.materials)) {
+        let bricks = 0, paintIn = 0, paintOut = 0;
+        for (const m of plan.walls.materials) {
+            if (m.expected && m.expected.bricks) bricks += m.expected.bricks;
+            if (/inside paint/i.test(m.work) && m.expected.paint) paintIn += m.expected.paint;
+            if (/outside paint/i.test(m.work) && m.expected.paint) paintOut += m.expected.paint;
+        }
+        if (bricks) fromPlan["Red Clay Bricks (Modular)"] = Math.ceil(bricks * 1.05);              // 5% breakage
+        if (paintIn) fromPlan["Interior Emulsion Paint"] = Math.ceil(paintIn * 1.1);              // 10% allowance
+        if (paintOut) fromPlan["Exterior Weather-Proof Paint"] = Math.ceil(paintOut * 1.1);
+    }
+
+    const rules = [
+        ...THUMB_RULES_PER_SQFT.structural.map((r) => ({ ...r, group: "material" })),
+        ...THUMB_RULES_PER_SQFT.finishing.map((r) => ({ ...r, group: "finishing" })),
+        ...THUMB_RULES_PER_SQFT.plumbing.map((r) => ({ ...r, group: "material" })),
+        ...THUMB_RULES_PER_SQFT.doors_windows.map((r) => ({ ...r, group: "finishing" })),
+    ];
+    const count = { your_bills: 0, market_sample: 0, typical: 0, floor_plan: 0 };
+    const tiers = {};
+    for (const tier of TIERS) {
+        const lines = [];
+        for (const r of rules) {
+            const planQty = fromPlan[r.material];
+            const qty = planQty != null ? planQty : Math.ceil(r.qty[tier] * builtUp * 100) / 100;
+            // the price: the builder's own (scaled to this spec), else the market, else the rule
+            const material = RULE_MATERIAL[r.material];
+            const book_rate = material ? rateFor(book, material, r.unit) : null;
+            const specScale = r.rate[tier] / r.rate.standard;
+            let rate = r.rate[tier], source = "typical", n = 0, confidence = "none", note = null;
+            if (book_rate && plausible(book_rate.value, r.rate.standard)) {
+                rate = Math.round(book_rate.value * specScale * 100) / 100;
+                source = book_rate.source; n = book_rate.n; confidence = book_rate.confidence;
+                if (tier !== "standard" && specScale !== 1) note = `${tier} spec`;
+            } else if (book_rate) {
+                note = "your rate is in a different unit — typical used";
+            }
+            const amount = Math.round(qty * rate);
+            lines.push({
+                material: r.material, category: r.category, group: r.group,
+                qty, unit: r.unit, rate, amount,
+                source, n, confidence,
+                qty_source: planQty != null ? "your floor plan" : "thumb rule",
+                ...(note ? { note } : {}),
+            });
+            if (tier === "standard") {
+                count[source === "your bills" ? "your_bills" : source === "market sample" ? "market_sample" : "typical"]++;
+                if (planQty != null) count.floor_plan++;
+            }
+        }
+        const material_cost = lines.filter((l) => l.group === "material").reduce((a, l) => a + l.amount, 0);
+        const finishing_cost = lines.filter((l) => l.group === "finishing").reduce((a, l) => a + l.amount, 0);
+        // labour: the builder's own sites, else typical
+        const ownLabour = book && book.cost_per_sqft && book.cost_per_sqft.labour;
+        const labourRate = ownLabour && ownLabour.value ? ownLabour.value * (TYPICAL_LABOUR[tier] / TYPICAL_LABOUR.standard) : TYPICAL_LABOUR[tier];
+        const labour = {
+            per_sqft: Math.round(labourRate),
+            amount: Math.round(labourRate * builtUp),
+            source: ownLabour && ownLabour.value ? "your sites" : "typical",
+            n: ownLabour ? ownLabour.n : 0,
+            ...(ownLabour && ownLabour.note ? { note: ownLabour.note } : {}),
+        };
+        const equipment = Math.round((material_cost + finishing_cost) * EQUIPMENT_SHARE);
+        const subtotal = material_cost + finishing_cost + labour.amount + equipment;
+        const contingency = Math.round(subtotal * CONTINGENCY);
+        const margin = Math.round((subtotal + contingency) * (Number(margin_pct) || 0) / 100);
+        const total = subtotal + contingency + margin;
+        const pct = (v) => Math.round((v / total) * 1000) / 10;
+        tiers[tier] = {
+            // the shape the app's estimate screen reads
+            total_cost_inr: total,
+            cost_per_sqft: Math.round(total / builtUp),
+            timeline_months: timelineMonths(book, floors),
+            labour_cost_inr: labour.amount,
+            material_cost_inr: material_cost,
+            equipment_cost_inr: equipment,
+            finishing_cost_inr: finishing_cost,
+            builder_margin_inr: margin,
+            contingency_inr: contingency,
+            breakdown: [
+                { category: "Materials", cost_inr: material_cost, percent: pct(material_cost) },
+                { category: "Finishing", cost_inr: finishing_cost, percent: pct(finishing_cost) },
+                { category: "Labour", cost_inr: labour.amount, percent: pct(labour.amount) },
+                { category: "Equipment", cost_inr: equipment, percent: pct(equipment) },
+                { category: "Contingency", cost_inr: contingency, percent: pct(contingency) },
+                { category: "Builder margin", cost_inr: margin, percent: pct(margin) },
+            ],
+            materials: lines.map((l) => ({ name: l.material, quantity: `${l.qty} ${l.unit}`, cost_inr: l.amount, source: l.source })),
+            // and now where every number came from
+            lines,
+            labour,
+        };
+    }
+
+    const notes = [];
+    const priced = count.your_bills + count.market_sample + count.typical;
+    if (count.your_bills) notes.push(`${count.your_bills} of ${priced} prices are from your own bills.`);
+    else notes.push("No prices from your own bills yet — record material bills with their items and this estimate prices at what you actually pay.");
+    if (tiers.standard.labour.source === "typical") notes.push("Labour is a typical contract rate — once a site is past 20% with its wages recorded, it is what your sites really cost.");
+    else notes.push(`Labour is what your sites cost: ${tiers.standard.labour.note || ""}.`.replace(/: \.$/, "."));
+    if (count.floor_plan) notes.push("Bricks and paint are measured from this site's floor plan.");
+    else notes.push("Quantities are per-sq-ft thumb rules — draw the floor plan to measure the walls.");
+    return {
+        basis: { built_up_sqft: Math.round(builtUp), floors, from: plan ? "floor plan" : "site details", margin_pct: Number(margin_pct) || 0 },
+        tiers,
+        provenance: count,
+        notes,
+        book_as_of: book ? book.as_of : null,
+    };
+}
+
+/** Months to build: the builder's own stage times when they have most of them, else a typical pace. */
+function timelineMonths(book, floors) {
+    const stages = (book && book.stages) || [];
+    const own = stages.filter((s) => s.days && s.days.value);
+    if (own.length >= 5) {
+        const days = own.reduce((a, s) => a + s.days.value, 0) * (1 + 0.25 * Math.max(0, floors - 1));
+        return Math.round((days / 30) * 10) / 10;
+    }
+    return Math.round((5 + 2.5 * floors) * 10) / 10;
+}
+
+module.exports = { estimateFor, plausible, RULE_MATERIAL, TYPICAL_LABOUR, fig };

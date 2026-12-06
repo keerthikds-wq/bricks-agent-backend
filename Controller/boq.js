@@ -429,3 +429,7 @@ exports.linkPlan = async (req, res) => {
         res.status(500).json({ status: 500, message: err.message, error: true });
     }
 };
+
+// The quantity rules and the calculation, for the grounded estimate (Utils/estimate).
+module.exports.THUMB_RULES_PER_SQFT = THUMB_RULES_PER_SQFT;
+module.exports.calculateBOQRules = calculateBOQ;

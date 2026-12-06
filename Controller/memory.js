@@ -5,6 +5,7 @@ const LedgerEntry = require("../Model/LedgerEntry");
 const DailyLog = require("../Model/DailyLog");
 const Approval = require("../Model/Approval");
 const ProjectDocument = require("../Model/ProjectDocument");
+const AiArtifact = require("../Model/AiArtifact");
 const { visibleProjectFilter, callerId } = require("../Middleware/projectAccess");
 const money = require("../Utils/money");
 
@@ -41,8 +42,12 @@ function evt({ at, kind, icon, title, detail = "", amount = null, actor = "", re
  * @param {ObjectId} pid
  * @param {number} limit how many events to return, newest first
  */
-async function timelineFor(pid, limit = 80) {
-    const [updates, milestones, ledger, logs, approvals, docs] = await Promise.all([
+/**
+ * @param opts.builder  false for the owner and site staff: the builder's own estimates
+ *                      (rates, margin) are left out of what they see
+ */
+async function timelineFor(pid, limit = 80, { builder = true } = {}) {
+    const [updates, milestones, ledger, logs, approvals, docs, made] = await Promise.all([
         ProjectUpdate.find({ project_id: pid, is_delete: 0 })
             .sort({ createdAt: -1 }).limit(limit).lean(),
         Milestone.find({ project_id: pid, is_delete: 0 })
@@ -54,6 +59,11 @@ async function timelineFor(pid, limit = 80) {
         Approval.find({ project_id: pid, is_delete: 0 })
             .sort({ updatedAt: -1 }).limit(limit).lean(),
         ProjectDocument.find({ project_id: pid, is_delete: 0 })
+            .sort({ createdAt: -1 }).limit(limit).lean(),
+        // what the site's tools made — plans, estimates, quotations, reports — are
+        // part of its history too, not loose files in a tools corner
+        AiArtifact.find({ project_id: pid, is_delete: 0, ...(builder ? {} : { kind: { $ne: "cost_estimate" } }) })
+            .select("kind input result.total_inr result.tiers.standard.total_cost_inr result.basis createdAt")
             .sort({ createdAt: -1 }).limit(limit).lean(),
     ]);
 
@@ -161,6 +171,33 @@ async function timelineFor(pid, limit = 80) {
         }));
     }
 
+    const MADE = {
+        floor_plan: ["Floor plan drawn", "plan"],
+        site_plan: ["Site plan drawn", "plan"],
+        cost_estimate: ["Estimate made", "estimate"],
+        quotation: ["Quotation prepared", "estimate"],
+        report: ["Progress report written", "document"],
+        inspection: ["Site review", "warning"],
+        vastu: ["Vastu check", "plan"],
+        site_analysis: ["Site analysis", "plan"],
+    };
+    for (const a of made) {
+        const [title, icon] = MADE[a.kind] || ["Made with a tool", "document"];
+        const inp = a.input || {};
+        let detail = "", amount = null, tone = "neutral";
+        if (a.kind === "cost_estimate") {
+            const total = a.result && a.result.tiers && a.result.tiers.standard && a.result.tiers.standard.total_cost_inr;
+            if (inp.baseline) { detail = `Made the site's budget (${inp.baseline_tier})`; tone = "good"; }
+            else if (total) detail = `Standard ${money.formatRupees(Math.round(total * 100))}${a.result.basis ? ` · ${a.result.basis.built_up_sqft} sq ft from the ${a.result.basis.from}` : ""}`;
+        }
+        if (a.kind === "quotation" && a.result && a.result.total_inr) {
+            amount = a.result.total_inr;
+            detail = inp.accepted ? "Accepted — the contract value" : `${money.formatRupees(Math.round(a.result.total_inr * 100))} incl. GST`;
+            if (inp.accepted) tone = "good";
+        }
+        events.push(evt({ at: a.createdAt, kind: "made", icon, title, detail, amount, ref: { type: "artifact", id: a._id, artifact: a.kind }, tone }));
+    }
+
     return events
         .filter((e) => e.at)
         .sort((a, b) => new Date(b.at) - new Date(a.at))
@@ -177,7 +214,7 @@ async function timelineFor(pid, limit = 80) {
 exports.projectMemory = async (req, res) => {
     try {
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 80, 1), 300);
-        const events = await timelineFor(req.project._id, limit);
+        const events = await timelineFor(req.project._id, limit, { builder: ["builder", "admin"].includes(req.projectRole) });
         return ok(res, {
             project_id: req.project._id,
             project_name: req.project.name,

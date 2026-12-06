@@ -413,3 +413,6 @@ exports.onVariationApproved = async (project, approval, by) => {
         return null;
     }
 };
+
+// the standard stage plan, for a quotation laid out from an estimate (Controller/project_ai)
+module.exports.TEMPLATE = TEMPLATE;

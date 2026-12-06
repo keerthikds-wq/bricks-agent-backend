@@ -5,6 +5,7 @@ const DailyLog = require("../Model/DailyLog");
 const Approval = require("../Model/Approval");
 const { visibleProjectFilter, callerId } = require("../Middleware/projectAccess");
 const money = require("../Utils/money");
+const AiArtifact = require("../Model/AiArtifact");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
@@ -39,7 +40,8 @@ const UNKNOWN = "unknown";
 const WEIGHTS = { budget: 0.25, schedule: 0.25, labour: 0.15, cash: 0.25, approvals: 0.10 };
 const SCORE = { [GOOD]: 1, [WARN]: 0.55, [BAD]: 0.15, [UNKNOWN]: 0.5 };
 
-async function healthFor(project) {
+/** @param opts.builder  false for the owner/site staff: no comparison with the builder's own estimate */
+async function healthFor(project, { builder = true } = {}) {
     const pid = project._id;
     const now = new Date();
     const weekAgo = new Date(now.getTime() - 7 * 864e5);
@@ -77,6 +79,41 @@ async function healthFor(project) {
             : used > 0.85
                 ? { state: WARN, reason: `${Math.round(used * 100)}% of budget committed` }
                 : { state: GOOD, reason: `${Math.round(used * 100)}% of budget committed` };
+    }
+
+    /* ── Budget, line by line: spend against the adopted estimate, for the work done ──
+     * With an estimate made the site's budget (Controller/builder_book adopt),
+     * each cost is checked against what the estimate expects by now — the
+     * planned amount × the share of the work done — so an overrun shows while
+     * there is still time to act, and says where it is. */
+    const baseline = !builder ? null : await AiArtifact.findOne({ project_id: pid, kind: "cost_estimate", is_delete: 0, "input.baseline": true })
+        .sort({ createdAt: -1 }).select("input result").lean().catch(() => null);
+    const tier = baseline && baseline.result && baseline.result.tiers && baseline.result.tiers[baseline.input.baseline_tier];
+    if (tier) {
+        const progress = project.status === "completed" ? 100 : Math.max(0, Math.min(100, Number(project.progress) || 0));
+        const byCat = await LedgerEntry.aggregate([
+            { $match: { project_id: pid, is_delete: 0, direction: "out", status: { $in: ["pending", "settled"] } } },
+            { $group: { _id: "$category", paise: { $sum: "$amount_paise" } } },
+        ]);
+        const spentOf = (cats) => byCat.filter((r) => cats.includes(r._id)).reduce((a, r) => a + r.paise, 0);
+        const lines = [
+            { label: "Materials", planned: tier.material_cost_inr + tier.finishing_cost_inr, cats: ["material_bill", "transport"] },
+            { label: "Labour", planned: tier.labour_cost_inr, cats: ["labour_wage", "subcontractor"] },
+        ].map((g) => {
+            const spent = spentOf(g.cats) / 100, expected = g.planned * progress / 100;
+            return { label: g.label, planned_inr: g.planned, spent_inr: spent, expected_now_inr: Math.round(expected), over_pct: expected > 0 ? Math.round(((spent - expected) / expected) * 100) : null };
+        });
+        dims.budget.lines = lines;
+        dims.budget.baseline_tier = baseline.input.baseline_tier;
+        // only once enough work is done to compare, and only for a real sum of money
+        const worst = progress >= 10 ? lines.filter((l) => l.over_pct != null && l.over_pct > 15 && l.spent_inr - l.expected_now_inr > 25000).sort((a, b) => b.over_pct - a.over_pct)[0] : null;
+        if (worst) {
+            const state = worst.over_pct > 35 ? BAD : WARN;
+            const reason = `${worst.label}: ${money.formatRupees(Math.round(worst.spent_inr * 100))} spent at ${progress}% done — your estimate expects ${money.formatRupees(worst.expected_now_inr * 100)} by now (+${worst.over_pct}%)`;
+            const rank = { [BAD]: 0, [WARN]: 1, [UNKNOWN]: 2, [GOOD]: 3 };
+            if (rank[state] <= rank[dims.budget.state]) { dims.budget.state = state; dims.budget.reason = reason; }
+            else dims.budget.reason = `${dims.budget.reason} · ${reason}`;
+        }
     }
 
     /* ── Schedule: milestones slipping ─────────────────────────────────── */
@@ -173,7 +210,7 @@ const ACTIONS = {
 /** GET /api/projects/:pid/health */
 exports.projectHealth = async (req, res) => {
     try {
-        return ok(res, await healthFor(req.project));
+        return ok(res, await healthFor(req.project, { builder: ["builder", "admin"].includes(req.projectRole) }));
     } catch (err) {
         console.error("projectHealth error:", err);
         return fail(res, 500, "Server error");
@@ -190,9 +227,9 @@ exports.needsAttention = async (req, res) => {
     try {
         const filter = await visibleProjectFilter(callerId(req), req.user);
         const projects = await Project.find(filter)
-            .select("_id name budget status progress").lean();
+            .select("_id name budget status progress builder_id").lean();
 
-        const health = await Promise.all(projects.map((p) => healthFor(p)));
+        const health = await Promise.all(projects.map((p) => healthFor(p, { builder: String(p.builder_id) === String(callerId(req)) })));
         health.sort((a, b) => a.score - b.score);
 
         return ok(res, {

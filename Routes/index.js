@@ -71,6 +71,7 @@ router.use('/masonry-premiums',  require("./masonry_premium"));
 router.use('/builder-premiums', require("./builder_premium"));
 router.use('/builder',          require("./builder"));
 router.use('/boq',              require("./boq"));
+router.use('/builder-book',     require("./builder_book"));
 router.use('/rfq',              require("./rfq"));
 router.use('/price-trends',     require("./price_trend"));
 router.use('/reviews',          require("./review"));

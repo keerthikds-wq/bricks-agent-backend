@@ -163,9 +163,16 @@ router.post("/:pid/daily-logs", Auth, projectAccess("builder", "field_staff"),
                                       requireCapability("can_log_progress"), collab.addDailyLog);
 
 /* ── AI suite (builder drives; everyone can read the artifacts) ───────── */
+// the builder's own numbers, and the estimate priced from them (Controller/builder_book)
+const bookCtl = require("../Controller/builder_book");
+router.get ("/:pid/book",             Auth, projectAccess("builder"), bookCtl.projectBook);
+router.post("/:pid/estimate",         Auth, projectAccess("builder"), bookCtl.estimate);
+router.post("/:pid/estimate/adopt",   Auth, projectAccess("builder"), bookCtl.adopt);
+router.get ("/:pid/insights",         Auth, projectAccess("builder"), bookCtl.insights);
 router.get ("/:pid/ai/artifacts",     Auth, projectAccess("any"),     ai.listArtifacts);
 router.post("/:pid/ai/cost-estimate", Auth, projectAccess("builder"), ai.costEstimate);
 router.post("/:pid/ai/quotation",     Auth, projectAccess("builder"), ai.quotation);
+router.post("/:pid/ai/quotation/accept", Auth, projectAccess("builder"), ai.acceptQuotation);
 router.post("/:pid/ai/vastu",         Auth, projectAccess("builder", "client"), ai.vastu);
 router.post("/:pid/ai/site-analysis", Auth, projectAccess("builder", "field_staff"), ai.siteAnalysis);
 router.post("/:pid/ai/inspection",    Auth, projectAccess("builder", "field_staff"), ai.inspection);
