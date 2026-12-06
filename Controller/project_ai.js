@@ -421,6 +421,7 @@ const building = require("../Utils/planBuilding");
 const plan3d = require("../Utils/plan3d");
 const { planToWadi } = require("../Utils/planToWadi");
 const { wallQuantities } = require("../Utils/wallQuantities");
+const { dollhouse } = require("../Utils/dollhouse");
 const mongoose = require("mongoose");
 
 async function _uploadSvgAsPng(svg, folder) {
@@ -634,6 +635,35 @@ exports.plan3d = async (req, res) => {
 // a real model with dimensioned plans, elevations and wall areas, built from
 // the same rooms, doors and windows the drawing shows. Nothing stored; the
 // app hands this JSON to the viewer itself, so no token ever reaches the page.
+/** The saved plan's floors and site (latest, or ?id=); { status, message } when there isn't one. */
+async function savedPlan(req) {
+    const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+    if (req.query.id) {
+        if (!mongoose.isValidObjectId(req.query.id)) return { status: 400, message: "Unknown plan" };
+        q._id = req.query.id;
+    }
+    const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
+    const r = a?.result;
+    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
+    if (!floors.length) return { status: 404, message: "Draw a floor plan first." };
+    return { floors, opts: { name: req.project.name, kind: r.type, plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null, setbacks: r.setbacks_ft || null } };
+}
+
+// GET /api/projects/:pid/ai/plan-dollhouse?id=<artifact>
+// The saved plan as our own 3D dollhouse scene (Utils/dollhouse → viewer3d/):
+// walls with their doors and windows, finishes, stairs, furniture, the plot.
+// The app hands it to the viewer page itself; no token reaches the page.
+exports.planDollhouse = async (req, res) => {
+    try {
+        const p = await savedPlan(req);
+        if (p.status) return fail(res, p.status, p.message);
+        return ok(res, { scene: dollhouse(p.floors, p.opts), viewer: "/viewer3d/" });
+    } catch (err) {
+        console.error("planDollhouse error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
 /** The saved plan (latest, or ?id=) as a Wadi design; { status, message } when there isn't one. */
 async function savedPlanAsWadi(req) {
     const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };

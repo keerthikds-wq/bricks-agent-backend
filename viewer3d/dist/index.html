@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <title>Bricks Agent · 3D</title>
+  <link rel="stylesheet" href="viewer3d.css?v=c7069fbc6a" />
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div id="loading" class="loading">
+    <div class="brick"></div>
+    <p>Building your house…</p>
+  </div>
+
+  <header id="top" class="glass" hidden>
+    <div class="title"><b id="name">Your house</b><span id="sub"></span></div>
+    <div id="floors" class="chips" role="tablist" aria-label="Floors"></div>
+  </header>
+
+  <div id="labels" aria-hidden="true"></div>
+
+  <div id="hint" class="hint" hidden></div>
+
+  <nav id="dock" class="glass dock" hidden>
+    <div class="modes" role="tablist" aria-label="View">
+      <button data-mode="outside" class="on">Outside</button>
+      <button data-mode="dollhouse">Dollhouse</button>
+      <button data-mode="walk">Walk in</button>
+    </div>
+    <div class="tools">
+      <button id="explode" class="icon" title="Lift the floors apart" aria-label="Lift the floors apart">⇕</button>
+      <button id="paint" class="icon" title="Outside colour" aria-label="Outside colour"><span class="swatch"></span></button>
+      <button id="time" class="icon" title="Day or evening" aria-label="Day or evening">☀</button>
+    </div>
+  </nav>
+
+  <div id="palettes" class="glass sheet" hidden>
+    <p class="sheet-title">Outside colour</p>
+    <div id="palette-list" class="palette-list"></div>
+  </div>
+
+  <div id="stairsheet" class="glass sheet stairsheet" hidden></div>
+
+  <div id="walkui" hidden>
+    <button id="exit" class="glass pill">✕ Leave</button>
+    <div id="here" class="glass pill here"></div>
+    <div class="stairs">
+      <button id="up" class="glass pill" hidden>↑ Upstairs</button>
+      <button id="down" class="glass pill" hidden>↓ Downstairs</button>
+    </div>
+    <div id="stick" class="stick"><div class="knob"></div></div>
+    <p class="walk-tip">Drag to look · thumb to walk</p>
+  </div>
+
+  <script src="viewer3d.js?v=529629674b"></script>
+</body>
+</html>

@@ -47,3 +47,7 @@ scripts_fmf_*.js
 
 # headless Chrome profile used to render eval bills (now in the OS temp dir)
 eval/bills/.chrome/
+
+# the 3D viewer's built bundle IS shipped (Render serves it as-is); only local test scenes stay out
+!viewer3d/dist/
+viewer3d/dist/_dev_*

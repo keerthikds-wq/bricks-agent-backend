@@ -1,0 +1,12 @@
+{
+  "name": "bricks-viewer3d",
+  "private": true,
+  "description": "Bricks Agent dollhouse 3D viewer (three.js). Built bundle in dist/ is served at /viewer3d.",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2019 --outfile=dist/viewer3d.js --legal-comments=linked && node stamp.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

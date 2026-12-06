@@ -42,6 +42,26 @@ app.use("/wadi", helmet({
     },
     crossOriginEmbedderPolicy: false,
 }), express.static("vendor/wadi", { maxAge: "7d", index: "index.html" }));
+
+// Our own 3D dollhouse viewer (viewer3d/, three.js, MIT). No inline scripts,
+// no workers, no outside requests: script-src stays 'self'. Inline style
+// attributes are set from code (palette swatches), hence style-src-attr.
+app.use("/viewer3d", helmet({
+    contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+            "script-src": ["'self'"],
+            "style-src": ["'self'"],
+            "style-src-attr": ["'unsafe-inline'"],
+            "img-src": ["'self'", "data:", "blob:"],
+            "connect-src": ["'self'"],
+        },
+    },
+}), express.static("viewer3d/dist", {
+    index: "index.html",
+    // the page is always fresh; its assets carry a content hash (viewer3d/stamp.js) and keep for a month
+    setHeaders: (res, file) => res.setHeader("Cache-Control", file.endsWith(".html") ? "no-cache" : "public, max-age=2592000, immutable"),
+}));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10mb' }));
 app.use(session({

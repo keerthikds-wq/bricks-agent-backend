@@ -175,5 +175,6 @@ router.post("/:pid/ai/floor-plan",    Auth, projectAccess("builder"), ai.floorPl
 router.get ("/:pid/ai/plan-3d",       Auth, projectAccess("any"),     ai.plan3d);
 router.get ("/:pid/ai/plan-wadi",     Auth, projectAccess("any"),     ai.planWadi);
 router.get ("/:pid/ai/plan-quantities", Auth, projectAccess("any"),   ai.planQuantities);
+router.get ("/:pid/ai/plan-dollhouse",  Auth, projectAccess("any"),   ai.planDollhouse);
 
 module.exports = router;
