@@ -5,56 +5,105 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title>Bricks Agent · 3D</title>
-  <link rel="stylesheet" href="viewer3d.css?v=c7069fbc6a" />
+  <link rel="stylesheet" href="viewer3d.css?v=84efcaf56e" />
 </head>
-<body>
+<body data-mode="outside">
   <div id="stage"></div>
 
+  <!-- loading: three bricks laid in a running bond, over and over -->
   <div id="loading" class="loading">
-    <div class="brick"></div>
+    <div class="bond" aria-hidden="true"><i></i><i></i><i></i></div>
     <p>Building your house…</p>
   </div>
 
-  <header id="top" class="glass" hidden>
-    <div class="title"><b id="name">Your house</b><span id="sub"></span></div>
-    <div id="floors" class="chips" role="tablist" aria-label="Floors"></div>
+  <!-- the house: a small card, top left -->
+  <header id="top" class="card title-card" hidden>
+    <b id="name">Your house</b>
+    <span id="sub"></span>
   </header>
+
+  <!-- floors: a lift panel on the right edge, ground at the bottom like the building -->
+  <nav id="floors" class="lift" aria-label="Floors" hidden></nav>
 
   <div id="labels" aria-hidden="true"></div>
 
-  <div id="hint" class="hint" hidden></div>
+  <div id="hint" class="toast" role="status" hidden></div>
 
-  <nav id="dock" class="glass dock" hidden>
-    <div class="modes" role="tablist" aria-label="View">
-      <button data-mode="outside" class="on">Outside</button>
-      <button data-mode="dollhouse">Dollhouse</button>
-      <button data-mode="walk">Walk in</button>
+  <!-- tools: one button that fans out -->
+  <div id="fan" class="fan" hidden>
+    <button id="explode" class="fan-item" style="--i:2" aria-label="Lift the floors apart">
+      <svg viewBox="0 0 24 24"><path d="M12 3.5 20 7.5 12 11.5 4 7.5z"/><path d="M4 12.5 12 16.5 20 12.5"/><path d="M4 17 12 21 20 17"/></svg>
+      <span>Lift floors</span>
+    </button>
+    <button id="paint" class="fan-item" style="--i:1" aria-label="Outside colour">
+      <i class="swatch"></i>
+      <span>Colour</span>
+    </button>
+    <button id="time" class="fan-item" style="--i:0" aria-label="Day or evening">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
+      <span id="time-label">Evening</span>
+    </button>
+    <button id="fan-toggle" class="fab" aria-label="View tools" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+    </button>
+  </div>
+
+  <!-- the lens dial: how you look at the house -->
+  <nav id="dock" class="dial" hidden>
+    <div class="modes" role="tablist" aria-label="View" style="--at:0">
+      <span class="dial-pill" aria-hidden="true"></span>
+      <button data-mode="outside" class="on" role="tab">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8v9.7h13V9.8"/><path d="M10 19.5v-5h4v5"/><path d="M2 21h20"/></svg>
+        <span>Outside</span>
+      </button>
+      <button data-mode="dollhouse" role="tab">
+        <svg viewBox="0 0 24 24"><path d="M3.5 8.2 12 4l8.5 4.2v8.6L12 21l-8.5-4.2z"/><path d="M3.5 8.2 12 12.4l8.5-4.2"/><path d="M12 12.4V21"/><path d="M7.7 10.3v5.4" opacity=".55"/></svg>
+        <span>Dollhouse</span>
+      </button>
+      <button data-mode="walk" role="tab">
+        <svg viewBox="0 0 24 24"><path d="M8.2 3.2c1.6 0 2.4 1.9 2.2 4-.2 1.7-1 3.1-2.5 3.1S5.7 8.9 5.8 7.1C5.9 5 6.7 3.2 8.2 3.2z"/><path d="M6.2 12.9l3.5.4-.3 2.5a1.8 1.8 0 0 1-3.5-.4z"/><path d="M15.8 7.7c1.5 0 2.4 1.8 2.2 3.9-.2 1.7-1 3.1-2.5 3.1s-2.3-1.4-2.2-3.2c.1-2.1.9-3.8 2.5-3.8z"/><path d="M14 17.4l3.5-.4.3 2.5a1.8 1.8 0 0 1-3.5.4z"/></svg>
+        <span>Walk in</span>
+      </button>
     </div>
-    <div class="tools">
-      <button id="explode" class="icon" title="Lift the floors apart" aria-label="Lift the floors apart">⇕</button>
-      <button id="paint" class="icon" title="Outside colour" aria-label="Outside colour"><span class="swatch"></span></button>
-      <button id="time" class="icon" title="Day or evening" aria-label="Day or evening">☀</button>
-    </div>
+    <button id="mini" class="mini-btn" aria-label="Hide the controls (full screen)" title="Full screen">
+      <svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
   </nav>
 
-  <div id="palettes" class="glass sheet" hidden>
+  <!-- minimised: one small button brings the controls back -->
+  <button id="restore" class="restore" aria-label="Show the controls" title="Show controls">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+
+  <div id="palettes" class="card sheet" hidden>
     <p class="sheet-title">Outside colour</p>
     <div id="palette-list" class="palette-list"></div>
   </div>
 
-  <div id="stairsheet" class="glass sheet stairsheet" hidden></div>
+  <div id="stairsheet" class="card sheet stairsheet" hidden></div>
 
+  <!-- walking: where you are, where you can go, a thumb to move -->
   <div id="walkui" hidden>
-    <button id="exit" class="glass pill">✕ Leave</button>
-    <div id="here" class="glass pill here"></div>
-    <div class="stairs">
-      <button id="up" class="glass pill" hidden>↑ Upstairs</button>
-      <button id="down" class="glass pill" hidden>↓ Downstairs</button>
+    <button id="exit" hidden>Leave</button>
+    <div class="here-card card" aria-live="polite">
+      <small>You're in</small>
+      <b id="here"></b>
     </div>
-    <div id="stick" class="stick"><div class="knob"></div></div>
-    <p class="walk-tip">Drag to look · thumb to walk</p>
+    <div id="goto" class="goto" aria-label="Walk to a room"></div>
+    <div class="stairs">
+      <button id="up" class="stair-btn" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 19h4v-4h4v-4h4V7h4"/><path d="M14 3h6v6" opacity=".7"/></svg>
+        <span>Upstairs</span>
+      </button>
+      <button id="down" class="stair-btn" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 7h4v4h4v4h4v4h4"/><path d="M20 13v6h-6" opacity=".7"/></svg>
+        <span>Downstairs</span>
+      </button>
+    </div>
+    <div id="stick" class="stick" aria-label="Walk"><div class="knob"></div></div>
   </div>
 
-  <script src="viewer3d.js?v=529629674b"></script>
+  <script src="viewer3d.js?v=ba7d150f88"></script>
 </body>
 </html>

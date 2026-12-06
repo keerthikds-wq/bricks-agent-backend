@@ -21,6 +21,8 @@ export class Walker {
     this.move = { x: 0, y: 0 };
     this.speed = 4.2;      // feet per second, an easy indoor stroll
     this.guide = null;     // a guided climb in progress
+    this.auto = null;      // a walk to somewhere you tapped
+    this.turn = null;      // a heading to ease round to on arrival
     this._look(dom);
     this._stick(joystick);
   }
@@ -51,25 +53,157 @@ export class Walker {
     this.eye = eye;
     this.onStair = null;
     this.guide = null;
-    const [x, pz] = this.nearestFree(floor.F, room.x + room.w / 2, room.z + room.d / 2);
+    this.auto = null;
+    const spot = room.w * room.d > 2 ? this.bestSpot(floor.F, room) : null;
+    const [x, pz] = spot ? [spot.x, spot.pz] : this.nearestFree(floor.F, room.x + room.w / 2, room.z + room.d / 2);
     this.y = floor.F.base;
     this.camera.position.set(x, this.y + eye, -pz);
-    this.yaw = this.bestView(floor.F, x, pz);
+    this.yaw = spot ? spot.yaw : this.bestView(floor.F, x, pz);
     this.pitch = -0.08;
     this.active = true;
     this._apply();
   }
 
-  bestView(F, x, pz) {
-    let best = 0, far = -1;
-    for (let k = 0; k < 24; k++) {
-      const yaw = (k / 24) * Math.PI * 2;
-      const dx = -Math.sin(yaw), dz = Math.cos(yaw);
-      let d = 0;
-      while (d < 60 && this.free(F, x + dx * d, pz + dz * d)) d += 0.25;
-      if (d > far + 0.5) { far = d; best = yaw; }
+  /** Is (x, pz) open to the eye (free floor, or furniture you can see over)? */
+  seeThrough(F, x, pz) {
+    const w = F.walk;
+    const i = Math.floor(x / w.cell), k = Math.floor(pz / w.cell);
+    if (i < 0 || k < 0 || i >= w.nx || k >= w.nz) return false;
+    return w.rows[k][i] !== "1";
+  }
+
+  /** How far you can see along a heading (feet, to `max`): walls stop the eye, furniture doesn't. */
+  sight(F, x, pz, yaw, max = 40) {
+    const dx = -Math.sin(yaw), dz = Math.cos(yaw);
+    let d = 0;
+    while (d < max && this.seeThrough(F, x + dx * d, pz + dz * d)) d += 0.25;
+    return d;
+  }
+
+  /**
+   * Where to stand in a room and which way to face: the free spot and heading
+   * that show the most of the room and beyond — usually just inside a doorway,
+   * looking across. Never the middle of the furniture, nose to a wall.
+   */
+  bestSpot(F, room) {
+    let best = null;
+    const step = Math.max(1, Math.min(room.w, room.d) / 7);
+    for (let x = room.x + 1; x <= room.x + room.w - 1; x += step) {
+      for (let pz = room.z + 1; pz <= room.z + room.d - 1; pz += step) {
+        if (!this.free(F, x, pz)) continue;
+        for (let k = 0; k < 16; k++) {
+          const yaw = (k / 16) * Math.PI * 2;
+          let s = 0;
+          for (const o of [-0.4, 0, 0.4]) s += Math.min(30, this.sight(F, x, pz, yaw + o, 30));
+          if (!best || s > best.s) best = { s, x, pz, yaw };
+        }
+      }
     }
     return best;
+  }
+
+  /** The heading with the most room in front of you — a whole field of view, not one ray down a crack. */
+  bestView(F, x, pz) {
+    let best = 0, score = -1;
+    for (let k = 0; k < 36; k++) {
+      const yaw = (k / 36) * Math.PI * 2;
+      let s = 0;
+      for (const o of [-0.45, -0.22, 0, 0.22, 0.45]) s += Math.min(18, this.sight(F, x, pz, yaw + o));
+      if (s > score + 0.5) { score = s; best = yaw; }
+    }
+    return best;
+  }
+
+  /**
+   * A route over this level's walk grid from (x, pz) to (tx, tz): the shortest
+   * path through the doors (8-way, never cutting a corner), pulled tight so you
+   * walk straight lines from doorway to doorway. null if there is none.
+   */
+  route(F, from, to) {
+    const w = F.walk;
+    if (!w) return null;
+    const c = w.cell, nx = w.nx, nz = w.nz;
+    const ok = (i, k) => i >= 0 && k >= 0 && i < nx && k < nz && w.rows[k][i] === "0";
+    const cellOf = ([x, z]) => [Math.floor(x / c), Math.floor(z / c)];
+    const snap = (p) => { const q = this.nearestFree(F, p[0], p[1]); return cellOf(q); };
+    const [si, sk] = snap(from), [ti, tk] = snap(to);
+    if (!ok(si, sk) || !ok(ti, tk)) return null;
+    const idx = (i, k) => k * nx + i;
+    const prev = new Int32Array(nx * nz).fill(-1), dist = new Float32Array(nx * nz).fill(Infinity);
+    dist[idx(si, sk)] = 0;
+    // Dijkstra on a small grid with a bucketed frontier (good enough: < 10k cells)
+    let open = [[si, sk]];
+    const steps = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (open.length) {
+      open.sort((a, b) => dist[idx(b[0], b[1])] - dist[idx(a[0], a[1])]);
+      const [i, k] = open.pop();
+      if (i === ti && k === tk) break;
+      const d0 = dist[idx(i, k)];
+      for (const [di, dk, cost] of steps) {
+        const ni = i + di, nk = k + dk;
+        if (!ok(ni, nk) || (di && dk && (!ok(i + di, k) || !ok(i, k + dk)))) continue;
+        const nd = d0 + cost;
+        if (nd < dist[idx(ni, nk)]) { dist[idx(ni, nk)] = nd; prev[idx(ni, nk)] = idx(i, k); open.push([ni, nk]); }
+      }
+    }
+    if (!isFinite(dist[idx(ti, tk)])) return null;
+    const cells = [];
+    for (let p = idx(ti, tk); p !== -1; p = prev[p]) cells.push([((p % nx) + 0.5) * c, (Math.floor(p / nx) + 0.5) * c]);
+    cells.reverse();
+    cells[0] = from.slice();
+    // pull the string: keep a point only where the straight line to the next one is blocked
+    const clear = (a, b) => {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (c * 0.4));
+      for (let s = 1; s < n; s++) { const t = s / n; if (!this.free(F, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false; }
+      return true;
+    };
+    const out = [cells[0]];
+    let i = 0;
+    while (i < cells.length - 1) {
+      let j = cells.length - 1;
+      while (j > i + 1 && !clear(cells[i], cells[j])) j--;
+      out.push(cells[j]);
+      i = j;
+    }
+    return out;
+  }
+
+  /** Walk yourself along a route (tap-to-go, "Go to the kitchen"); any touch of the stick takes over again. */
+  goTo(points, then = null) {
+    if (!points || points.length < 2) { if (then) then(); return false; }
+    this.auto = { route: points, seg: 0, k: 0, then };
+    return true;
+  }
+
+  get walking() { return !!this.auto; }
+
+  _auto(dt) {
+    const A = this.auto;
+    let left = 5 * dt;               // a brisk indoor walk, feet per second
+    while (left > 0 && A.seg < A.route.length - 1) {
+      const a = A.route[A.seg], b = A.route[A.seg + 1];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+      const take = Math.min(left, len * (1 - A.k));
+      A.k += take / len; left -= take;
+      if (A.k >= 1 - 1e-6) { A.seg++; A.k = 0; }
+    }
+    const done = A.seg >= A.route.length - 1;
+    const a = A.route[Math.min(A.seg, A.route.length - 2)], b = A.route[Math.min(A.seg + 1, A.route.length - 1)];
+    const k = done ? 1 : A.k;
+    const x = a[0] + (b[0] - a[0]) * k, pz = a[1] + (b[1] - a[1]) * k;
+    this.y = this.floor.F.base;
+    this._place(x, pz);
+    const ahead = this._pointAhead({ route: A.route, seg: A.seg }, x, pz, 3);
+    if (Math.hypot(ahead[0] - x, ahead[1] - pz) > 0.3) {
+      const want = Math.atan2(-(ahead[0] - x), (ahead[1] - pz));
+      let dy = want - this.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      this.yaw += dy * Math.min(1, dt * 5);
+    }
+    this.pitch += (-0.06 - this.pitch) * Math.min(1, dt * 3);
+    this._apply();
+    if (done) { this.auto = null; if (A.then) A.then(); }
   }
 
   /** The stair that starts on this level, and the one that arrives on it. */
@@ -105,14 +239,33 @@ export class Walker {
     if (!this.active || !this.floor) return;
     if (this.guide) return this._guided(dt);
     const { x: mx, y: my } = this.move;
+    if (this.auto && Math.abs(mx) + Math.abs(my) > 0.05) this.auto = null;   // your thumb wins
+    if (this.auto) return this._auto(dt);
+    // arrived somewhere: ease round to face into the room (any look-drag or step cancels it)
+    if (this.turn != null) {
+      let dy = this.turn - this.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      this.yaw += dy * Math.min(1, dt * 3.5);
+      if (Math.abs(dy) < 0.01 || Math.abs(mx) + Math.abs(my) > 0.05) this.turn = null;
+    }
     if (Math.abs(mx) + Math.abs(my) > 0.05) {
       const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
       const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       const step = fwd.multiplyScalar(-my).add(right.multiplyScalar(mx)).multiplyScalar(this.speed * dt);
       const p = this.camera.position;
       // try the full step, then slide along whichever axis is clear
+      let moved = false;
       for (const [dx, dz] of [[step.x, step.z], [step.x, 0], [0, step.z]]) {
-        if (this._tryMove(p.x, -p.z, p.x + dx, -(p.z + dz))) break;
+        if (this._tryMove(p.x, -p.z, p.x + dx, -(p.z + dz))) { moved = true; break; }
+      }
+      // brushing a door jamb: slip sideways toward the opening instead of sticking on the corner
+      if (!moved && !this.onStair) {
+        const len = Math.hypot(step.x, step.z) || 1;
+        const sx = -step.z / len, sz = step.x / len;      // perpendicular to where you're going
+        for (const side of [0.25, -0.25, 0.5, -0.5]) {
+          if (this._tryMove(p.x, -p.z, p.x + step.x * 0.5 + sx * side, -(p.z + step.z * 0.5 + sz * side))) break;
+        }
       }
     }
     this._apply();
@@ -237,12 +390,15 @@ export class Walker {
 
   _look(dom) {
     let last = null;
-    dom.addEventListener("pointerdown", (e) => { if (this.active) last = [e.clientX, e.clientY, e.pointerId]; });
+    dom.addEventListener("pointerdown", (e) => { if (this.active) last = [e.clientX, e.clientY, e.pointerId, e.clientX, e.clientY]; });
     dom.addEventListener("pointermove", (e) => {
       if (!this.active || !last || e.pointerId !== last[2] || this.guide) return;
+      // a real drag (not a tap) looks around; it does not stop a walk you asked for
+      if (Math.hypot(e.clientX - last[3], e.clientY - last[4]) < 6) return;
+      this.turn = null;
       this.yaw -= (e.clientX - last[0]) * 0.006;
       this.pitch = Math.max(-1.1, Math.min(1.1, this.pitch - (e.clientY - last[1]) * 0.005));
-      last = [e.clientX, e.clientY, e.pointerId];
+      last = [e.clientX, e.clientY, e.pointerId, last[3], last[4]];
     });
     const end = () => { last = null; };
     dom.addEventListener("pointerup", end);

@@ -45,7 +45,11 @@ const lerp = (a, b, k) => a + (b - a) * k;
 /* ───────────────────────────── renderer ───────────────────────────── */
 const stage = $("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// A phone's 3× screen at full resolution, with soft shadows, is what made walking crawl:
+// start at a sensible density for the device, then let the frame rate decide (see quality()).
+const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
+let dpr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2);
+renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -84,7 +88,7 @@ const hemi = new THREE.HemisphereLight("#FFFFFF", "#BFA88A", 1.15);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight("#FFF4E2", 2.4);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
@@ -109,6 +113,7 @@ function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  if (mode === "walk" && walker.active) camera.fov = walkFov();   // turning the phone re-opens the lens
   camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize);
@@ -158,22 +163,51 @@ function fitSun() {
   c.updateProjectionMatrix();
 }
 
-/** Camera distance that fits the whole house on this screen (portrait phones are narrow). */
-function fitDistance() {
-  const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + 6;
-  const R = 0.5 * Math.sqrt(W * W + D * D + H * H) * 1.12;
-  const vfov = THREE.MathUtils.degToRad(camera.fov);
-  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-  // leave room for the top bar and the dock
-  return R / Math.sin(Math.min(vfov * 0.82, hfov) / 2);
+/**
+ * Fit the house — its real corners, not a bounding sphere — into the part of
+ * the screen the top bar and the dock leave free, looking from `dir`, and
+ * centre it there. A sphere fitted to a portrait phone's narrow width left the
+ * house a small thing off to one side.
+ */
+function fitView(dir, { lift = 0 } = {}) {
+  const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + 3 + lift;
+  const pts = [];
+  for (const x of [-1, W + 1]) for (const y of [0, H]) for (const z of [1, -D - 1]) pts.push(new THREE.Vector3(x, y, z));
+  const h = Math.max(1, stage.clientHeight);
+  // the free band of the screen in NDC: below the top bar, above the dock
+  // minimised, the controls are gone: the house can use (nearly) the whole screen
+  const mini = document.body.classList.contains("mini");
+  const yTop = 1 - (2 * (mini ? 28 : 112)) / h, yBot = -1 + (2 * (mini ? 28 : 96)) / h, xMin = mini ? -0.94 : -0.9;
+  const wpx = Math.max(1, stage.clientWidth), xMax = mini ? 0.94 : S.floors.length > 1 ? 1 - (2 * 76) / wpx : 0.9;   // the lift panel on the right
+  const cam = camera.clone();
+  cam.fov = 40; cam.aspect = camera.aspect; cam.updateProjectionMatrix();
+  const d = dir.clone().normalize();
+  let target = new THREE.Vector3(W / 2, H * 0.42, -D / 2);
+  const bounds = (dist) => {
+    cam.position.copy(target).addScaledVector(d, dist);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+    return { x0, x1, y0, y1 };
+  };
+  const fits = (b) => b.x0 >= xMin && b.x1 <= xMax && b.y0 >= yBot && b.y1 <= yTop;
+  let dist = 10;
+  for (let pass = 0; pass < 2; pass++) {
+    let lo = 5, hi = 3000;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(bounds(mid))) hi = mid; else lo = mid; }
+    dist = hi;
+    // centre the house in the free band: slide the target by the leftover offset
+    const b = bounds(dist);
+    const cx = (b.x0 + b.x1) / 2 - (xMin + xMax) / 2, cy = (b.y0 + b.y1) / 2 - (yTop + yBot) / 2;
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), upv = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * dist, halfW = halfH * cam.aspect;
+    target = target.clone().addScaledVector(right, cx * halfW).addScaledVector(upv, cy * halfH);
+  }
+  return { pos: target.clone().addScaledVector(d, dist), target };
 }
-
-const homeView = () => {
-  const [tx, ty, tz] = S.camera.target;
-  const r = fitDistance();
-  // from the road, a little to the right, a little above: how you'd first see it
-  return { pos: new THREE.Vector3(tx + r * 0.42, ty + r * 0.36, -tz + r * 0.86), target: new THREE.Vector3(tx, ty * 0.75, -tz) };
-};
+// from the road, a little to the right, a little above: how you'd first see it
+const homeView = () => fitView(new THREE.Vector3(0.42, 0.36, 0.86));
 
 function flyTo(pos, target, dur = 1.1, done) {
   const p0 = camera.position.clone(), t0 = controls.target.clone();
@@ -220,9 +254,18 @@ function playIntro() {
 }
 
 /* ───────────────────────────── modes ───────────────────────────── */
+const MODES = ["outside", "dollhouse", "walk"];
+/** The lens dial: slide its pill to the mode, and let the page know (the walk hides the house card, lift and tools). */
+function markMode(m) {
+  const box = document.querySelector(".modes");
+  box.style.setProperty("--at", String(Math.max(0, MODES.indexOf(m))));
+  for (const b of box.querySelectorAll("button")) { b.classList.toggle("on", b.dataset.mode === m); b.setAttribute("aria-selected", String(b.dataset.mode === m)); }
+  document.body.dataset.mode = m;
+  closeFan();
+}
 function setMode(m, { fly = true } = {}) {
   mode = m;
-  for (const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.dataset.mode === m);
+  markMode(m);
   $("palettes").hidden = true;
   if (m === "walk") return enterWalk();
   exitWalkUI();
@@ -233,10 +276,9 @@ function setMode(m, { fly = true } = {}) {
     if (m === "dollhouse") {
       // higher, so you look down into the rooms
       const f = focus >= 0 ? built.floors[focus].F : null;
-      const tY = f ? f.base + 2 : home.target.y;
-      const off = home.pos.clone().sub(home.target);
-      off.y *= 1.75;
-      flyTo(new THREE.Vector3(home.target.x, tY, home.target.z).add(off.multiplyScalar(f ? 0.82 : 1.05)), new THREE.Vector3(home.target.x, tY, home.target.z));
+      const v = fitView(new THREE.Vector3(0.42, 0.95, 0.86), { lift: f ? 0 : (built.floors.length - 1) * 12 });
+      if (f) { const dy = f.base + 2 - v.target.y; v.target.y += dy; v.pos.y += dy; }
+      flyTo(v.pos, v.target);
     } else {
       flyTo(home.pos, home.target);
     }
@@ -260,25 +302,52 @@ function layoutFloors() {
   built.roof.visible = true;
   tween(0.7, (k) => { built.roof.position.y = lerp(r0, r1, k); }, { done: () => { built.roof.visible = !roofAway; } });
   $("explode").classList.toggle("on", explodeOn);
+  $("explode").querySelector("span").textContent = explodeOn ? "Floors together" : "Lift floors";
 }
 
 /* ───────────────────────────── floors ───────────────────────────── */
+/**
+ * The lift panel: every floor, the top storey at the top and the ground at the
+ * bottom — like the building — with "all floors" above them. A slider rides to
+ * the one you pick and its name slides out beside it.
+ */
+const floorCode = (label, i) => (i === 0 ? "G" : String(i));
 function buildChips() {
   const box = $("floors");
   box.innerHTML = "";
-  const add = (label, i) => {
+  if (S.floors.length < 2) { box.hidden = true; return; }
+  box.hidden = mode === "walk";
+  const slider = document.createElement("span");
+  slider.className = "lift-slider";
+  const name = document.createElement("span");
+  name.className = "lift-name";
+  box.append(slider, name);
+  const add = (html, i, label) => {
     const b = document.createElement("button");
-    b.textContent = label;
+    b.innerHTML = html;
     b.dataset.i = i;
+    b.dataset.label = label;
+    b.setAttribute("aria-label", label);
     b.onclick = () => focusFloor(i);
     box.appendChild(b);
   };
-  if (S.floors.length > 1) add("All floors", -1);
-  S.floors.forEach((f, i) => add(String(f.label).split(" — ")[0], i));
-  markChips();
+  add('<svg viewBox="0 0 24 24"><path d="M12 3.5 20 7.5 12 11.5 4 7.5z"/><path d="M4 12 12 16 20 12"/><path d="M4 16.5 12 20.5 20 16.5"/></svg>', -1, "All floors");
+  for (let i = S.floors.length - 1; i >= 0; i--) add(floorCode(S.floors[i].label, i), i, String(S.floors[i].label).split(" — ")[0]);
+  markChips(false);
 }
-function markChips() {
-  for (const b of $("floors").children) b.classList.toggle("on", Number(b.dataset.i) === focus || (S.floors.length === 1 && Number(b.dataset.i) === 0));
+function markChips(flash = true) {
+  const box = $("floors");
+  const btns = [...box.querySelectorAll("button")];
+  if (!btns.length) return;
+  const at = btns.findIndex((b) => Number(b.dataset.i) === focus);
+  btns.forEach((b, k) => b.classList.toggle("on", k === at));
+  box.style.setProperty("--at", String(Math.max(0, at)));
+  const name = box.querySelector(".lift-name");
+  if (name && at >= 0) {
+    name.textContent = btns[at].dataset.label;
+    name.classList.remove("flash");
+    if (flash) { void name.offsetWidth; name.classList.add("flash"); }
+  }
 }
 function focusFloor(i) {
   focus = S.floors.length === 1 ? -1 : i;
@@ -293,15 +362,29 @@ function focusFloor(i) {
 }
 
 /* ───────────────────────────── walking ───────────────────────────── */
+function setHere(name) {
+  const el = $("here");
+  if (el.textContent === name) return;
+  el.textContent = name;
+  el.classList.remove("roll");
+  void el.offsetWidth;
+  el.classList.add("roll");
+}
 function pickStartRoom(F) {
   const order = ["living", "dining", "passage", "master_bedroom", "bedroom", "kitchen"];
   for (const t of order) { const r = F.rooms.find((x) => x.type === t); if (r) return r; }
   return F.rooms[0];
 }
 let orbitSaved = null;
+/** Indoors you need about 65° side to side to read a room; a portrait phone is narrow, so open the lens up for it. */
+function walkFov() {
+  const a = Math.max(0.3, camera.aspect);
+  const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(65) / 2) / a));
+  return Math.max(70, Math.min(92, v));
+}
 function enterWalk(room = null, floorIndex = null) {
   mode = "walk";
-  for (const b of document.querySelectorAll(".modes button")) b.classList.toggle("on", b.dataset.mode === "walk");
+  markMode("walk");
   const fi = floorIndex ?? Math.max(0, focus);
   // everything back in place, walls up, ceilings on
   explodeOn = false;
@@ -317,23 +400,63 @@ function enterWalk(room = null, floorIndex = null) {
   const cx = r.x + r.w / 2, cz = -(r.z + r.d / 2);
   tween(1.0, (k) => {
     camera.position.lerpVectors(orbitSaved.pos, new THREE.Vector3(cx, eyeY, cz), k);
-    camera.fov = lerp(40, 70, k); camera.updateProjectionMatrix();
+    camera.fov = lerp(40, walkFov(), k); camera.updateProjectionMatrix();
   }, { done: () => { walker.enter(f, r, S.heights.eye); showWalkUI(); } });
   tween(0.8, (k) => { walkLight.intensity = lerp(0, dusk ? 26 : 40, k); hemi.intensity = lerp(dusk ? 0.42 : 1.15, dusk ? 0.7 : 1.55, k); });
   $("labels").innerHTML = "";
 }
 function showWalkUI() {
+  document.body.classList.add("walking");
   $("walkui").hidden = false;
-  $("dock").hidden = true;
-  $("top").hidden = true;
-  showHint("Drag to look around · use the circle to walk");
+  buildGoto();
+  showHint("Tap a room, or tap the floor, to walk there");
+}
+
+/** "Go to": every room on this floor, and the other floors — tap one and you walk there, through the doors. */
+let gotoFloor = null;
+function buildGoto() {
+  const box = $("goto");
+  box.innerHTML = "";
+  const lv = walker.floor;
+  gotoFloor = lv;
+  if (!lv) return;
+  const here = walker.roomHere();
+  const add = (text, fn, cls = "") => { const b = document.createElement("button"); b.textContent = text; if (cls) b.className = cls; b.style.setProperty("--i", String(box.children.length)); b.onclick = fn; box.appendChild(b); };
+  const rooms = lv.F.rooms.filter((r) => r.type !== "stairs" && r.w * r.d >= 12)
+    .sort((a, b) => (a.type === "living" ? -1 : 0) - (b.type === "living" ? -1 : 0) || a.name.localeCompare(b.name));
+  for (const r of rooms) add(r.name, () => goRoom(r), here && here.name === r.name ? "on" : "");
+  const i = levels.indexOf(lv);
+  if (walker.stairUp(lv) && levels[i + 1]) add(`↑ ${String(levels[i + 1].F.label).split(" — ")[0]}`, () => goStair(true), "floor");
+  if (walker.stairDown(lv) && levels[i - 1]) add(`↓ ${String(levels[i - 1].F.label).split(" — ")[0]}`, () => goStair(false), "floor");
+}
+function goRoom(r) {
+  const F = walker.floor.F, p = walker.camera.position;
+  // walk to the spot that shows the room best, and turn to look into it
+  const spot = walker.bestSpot(F, r);
+  const to = spot ? [spot.x, spot.pz] : walker.nearestFree(F, r.x + r.w / 2, r.z + r.d / 2);
+  const route = walker.route(F, [p.x, -p.z], to);
+  if (!route) return showHint(`No way through to the ${r.name.toLowerCase()} from here`);
+  const face = () => { if (spot) walker.turn = spot.yaw; };
+  if (walker.goTo(route, face)) showHint(`Walking to the ${r.name.toLowerCase()}`);
+  else face();
+}
+/** Walk to the stair, then climb it (or down). */
+function goStair(up) {
+  const S0 = up ? walker.stairUp() : walker.stairDown();
+  if (!S0) return;
+  const F = walker.floor.F, p = walker.camera.position;
+  const end = up ? S0.foot : S0.head;
+  const route = walker.route(F, [p.x, -p.z], end);
+  const climb = () => { if (walker.climb(up)) showHint(up ? `Climbing — ${S0.report ? S0.report.risers : ""} steps, turning on the landing` : "Going down"); };
+  if (!route || Math.hypot(end[0] - p.x, end[1] + p.z) < 1.5) return climb();
+  walker.goTo(route, climb);
+  showHint("Walking to the stair");
 }
 function exitWalkUI() {
   if (!walker.active) return;
   walker.active = false;
+  document.body.classList.remove("walking");
   $("walkui").hidden = true;
-  $("dock").hidden = false;
-  $("top").hidden = false;
   camera.fov = 40; camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   walkLight.intensity = 0;
@@ -343,7 +466,10 @@ function exitWalkUI() {
 }
 $("exit").onclick = () => setMode("dollhouse");
 // Up / Down walk you up (or down) the real stair: to the foot, both flights, round the landing
-$("up").onclick = () => { if (walker.climb(true)) showHint("Climbing — 17 steps, turning on the landing"); };
+$("up").onclick = () => {
+  const S0 = walker.stairUp();
+  if (walker.climb(true)) showHint(S0 && S0.report ? `Climbing — ${S0.report.risers} steps, turning on the landing` : "Climbing");
+};
 $("down").onclick = () => { if (walker.climb(false)) showHint("Going down"); };
 
 /* ───────────────────────────── taps: step into a room ───────────────────────────── */
@@ -351,10 +477,11 @@ const ray = new THREE.Raycaster();
 let downAt = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
-  if (!downAt || mode === "walk" || intro) return;
+  if (!downAt || intro) return;
   const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
   if (moved > 8 || performance.now() - downAt[2] > 450) return;
   const r = renderer.domElement.getBoundingClientRect();
+  if (mode === "walk") return walkTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
   const targets = built.floors.filter((f) => f.group.visible).flatMap((f) => f.pick);
   const hit = ray.intersectObjects(targets, false)[0];
@@ -365,6 +492,27 @@ renderer.domElement.addEventListener("pointerup", (e) => {
     showHint("Switch to Dollhouse to step into a room");
   }
 });
+
+/** Tap in walk mode: walk to the spot on the floor you tapped (or up to the wall you tapped). */
+function walkTap(u, v) {
+  if (!walker.active || walker.guiding || !walker.floor) return;
+  ray.setFromCamera(new THREE.Vector2(u * 2 - 1, -v * 2 + 1), camera);
+  const lv = walker.floor;
+  const hits = ray.intersectObject(lv.group, true).filter((h) => h.object.visible !== false);
+  const hit = hits[0];
+  if (!hit) return;
+  const F = lv.F, p = camera.position;
+  let x = hit.point.x, pz = -hit.point.z;
+  if (hit.point.y > F.base + 0.6) {
+    // a wall or furniture: stop a step short of it, on your side
+    const back = ray.ray.direction.clone().multiplyScalar(-1.4);
+    x += back.x; pz -= back.z;
+  }
+  const to = walker.nearestFree(F, x, pz);
+  const route = walker.route(F, [p.x, -p.z], to);
+  if (route) walker.goTo(route);
+  else showHint("Can't get there from here");
+}
 
 /* ───────────────────────────── labels ───────────────────────────── */
 const labelEls = new Map();
@@ -500,8 +648,8 @@ const DAY = { top: "#7FB2E5", horizon: "#F4EADB", bottom: "#DCD3C3", fog: "#EDE6
 const DUSK = { top: "#1E2A55", horizon: "#E98A5E", bottom: "#2A2630", fog: "#4B4A68", hemi: 0.75, hemiSky: "#7D8CC9", hemiGround: "#2B2530", sun: 0.7, sunC: "#FF8A4C", glow: 2.6, glassOp: 0.94, lamp: 46, exp: 1.15, sunH: 0.3 };
 function setTime(toDusk) {
   dusk = toDusk;
-  $("time").textContent = dusk ? "☾" : "☀";
   $("time").classList.toggle("on", dusk);
+  $("time-label").textContent = dusk ? "Daytime" : "Evening";
   const a = dusk ? DAY : DUSK, b = dusk ? DUSK : DAY;
   const c = (x, y) => [new THREE.Color(x), new THREE.Color(y)];
   const [t0, t1] = c(a.top, b.top), [h0, h1] = c(a.horizon, b.horizon), [g0, g1] = c(a.bottom, b.bottom), [f0, f1] = c(a.fog, b.fog), [s0, s1] = c(a.sunC, b.sunC);
@@ -525,13 +673,46 @@ function setTime(toDusk) {
 /* ───────────────────────────── UI wiring ───────────────────────────── */
 for (const b of document.querySelectorAll(".modes button")) b.onclick = () => setMode(b.dataset.mode);
 $("explode").onclick = () => { explodeOn = !explodeOn; if (mode === "walk") return; layoutFloors(); };
-$("paint").onclick = () => { $("palettes").hidden = !$("palettes").hidden; };
+$("paint").onclick = () => { $("palettes").hidden = !$("palettes").hidden; closeFan(); };
 $("time").onclick = () => setTime(!dusk);
+$("fan-toggle").onclick = () => {
+  const open = !$("fan").classList.contains("open");
+  $("fan").classList.toggle("open", open);
+  $("fan-toggle").setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("fan-open", open);
+  if (open) $("palettes").hidden = true;
+};
+/**
+ * Minimise: every control slides away so the house has the whole screen (in a walk the
+ * thumb pad stays, lower and smaller). The app hears it and goes full screen too — its
+ * top bar and the phone's status and navigation bars hide — until the controls come back.
+ */
+function setMini(on) {
+  document.body.classList.toggle("mini", on);
+  closeFan();
+  $("palettes").hidden = true;
+  $("stairsheet").hidden = true;
+  post({ type: "chrome", mini: on });
+  if (on) showHint("Tap the corner button to bring the controls back");
+  // re-frame the house for the room it now has (after the app has hidden or shown its bars)
+  if (built && !intro && mode !== "walk") setTimeout(() => setMode(mode), 380);
+}
+$("mini").onclick = () => setMini(true);
+$("restore").onclick = () => setMini(false);
+function closeFan() {
+  $("fan").classList.remove("open");
+  document.body.classList.remove("fan-open");
+  $("fan-toggle").setAttribute("aria-expanded", "false");
+}
+// touching the house closes the fan and the colour sheet
+renderer.domElement.addEventListener("pointerdown", () => { closeFan(); $("palettes").hidden = true; });
 buildPalettes();
 
 function hideUI(h) {
   $("top").hidden = h;
   $("dock").hidden = h;
+  $("fan").hidden = h;
+  $("floors").hidden = h || !S || S.floors.length < 2;
 }
 let hintTimer = null;
 function showHint(text) {
@@ -543,21 +724,41 @@ function showHint(text) {
 }
 
 /* ───────────────────────────── loop ───────────────────────────── */
+// Frame rate decides the screen density: under ~28 fps for a couple of seconds, step down
+// (to 1×); indoors the sun and the house stand still, so the shadow map is drawn once, not every frame.
+const fpsWin = { t: 0, n: 0 };
+function quality(dt) {
+  renderer.shadowMap.autoUpdate = !(mode === "walk" && walker.active) || !!walker.guiding;
+  if (intro) return;
+  fpsWin.t += dt; fpsWin.n++;
+  if (fpsWin.t < 2) return;
+  const fps = fpsWin.n / fpsWin.t;
+  fpsWin.t = 0; fpsWin.n = 0;
+  if (fps < 28 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); resize(); }
+}
 const clock = new THREE.Clock();
 const perf = { frames: 0, cpuMs: 0, worstMs: 0 };
 function frame() {
   const t0 = performance.now();
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.12);
+  quality(dt);
   stepTweens(dt);
   if (built) {
     if (mode === "walk" && walker.active) {
       walker.update(dt);
       const here = walker.roomHere();
-      $("here").textContent = walker.guiding ? "Staircase" : here ? here.name : "";
+      setHere(walker.guiding ? "Staircase" : here ? here.name : "");
       const near = walker.nearStair();
       $("up").hidden = walker.guiding || !near.up;
       $("down").hidden = walker.guiding || !near.down;
       $("stick").style.opacity = walker.guiding ? "0.35" : "";
+      if (walker.floor !== gotoFloor && !walker.guiding) {
+        // just off a stair: turn to the most open view of the new floor
+        if (gotoFloor) { const p = camera.position; walker.turn = walker.bestView(walker.floor.F, p.x, -p.z); }
+        buildGoto();
+      }
+      const hereName = here ? here.name : "";
+      for (const b of $("goto").children) b.classList.toggle("on", b.textContent === hereName);
     } else {
       controls.update();
       updateCutaway(dt);

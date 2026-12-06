@@ -70,6 +70,28 @@ for (const b of all()) {
             return row[Math.min(F.walk.nx - 1, Math.max(0, i))] === "0" || d.main || g0.rooms.some((r) => r.type === "stairs" && x >= r.x && x <= r.x + r.w && z >= r.y && z <= r.y + r.d);
         });
         check(`${b.name} · ${F.label}: you can walk through every inside door`, doorFree);
+        // and you can actually WALK there: flood the walk grid from the way in (the living, or
+        // the stair arrival upstairs) — every room must have floor you reach on foot, through doors
+        {
+            const w = F.walk, c = w.cell;
+            const free = (i, k) => i >= 0 && k >= 0 && i < w.nx && k < w.nz && w.rows[k][i] === "0";
+            const startRoom = F.rooms.find((r) => r.type === "living") || F.rooms.find((r) => r.type === "passage") || F.rooms[0];
+            let s = null;
+            for (let rad = 0; rad < 30 && !s; rad++) for (let dk = -rad; dk <= rad && !s; dk++) for (let di = -rad; di <= rad && !s; di++) {
+                const i = Math.floor((startRoom.x + startRoom.w / 2) / c) + di, k = Math.floor((startRoom.z + startRoom.d / 2) / c) + dk;
+                if (free(i, k)) s = [i, k];
+            }
+            const seen = new Set(s ? [s.join()] : []), q = s ? [s] : [];
+            while (q.length) { const [i, k] = q.shift(); for (const [a, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [i + a, k + z]; if (free(...n) && !seen.has(n.join())) { seen.add(n.join()); q.push(n); } } }
+            // a common stair's lobby is entered from the road, not from the home beside it
+            const shut = F.rooms.filter((r) => r.type !== "stairs" && !(r.type === "passage" && /stair lobby/i.test(r.name)) && !(() => {
+                for (let k = Math.floor(r.z / c); k < Math.ceil((r.z + r.d) / c); k++) for (let i = Math.floor(r.x / c); i < Math.ceil((r.x + r.w) / c); i++) if (seen.has(`${i},${k}`)) return true;
+                return false;
+            })());
+            check(`${b.name} · ${F.label}: you can walk into every room from the way in`, !shut.length, `can't reach: ${shut.map((r) => r.name).join(", ")}`);
+            // furniture is solid underfoot but not to the eye (the viewer looks over it)
+            check(`${b.name} · ${F.label}: furniture marked apart from walls on the walk grid`, F.furniture.length === 0 || w.rows.some((row) => row.includes("2")));
+        }
         const free = F.walk.rows.join("").split("").filter((c) => c === "0").length / (F.walk.nx * F.walk.nz);
         check(`${b.name} · ${F.label}: a sensible share of the floor is walkable (${Math.round(free * 100)}%)`, free > 0.25 && free < 0.85);
     }
@@ -90,13 +112,13 @@ for (const b of all()) {
     const sd = designStair(bayRooms("Hall")[0], 2, bayRooms("Hall"), bayRooms("Family lounge"), { H: 10, slab: 0.5, footprint: { W: 19.5, D: 21.83 }, toTerrace: false });
     const R = sd.report;
     check(`every NBC 2016 rule passes (${R.checks.map((c) => `${c.rule} ${c.value}${c.unit}`).join(" · ")})`, R.ok && R.checks.every((c) => c.ok || c.advice), JSON.stringify(R.checks.filter((c) => !c.ok)));
-    eq("17 risers of 179 mm for a 10' floor, split 9 + 8", [R.risers, R.riser_mm, R.flights], [17, 179, [9, 8]]);
-    check("treads 250–300 mm, flights ≥ 900 mm wide", R.tread_mm >= 250 && R.tread_mm <= 300 && R.width_mm >= 900, `${R.tread_mm} / ${R.width_mm}`);
+    eq("18 risers of 169 mm for a 10' floor (the 7\" rule), split 9 + 9", [R.risers, R.riser_mm, R.flights], [18, 169, [9, 9]]);
+    check("treads 254–300 mm (10\"+), flights 3'0\"–3'6\" wide", R.tread_mm >= 254 && R.tread_mm <= 300 && R.width_mm >= 914 && R.width_mm <= 1067, `${R.tread_mm} / ${R.width_mm}`);
     check("headroom ≥ 2.2 m everywhere on the flights", R.headroom_mm >= 2200, R.headroom_mm);
     eq("it arrives facing the hall upstairs, through its side", [R.exit, R.arrives_into], ["side", "Family lounge"]);
     const tops = sd.boxes.filter((b) => b[6] === "tread").map((b) => b[4]);
-    check("the treads climb in equal risers from the floor", tops.every((y) => Math.abs(((y - 2) / (10 / 17)) - Math.round((y - 2) / (10 / 17))) < 0.02), JSON.stringify(tops));
-    check("the top tread is one riser below the floor above", Math.abs(Math.max(...tops) - (2 + 10 - 10 / 17)) < 0.02);
+    check("the treads climb in equal risers from the floor", tops.every((y) => Math.abs(((y - 2) / (10 / 18)) - Math.round((y - 2) / (10 / 18))) < 0.02), JSON.stringify(tops));
+    check("the top tread is one riser below the floor above", Math.abs(Math.max(...tops) - (2 + 10 - 10 / 18)) < 0.02);
     check("every step stays inside the bay", sd.boxes.every((b) => b[0] >= -0.01 && b[3] <= 7.51 && b[2] >= 9.99 && b[5] <= 21.84));
     check("steps sit on two inclined waist slabs", sd.shapes.filter((x) => x.t === "hex" && x.m === "waist").length === 2);
     check("an MS railing along the well: balusters + a sloped handrail each flight", sd.boxes.filter((b) => b[6] === "steel").length > 20 && sd.shapes.filter((x) => x.m === "handrail").length === 2);
@@ -127,7 +149,7 @@ for (const b of all()) {
     }
     check("the guided climb walks the whole stair with nothing in the way", !blockedAt, `blocked at ${JSON.stringify(blockedAt)}`);
     eq("…and ends on the floor above", [level, y], ["above", 12]);
-    check("…climbing smoothly, never more than a riser in one stride", maxJump <= 10 / 17 + 0.01, `largest jump ${maxJump.toFixed(2)}'`);
+    check("…climbing smoothly, never more than a riser in one stride", maxJump <= 10 / 18 + 0.01, `largest jump ${maxJump.toFixed(2)}'`);
     check("…always going up (never down) on the way up", heights.every((h, i) => i === 0 || h >= heights[i - 1] - 1e-9));
     // and down again
     const down = SW.climbPath(S, false).map(([u, v]) => plan(u, v));

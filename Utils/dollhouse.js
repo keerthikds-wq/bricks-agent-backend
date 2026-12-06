@@ -77,6 +77,9 @@ function wallPieces(g) {
             // the rooms on either side of this piece
             const [A, B] = o === "h" ? [roomAt(mid, at - 0.3), roomAt(mid, at + 0.3)] : [roomAt(at - 0.3, mid), roomAt(at + 0.3, mid)];
             if (!A && !B) continue;
+            // the same room on both sides: this stretch only lines up with other rooms' walls —
+            // it runs THROUGH a room (a hall, a lobby), and a wall there walls people in
+            if (A && A === B) continue;
             const exterior = !A || !B;
             const inside = A || B;
             let height = WALL_H;
@@ -370,13 +373,17 @@ function dollhouse(floors, opts = {}) {
     }
 
     // ── the stairs, designed first: each floor's wall cuts, slab well and arrival come from them ──
-    const designs = floors.map((fl, i) => {
+    const designs = [];
+    floors.forEach((fl, i) => {
         const g = fl.geometry, sr = g.rooms.find((r) => r.type === "stairs");
-        if (!sr || (i === floors.length - 1 && flat)) return null;
+        if (!sr || (i === floors.length - 1 && flat)) { designs.push(null); return; }
         const up = floors[i + 1] ? floors[i + 1].geometry.rooms : null;
-        const d = designStair(sr, baseOf(i), g.rooms, up, { H: FLOOR_H, slab: SLAB, footprint: { W, D }, toTerrace: !floors[i + 1] });
+        // each flight sits over the one below — never a flight under another's waist
+        const prev = designs[i - 1], psr = i > 0 ? floors[i - 1].geometry.rooms.find((r) => r.type === "stairs") : null;
+        const follow = prev && psr && Math.abs(psr.x - sr.x) < 0.2 && Math.abs(psr.y - sr.y) < 0.2 ? prev : null;
+        const d = designStair(sr, baseOf(i), g.rooms, up, { H: FLOOR_H, slab: SLAB, footprint: { W, D }, toTerrace: !floors[i + 1], follow, common: g.rooms.some((r) => r.type === "passage" && /stair lobby|common lobby|landing/i.test(r.name)) });
         stairsReport.push({ floor: fl.label, to: floors[i + 1] ? floors[i + 1].label : "Terrace", ...d.report });
-        return d.walk ? d : null;
+        designs.push(d.walk ? d : null);
     });
 
     // ── each storey ──
@@ -426,7 +433,8 @@ function dollhouse(floors, opts = {}) {
         if (designs[i - 1]) F.stairs.push(...designs[i - 1].upper);
         // walking: the stair bay is the stairs' business — free only where you stand on a floor
         const bay = sr ? { x: sr.x + 0.2, z: sr.y + 0.2, w: sr.w - 0.4, d: sr.d - 0.4 } : null;
-        F.walk = walkGrid(W, D, [...F.walls.inside, ...Object.entries(F.walls).filter(([k]) => k !== "inside").flatMap(([, v]) => v), ...F.furniture], base, {
+        F.walk = walkGrid(W, D, [...F.walls.inside, ...Object.entries(F.walls).filter(([k]) => k !== "inside").flatMap(([, v]) => v)], base, {
+            soft: F.furniture,
             block: bay && (designs[i] || designs[i - 1]) ? [bay] : [],
             free: [...(designs[i]?.footArea || []), ...(designs[i - 1]?.arrivalArea || [])],
         });
@@ -500,7 +508,12 @@ function slabMinus(b, hole) {
  * between knee and head height (walls, railings, furniture taller than a rug).
  * Rows are strings, row 0 at the road side.
  */
-function walkGrid(W, D, boxes, base, { block = [], free = [] } = {}) {
+/**
+ * Where a person can stand on one level, on a 6" grid: "0" free, "1" a wall,
+ * "2" furniture — you can't walk through a sofa, but you can see over it (the
+ * viewer looks across "2" when it picks where to face).
+ */
+function walkGrid(W, D, boxes, base, { block = [], free = [], soft = [] } = {}) {
     const cell = 0.5, nx = Math.ceil(W / cell), nz = Math.ceil(D / cell);
     const g = Array.from({ length: nz }, () => new Uint8Array(nx));
     const body = 0.7;   // keep a shoulder's width off walls
@@ -511,6 +524,13 @@ function walkGrid(W, D, boxes, base, { block = [], free = [] } = {}) {
         const i0 = Math.max(0, Math.floor((x0 - body / 2) / cell)), i1 = Math.min(nx - 1, Math.floor((x1 + body / 2) / cell));
         const k0 = Math.max(0, Math.floor((z0 - body / 2) / cell)), k1 = Math.min(nz - 1, Math.floor((z1 + body / 2) / cell));
         for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) g[k][i] = 1;
+    }
+    for (const b of soft) {
+        const [x0, y0, z0, x1, y1, z1] = b;
+        if (y1 < base + 0.5 || y0 > base + 5.5) continue;
+        const i0 = Math.max(0, Math.floor((x0 - body / 2) / cell)), i1 = Math.min(nx - 1, Math.floor((x1 + body / 2) / cell));
+        const k0 = Math.max(0, Math.floor((z0 - body / 2) / cell)), k1 = Math.min(nz - 1, Math.floor((z1 + body / 2) / cell));
+        for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (!g[k][i]) g[k][i] = 2;
     }
     const each = (r, v) => {
         const i0 = Math.max(0, Math.floor(r.x / cell)), i1 = Math.min(nx - 1, Math.floor((r.x + r.w - 0.01) / cell));

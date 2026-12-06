@@ -1,0 +1,2 @@
+Figtree (Medium, SemiBold, Bold) by Erik Kennedy — SIL Open Font License 1.1.
+https://github.com/erikdkennedy/figtree — the same files the app ships (bricks_agent/assets/fonts).
