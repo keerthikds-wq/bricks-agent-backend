@@ -377,7 +377,14 @@ function bhkFrom(text) {
     return w ? words[w[1]] : null;
 }
 
-function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "North", title = "Floor plan", floorLabel = "Ground floor", entrance = true }) {
+/**
+ * @param plan  optional, from Utils/planCheck for this floor: { rooms (feet, with ids),
+ *              doors (Utils/planRules.planDoors), stair (Utils/stairDesign for the flight
+ *              that starts here), toTerrace } — when given, the doors and the stair are
+ *              drawn exactly as checked (a dog-leg with its treads, landing and UP arrow)
+ *              instead of being guessed here.
+ */
+function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "North", title = "Floor plan", floorLabel = "Ground floor", entrance = true, plan = null }) {
     const s = pxPerFt(fpWidth, fpDepth, 860, 780);
     const left = 110, top = 150;
     const bw = fpWidth * s, bl = fpDepth * s;
@@ -420,6 +427,8 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
     const entry = !entrance ? null : front.find((r) => r.type === "living") || front.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
 
     const fillOf = (r) => (ROOM_TYPES[r.type] || ROOM_TYPES.living).fill;
+    // plan feet → drawing px (y from the road, which is drawn at the bottom)
+    const X = (fx) => left + fx * s, Y = (fy) => top + bl - fy * s;
     const parts = [];
     parts.push(`<rect width="${width}" height="${height}" fill="#FFFFFF"/>`);
     const totalArea = Math.round(fpWidth * fpDepth);
@@ -429,7 +438,9 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
     // fills (+ stair treads)
     for (const r of rooms) {
         parts.push(`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fillOf(r)}"/>`);
-        if (r.type === "stairs") {
+        if (r.type === "stairs" && plan && plan.stair && plan.stair.walk) {
+            parts.push(dogLegSvg(plan.stair.walk, { X, Y, s, toTerrace: plan.toTerrace, arriving: plan.arriving }));
+        } else if (r.type === "stairs") {
             for (let yy = r.y + s; yy < r.y + r.h - 2; yy += s) {
                 parts.push(`<line x1="${r.x + 4}" y1="${yy}" x2="${r.x + r.w - 4}" y2="${yy}" stroke="#9CA3AF" stroke-width="1"/>`);
             }
@@ -558,16 +569,38 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
     }
 
     let entryDoorX = null;
-    if (entry) {
-        const d = doorH(entry, top + bl, -1, 3.5, WALL);                 // main door, road side
-        if (d) { entryDoorX = d.cx; parts.push(d.svg); doorRecs.push({ ...d.rec, main: true }); }
+    const planRecs = [];
+    if (plan && plan.doors) {
+        for (const d of plan.doors) {
+            const fr = plan.rooms;
+            const serve = d.to != null ? fr[d.to] : fr[d.from];
+            const exterior = d.from == null;
+            const fill = fillOf(d.stair ? (fr[d.to] || serve) : (serve || { type: "living" }));
+            const ww = exterior ? WALL : IW;
+            if (d.o === "h") {
+                const y = Y(d.at), xa = X(d.a), xb = X(d.b);
+                parts.push(`<rect x="${r1(xa)}" y="${r1(y - ww / 2 - 0.5)}" width="${r1(xb - xa)}" height="${r1(ww + 1)}" fill="${fill}"/>`);
+            } else {
+                const x = X(d.at), ya = Y(d.b), yb = Y(d.a);
+                parts.push(`<rect x="${r1(x - ww / 2 - 0.5)}" y="${r1(ya)}" width="${r1(ww + 1)}" height="${r1(yb - ya)}" fill="${fill}"/>`);
+            }
+            if ((d.kind === "door" || d.kind === "main") && d.swing != null) parts.push(leafSvg(d, fr[d.swing], { X, Y, s }));
+            if (d.kind === "main" && exterior && d.o === "h" && Math.abs(d.at) < 0.05) entryDoorX = X((d.a + d.b) / 2);
+            if (!d.stair) planRecs.push({ o: d.o, at: d.at, a: d.a, b: d.b, ...(d.kind === "main" && exterior ? { main: true } : {}), ...(d.kind === "opening" || d.kind === "gap" ? { open: true } : {}) });
+        }
+    } else {
+        if (entry) {
+            const d = doorH(entry, top + bl, -1, 3.5, WALL);                 // main door, road side
+            if (d) { entryDoorX = d.cx; parts.push(d.svg); doorRecs.push({ ...d.rec, main: true }); }
+        }
+        parts.push(...doorSvgs);
     }
-    parts.push(...doorSvgs);
     for (const r of rooms) {
         const top_ = r.stackIndex === r.stackCount - 1;
         const wet = WET.has(r.type);
         if (r.type === "parking" && r.row === 0) {
             // a car needs an open front, not a window
+            if (plan && plan.doors) continue;          // its opening is one of the plan's doors
             const gw = r.w * 0.8;
             doorRecs.push({ o: "h", at: top + bl, a: r.x + (r.w - gw) / 2, b: r.x + (r.w + gw) / 2, open: true });
             parts.push(`<rect x="${r.x + (r.w - gw) / 2}" y="${top + bl - WALL / 2 - 0.5}" width="${gw}" height="${WALL + 1}" fill="${fillOf(r)}"/>`);
@@ -584,6 +617,17 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
 
     // labels
     for (const r of rooms) {
+        if (r.type === "stairs" && plan && plan.stair && plan.stair.walk) {
+            // a designed stair: its name and rise/going on the landing, clear of the treads
+            const w = plan.stair.walk, fr = w.frame, rep = plan.stair.report;
+            const uu = fr.A / 2, vv = fr.L - w.Ld * 0.3;
+            const [x, z] = fr.alongZ ? [fr.x0 + (fr.flipU ? fr.A - uu : uu), fr.z0 + (fr.flipV ? fr.L - vv : vv)] : [fr.x0 + (fr.flipV ? fr.L - vv : vv), fr.z0 + (fr.flipU ? fr.A - uu : uu)];
+            const sz = Math.max(7.5, Math.min(10, s * 0.4));
+            const txt = `Stairs · ${rep.risers} × ${rep.riser_mm} mm`;
+            parts.push(`<rect x="${r1(X(x) - txt.length * sz * 0.3)}" y="${r1(Y(z) - sz * 0.8)}" width="${r1(txt.length * sz * 0.6)}" height="${r1(sz * 1.35)}" rx="2" fill="#FFFFFF" fill-opacity="0.9"/>`);
+            parts.push(`<text x="${r1(X(x))}" y="${r1(Y(z) + sz * 0.3)}" font-family="${FONT}" font-size="${r1(sz)}" font-weight="700" fill="${INK}" text-anchor="middle">${esc(txt)}</text>`);
+            continue;
+        }
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         const big = Math.max(9, Math.min(16, r.w / 6.5, r.h / 3));
         const small = Math.max(8.5, big - 3);
@@ -634,10 +678,69 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
         return {
             width: fpWidth, depth: fpDepth,
             rooms: rooms.map((r) => ({ name: r.name, type: r.type, x: fx(r.x), y: fy(r.y + r.h), w: r.w / s, d: r.h / s })),
-            doors: doorRecs.map(ft),
+            doors: plan && plan.doors ? planRecs : doorRecs.map(ft),
             windows: wins.map(ft),
         };
     }
+}
+
+/** A door leaf and its swing, drawn into the room it serves (feet record → px). */
+function leafSvg(d, room, { X, Y, s }) {
+    const dw = (d.b - d.a) * s;
+    if (d.o === "h") {
+        const y = Y(d.at), xa = X(d.a), xb = X(d.b);
+        const up = room.y + room.d / 2 > d.at;                 // the room is further from the road: drawn above
+        const ey = up ? y - dw : y + dw;
+        return `<line x1="${r1(xa)}" y1="${r1(y)}" x2="${r1(xa)}" y2="${r1(ey)}" stroke="${INK}" stroke-width="1.6"/>
+<path d="M ${r1(xb)} ${r1(y)} A ${r1(dw)} ${r1(dw)} 0 0 ${up ? 0 : 1} ${r1(xa)} ${r1(ey)}" fill="none" stroke="${MUTED}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    }
+    const x = X(d.at), ya = Y(d.a), yb = Y(d.b);                // ya is the lower point on paper
+    const right = room.x + room.w / 2 > d.at;
+    const ex = right ? x + dw : x - dw;
+    return `<line x1="${r1(x)}" y1="${r1(ya)}" x2="${r1(ex)}" y2="${r1(ya)}" stroke="${INK}" stroke-width="1.6"/>
+<path d="M ${r1(x)} ${r1(yb)} A ${r1(dw)} ${r1(dw)} 0 0 ${right ? 1 : 0} ${r1(ex)} ${r1(ya)}" fill="none" stroke="${MUTED}" stroke-width="1" stroke-dasharray="3 3"/>`;
+}
+
+/**
+ * A dog-leg drawn from its design (Utils/stairDesign walk data): both
+ * flights' treads, the mid landing, the well and its railing, and the
+ * walking line with an UP arrow from the first step.
+ */
+function dogLegSvg(w, { X, Y, s, toTerrace = false }) {
+    const fr = w.frame;
+    const P = (u, v) => {
+        const uu = fr.flipU ? fr.A - u : u, vv = fr.flipV ? fr.L - v : v;
+        const [x, z] = fr.alongZ ? [fr.x0 + uu, fr.z0 + vv] : [fr.x0 + vv, fr.z0 + uu];
+        return [X(x), Y(z)];
+    };
+    const line = (u0, v0, u1, v1, stroke, width = 1, dash = "") => {
+        const [ax, ay] = P(u0, v0), [bx, by] = P(u1, v1);
+        return `<line x1="${r1(ax)}" y1="${r1(ay)}" x2="${r1(bx)}" y2="${r1(by)}" stroke="${stroke}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+    };
+    const poly = (pts, attrs) => `<polyline points="${pts.map(([u, v]) => P(u, v).map(r1).join(",")).join(" ")}" ${attrs}/>`;
+    const out = [];
+    const A = fr.A, L = fr.L, lane2 = w.w + w.gap;
+    const t1 = w.n1 - 1, t2 = w.n2 - 1, land = L - w.Ld;
+    // flight 1 (lane 1): nosing lines from the first step to the landing
+    for (let k = 0; k <= t1; k++) out.push(line(0, w.arr0 + k * w.t, w.w, w.arr0 + k * w.t, "#9CA3AF"));
+    // flight 2 (lane 2): from the landing back towards the step-off end
+    for (let k = 0; k <= t2; k++) out.push(line(lane2, land - k * w.t, A, land - k * w.t, "#9CA3AF"));
+    // the landing edge, and the well with its railing
+    out.push(line(0, land, A, land, INK, 1.2));
+    out.push(line(w.w, w.arr0, w.w, land, INK, 1.1));
+    out.push(line(lane2, w.va, lane2, land, INK, 1.1));
+    // the walking line, up flight 1, across the landing, up flight 2
+    const um1 = w.w / 2, um2 = (lane2 + A) / 2, vm = land + w.Ld / 2;
+    out.push(poly([[um1, w.arr0 + 0.35], [um1, vm], [um2, vm], [um2, w.va + 0.6]], `fill="none" stroke="${ACCENT}" stroke-width="1.4"`));
+    const [hx, hy] = P(um2, w.va + 0.25), [bx, by] = P(um2, w.va + 0.95);
+    const ang = Math.atan2(hy - by, hx - bx), a = 5;
+    out.push(`<polygon points="${r1(hx)},${r1(hy)} ${r1(hx - a * Math.cos(ang - 0.45) * 1.6)},${r1(hy - a * Math.sin(ang - 0.45) * 1.6)} ${r1(hx - a * Math.cos(ang + 0.45) * 1.6)},${r1(hy - a * Math.sin(ang + 0.45) * 1.6)}" fill="${ACCENT}"/>`);
+    // "UP" on a white tab at the first steps, clear of the walking line's start
+    const fs_ = r1(Math.max(7.5, Math.min(10, s * 0.38)));
+    const [lx, ly] = P(um1, w.arr0 + Math.min(2.2, t1 * w.t * 0.35));
+    out.push(`<rect x="${r1(lx - fs_ * 1.1)}" y="${r1(ly - fs_ * 0.75)}" width="${r1(fs_ * 2.2)}" height="${r1(fs_ * 1.4)}" rx="2" fill="#FFFFFF"/>`);
+    out.push(`<text x="${r1(lx)}" y="${r1(ly + fs_ * 0.38)}" font-family="${FONT}" font-size="${fs_}" font-weight="700" fill="${ACCENT}" text-anchor="middle">UP</text>`);
+    return out.join("\n");
 }
 
 /* ───────────────────────── Planner (brief → layout) ───────────────────── */

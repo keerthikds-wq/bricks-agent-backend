@@ -26,15 +26,15 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
 
 console.log("\nPlan → Wadi tests\n" + "=".repeat(60));
 
-console.log("\n--- staircase fit (NBC 2016: riser ≤ 190 mm, tread ≥ 250 mm) ---");
+console.log("\n--- staircase fit (builder's rule: riser ≤ 7\" / 178 mm, tread ≥ 10\" / 254 mm) ---");
 const f10 = stairFit(7.25, 11.1, 10);
-eq("a 10' floor needs 17 risers", f10.steps, 17);
-check("…each under 190 mm", f10.riser * 304.8 <= 190, f10.riser * 304.8);
+eq("a 10' floor needs 18 risers", f10.steps, 18);
+check("…each under 178 mm (7\")", f10.riser * 304.8 <= 178, f10.riser * 304.8);
 eq("7'3\" × 11'1\" holds a dog-leg", [f10.ok, f10.kind], [true, "dog-leg"]);
 const f4 = stairFit(3.25, 10.25, 10, { common: true });
 check("3'3\" × 10'3\" holds no code stair (the rental bay we found)", !f4.ok);
-check("…and says what would (≈ 5'11\" across, 9'6\" along)", f4.need.across >= 5.9 && f4.need.along > 9.4 && f4.need.along < 9.6, JSON.stringify(f4.need));
-eq("a flight of n risers has n − 1 treads: a 17-riser straight flight is 16 treads", [stairFit(3.5, 13.2, 10).kind, stairFit(3.5, 13.0, 10).ok], ["straight", false]);
+check("…and says what would (6' across, ≈ 9'8\" along)", f4.need.across >= 5.9 && f4.need.along > 9.6 && f4.need.along < 9.7, JSON.stringify(f4.need));
+eq("a flight of n risers has n − 1 treads: an 18-riser straight flight is 17 treads", [stairFit(3.5, 14.2, 10).kind, stairFit(3.5, 14.1, 10).ok], ["straight", false]);
 eq("the planner's pinned 7'6\" × 11' bay holds a common dog-leg", stairFit(7.5 - 0.75, 11 - 0.75, 10, { common: true }).kind, "dog-leg");
 eq("a long narrow bay takes a straight flight", stairFit(3.5, 15, 10).kind, "straight");
 
@@ -119,7 +119,7 @@ for (const b of B) {
     if (stairRooms) {
         eq("a stair report per stair floor", stairs.length, stairRooms);
         for (const s of stairs) {
-            if (s.ok) check(`${s.floor}: code stair (${s.risers} risers of ${s.riser_mm} mm, ${s.tread_mm} mm treads, ${s.flights} flights in the model)`, s.riser_mm <= 190 && s.tread_mm >= 250 && s.flights >= 1);
+            if (s.ok) check(`${s.floor}: code stair (${s.risers} risers of ${s.riser_mm} mm, ${s.tread_mm} mm treads, ${s.flights} flights in the model)`, s.riser_mm <= 178 && s.tread_mm >= 254 && s.flights >= 1);
             else check(`${s.floor}: too-small bay reported, not squeezed`, /too small for a code staircase/.test(s.message) && issues.includes(s.message));
         }
         const placed = c.floors.flatMap((f) => f.objects.filter((o) => o.type === "staircase")).length;

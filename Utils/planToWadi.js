@@ -21,8 +21,8 @@
  * room it serves and a frameless `gap` on the room behind it — the hole is
  * clean however the engine cuts it, and only one leaf is drawn.
  *
- * Staircases are checked against NBC 2016 residential limits (riser ≤ 190 mm,
- * tread ≥ 250 mm) before one is placed; a stair room too small for a code
+ * Staircases are checked against the builder's rule inside NBC 2016 (riser ≤ 7",
+ * tread ≥ 10") before one is placed; a stair room too small for a code
  * stair is left as an open well and named in `issues`, never squeezed.
  */
 
@@ -46,11 +46,12 @@ const WIN_H = 4, WIN_SILL = 3;
 const VENT_H = 2, VENT_SILL = 5;   // bathroom ventilator
 const RAIL_H = 3.5;           // balcony / sit-out wall
 
-// NBC 2016 Part 4, residential: riser ≤ 190 mm, tread ≥ 250 mm, width ≥ 0.9 m
-// (low-rise dwellings commonly 0.75 m; we hold 0.9 m for a common stair).
-const MAX_RISER = 0.19 / 0.3048, MIN_TREAD = 0.25 / 0.3048;
-const MIN_FLIGHT = 0.75 / 0.3048;
-const MIN_COMMON_FLIGHT = 0.9 / 0.3048;
+// The builder's rule, inside NBC 2016 Part 4 (riser ≤ 190 mm, tread ≥ 250 mm):
+// riser ≤ 7" (178 mm), tread ≥ 10" (254 mm), flights 3'0"–3'6" wide — the same
+// rule Utils/stairDesign builds the 3D stair to, so the two never disagree.
+const MAX_RISER = 7 / 12, MIN_TREAD = 10 / 12;
+const MIN_FLIGHT = 3, MAX_FLIGHT = 3.5;
+const MIN_COMMON_FLIGHT = 3;
 
 const PRIVATE = new Set(["bedroom", "master_bedroom", "bathroom", "toilet", "kitchen", "pooja", "store", "study", "utility"]);
 const WET = new Set(["bathroom", "toilet"]);
@@ -69,9 +70,10 @@ const slug = (s) => String(s || "Room").replace(/[^A-Za-z0-9]+/g, "_").replace(/
 function stairFit(boxW, boxL, rise, { common = false } = {}) {
     const steps = Math.ceil(rise / MAX_RISER - 1e-9);
     const minFlight = common ? MIN_COMMON_FLIGHT : MIN_FLIGHT;
-    const across = Math.min(boxW, boxL), along = Math.max(boxW, boxL);
-    const flight = across / 2;
     const dogLegRun = (Math.ceil(steps / 2) - 1) * MIN_TREAD;   // the longer flight
+    const across = Math.min(boxW, boxL), along = Math.max(boxW, boxL);
+    // flights to 3'6" (a wider bay widens the well), narrowed towards 3' when the run is short
+    const flight = Math.min(across / 2, MAX_FLIGHT, Math.max(minFlight, along - dogLegRun));
     if (flight >= minFlight && dogLegRun + flight <= along + 1e-9) {
         return { ok: true, kind: "dog-leg", steps, riser: rise / steps, tread: MIN_TREAD, flight };
     }
@@ -335,7 +337,7 @@ function planToWadi(floors, opts = {}) {
         if (!fit.ok) {
             return { object: null, report: { ok: false, message:
                 `${label}: the stair room is ${ftIn(sr.w)} × ${ftIn(sr.d)} — too small for a code staircase ` +
-                `(${fit.steps} risers of at most 190 mm need about ${ftIn(fit.need.across + WALL_T)} × ${ftIn(fit.need.along + WALL_T)} for a dog-leg). ` +
+                `(${fit.steps} risers of at most 7" (178 mm) need about ${ftIn(fit.need.across + WALL_T)} × ${ftIn(fit.need.along + WALL_T)} for a dog-leg). ` +
                 `Left as an open well — widen the stair bay.` } };
         }
         const r = rectOf(sr);

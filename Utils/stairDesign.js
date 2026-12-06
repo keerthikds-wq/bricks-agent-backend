@@ -14,7 +14,7 @@
  *     that opens to a living / dining / lounge, or the terrace for the cabin),
  *     and the railing cut exactly where you step on and step off;
  *   • every rule checked and reported with its value (NBC 2016 Part 3/4):
- *     riser ≤ 190 mm, tread ≥ 250 mm, width ≥ 900 mm, ≤ 15 risers a flight,
+ *     riser ≤ 178 mm (7", the builder's rule; NBC allows 190), tread ≥ 250 mm, width ≥ 900 mm, ≤ 15 risers a flight,
  *     landing depth ≥ flight width, headroom ≥ 2.2 m, and the comfort rule
  *     2R + T between 550 and 700 mm.
  *
@@ -30,8 +30,11 @@ const TREAD_SLAB = 0.13;        // 40 mm granite
 const NOSING = 0.08;            // 25 mm
 const GAP = 0.33;               // 100 mm well between the flights
 const RAIL_H = 3;               // 900 mm handrail above the nosing line
-const MAX_RISER = 0.19 / 0.3048, MIN_TREAD = 0.25 / 0.3048, MAX_TREAD = 0.3 / 0.3048;
-const MIN_WIDTH = 0.9 / 0.3048;
+// riser: 7" (178 mm) — the builder's rule for homes, inside NBC 2016's 190 mm
+// tread: 10" (254 mm) — the builder's rule, inside NBC's 250 mm
+const MAX_RISER = 7 / 12, MIN_TREAD = 10 / 12, MAX_TREAD = 0.3 / 0.3048;
+const MIN_WIDTH = 3;            // 3'0" (914 mm) — the builder's rule, over NBC's 900 mm
+const MAX_FLIGHT = 3.5;         // 1.07 m flights; a wider bay widens the well, not the landing
 const MIN_HEADROOM = 2.2 / 0.3048;
 const FOOT = 1.25;              // the least foot area before the first step
 
@@ -59,7 +62,8 @@ function beyond(sr, side, rooms) {
  * @param base   the floor level the stair starts from
  * @param below  the floor's rooms (where you step on)
  * @param above  the upper floor's rooms (where you arrive), or null for the terrace
- * @param opts   { H, slab, footprint:{W,D}, toTerrace }
+ * @param opts   { H, slab, footprint:{W,D}, toTerrace, common, follow }   common: a shared stair (opens only onto
+ *               its lobby); follow: the design of the flight below, which this one must sit over
  */
 function designStair(sr, base, below, above, opts) {
     const H = opts.H, SLAB = opts.slab;
@@ -71,8 +75,10 @@ function designStair(sr, base, below, above, opts) {
     const W = opts.footprint.W, D = opts.footprint.D;
     const onEdge = (s) => (s === "xmin" && sr.x < 0.05) || (s === "xmax" && sr.x + sr.w > W - 0.05) || (s === "zmin" && sr.y < 0.05) || (s === "zmax" && sr.y + sr.d > D - 0.05);
     // where can you step off at the top? a side opening to a hall (or the terrace, for the cabin)
-    const arrivalOpen = (s) => (opts.toTerrace ? !onEdge(s) : !!(beyond(sr, s, above || []) && OPEN.has(beyond(sr, s, above).type)));
-    const entryOpen = (s) => !!(beyond(sr, s, below) && OPEN.has(beyond(sr, s, below).type));
+    // a common stair (rental floors) opens only onto its own lobby, never into a home
+    const open = opts.common ? (r) => r.type === "passage" && /stair lobby|common lobby|landing/i.test(r.name) : (r) => OPEN.has(r.type);
+    const arrivalOpen = (s) => (opts.toTerrace ? !onEdge(s) : !!(beyond(sr, s, above || []) && open(beyond(sr, s, above))));
+    const entryOpen = (s) => !!(beyond(sr, s, below) && open(beyond(sr, s, below)));
 
     // Arrive facing the hall: the top flight runs along the open long side;
     // otherwise step off over the open short end.
@@ -86,6 +92,20 @@ function designStair(sr, base, below, above, opts) {
         exit = "front"; S = openShort; run0 = openShort;
     }
     const isMax = (s) => s === "xmax" || s === "zmax";
+    // A flight over another must sit exactly over it — flight over flight, landing over
+    // landing — or the upper flight's waist cuts into the head of anyone near the top of
+    // the lower one. So a stair that continues a stair below keeps its lanes and ends.
+    const f0 = opts.follow && opts.follow.walk && opts.follow.walk.frame;
+    if (f0 && f0.alongZ === alongZ) {
+        run0 = shortSides.find((s) => isMax(s) === f0.flipV);
+        const lane2Side = longSides.find((s) => isMax(s) === !f0.flipU);
+        // step off the same way as below where you can (you arrive up here the same way)
+        const prevSide = opts.follow.report && opts.follow.report.exit === "side";
+        if (prevSide && arrivalOpen(lane2Side)) { exit = "side"; S = lane2Side; }
+        else if (arrivalOpen(run0)) { exit = "front"; S = run0; }
+        else if (arrivalOpen(lane2Side)) { exit = "side"; S = lane2Side; }
+        else { exit = "none"; S = null; }
+    }
     const flipV = isMax(run0);
     // lane 2 (the top flight) along the open long side
     const flipU = exit === "side" ? !isMax(S) : false;
@@ -110,7 +130,12 @@ function designStair(sr, base, below, above, opts) {
     const n = Math.ceil(H / MAX_RISER - 1e-9), r = H / n;
     const n1 = Math.ceil(n / 2), n2 = n - n1;          // risers in each flight
     const t1 = n1 - 1, t2 = n2 - 1;                     // treads (the last riser lands on the landing / floor)
-    const w = (A - GAP) / 2;
+    // flights as wide as the bay allows (to 3'6"), narrowed towards 3' when the run is
+    // short, so the landing (as deep as a flight is wide) still leaves room for the treads
+    const wMax = Math.min(MAX_FLIGHT, (A - GAP) / 2);
+    const wRun = L - t1 * MIN_TREAD - 1;             // leaves a 1' foot area
+    const w = Math.max(Math.min(wMax, wRun), Math.min(wMax, MIN_WIDTH));
+    const gap = A - 2 * w;
     const Ld = w;                                        // landing as deep as a flight is wide
     const t = Math.max(MIN_TREAD, Math.min(MAX_TREAD, (L - Ld - FOOT) / t1));
     const arr0 = L - Ld - t1 * t;                        // foot area before the first step
@@ -119,13 +144,13 @@ function designStair(sr, base, below, above, opts) {
     const slope = r / t, cosA = Math.cos(Math.atan(slope));
     // NBC fixes no foot area: a first step at the end wall, entered from the side, is legal
     // (and common) — so a short one is advice, not a failure
-    const fits = arr0 >= -1e-6 && w >= 0.75 / 0.3048;
+    const fits = arr0 >= -1e-6 && w >= MIN_WIDTH - 1e-6;
 
     const checks = [];
     const chk = (rule, value, limit, ok, unit = "mm", advice = false) => checks.push({ rule, value, limit, unit, ok, ...(advice ? { advice: true } : {}) });
-    chk("Riser height", Math.round(r * MM), "≤ 190", r <= MAX_RISER + 1e-9);
-    chk("Tread (going)", Math.round(t * MM), "≥ 250", t >= MIN_TREAD - 1e-9);
-    chk("Flight width", Math.round(w * MM), "≥ 900", w >= MIN_WIDTH - 1e-9);
+    chk("Riser height", Math.round(r * MM), "≤ 178 (7 in)", r <= MAX_RISER + 1e-9);
+    chk("Tread (going)", Math.round(t * MM), "≥ 254 (10 in)", t >= MIN_TREAD - 1e-9);
+    chk("Flight width", Math.round(w * MM), "≥ 914 (3 ft)", w >= MIN_WIDTH - 1e-9);
     chk("Risers in a flight", Math.max(n1, n2), "≤ 15", Math.max(n1, n2) <= 15, "");
     chk("Comfort 2R + T", Math.round((2 * r + t) * MM), "550–700", 2 * r + t >= 0.55 / 0.3048 && 2 * r + t <= 0.7 / 0.3048);
     chk("Mid-landing depth", Math.round(Ld * MM), "≥ flight width", Ld >= w - 1e-9);
@@ -146,11 +171,14 @@ function designStair(sr, base, below, above, opts) {
         checks,
     };
     if (exit === "none") report.issue = "The stair bay opens to no hall on the upper floor — give it an opening to arrive into.";
-    if (arr0 < 1 && fits) report.advice = `Tight start: ${Math.round(arr0 * MM)} mm before the first step — you step on from the side. A bay about ${Math.ceil((1 - arr0) * 12)}" deeper gives a comfortable foot area.`;
+    // a short foot area only matters when you step on from the side; from the end, the hall is the landing
+    const sideEntry = exit === "side" && entryOpen(S);
+    if (!sideEntry) { const c = checks[checks.length - 1]; c.ok = true; c.limit = "the hall in front is the landing"; }
+    if (arr0 < 1 && fits && sideEntry) report.advice = `Tight start: ${Math.round(arr0 * MM)} mm before the first step — you step on from the side. A bay about ${Math.ceil((1 - arr0) * 12)}" deeper gives a comfortable foot area.`;
     if (!fits) { report.ok = false; report.issue = `The stair bay is too short for a code dog-leg (needs about ${Math.ceil((Ld + t1 * MIN_TREAD + T) * 10) / 10}' of bay depth).`; return { report, boxes: [], shapes: [], upper: [], walk: null, cuts: { below: [], above: [] }, well: null, footArea: [], arrivalArea: [] }; }
 
     const boxes = [], shapes = [], upper = [];   // upper: parts that belong to the floor above
-    const lane1 = [0, w], lane2 = [w + GAP, A];
+    const lane1 = [0, w], lane2 = [w + gap, A];
     // flight 1 — lane 1, rising away from the step-on end
     for (let k = 0; k < t1; k++) {
         const v0 = arr0 + k * t, top = base + (k + 1) * r;
@@ -173,7 +201,7 @@ function designStair(sr, base, below, above, opts) {
     upper.push(box(0, A, 0, va + NOSING, base + H - TREAD_SLAB, base + H, "tread"));
 
     // MS railing along the well: balusters ~4" apart, a sloped handrail at 900 mm over the nosings
-    const um = w + GAP / 2;
+    const um = w + gap / 2;
     const rail = (vFrom, vTo, yAt) => {
         const len = Math.abs(vTo - vFrom), nb = Math.max(2, Math.round(len / 0.45));
         for (let i = 0; i <= nb; i++) {
@@ -193,7 +221,7 @@ function designStair(sr, base, below, above, opts) {
             const u = (w * i) / nb;
             upper.push(box(u - 0.04, u + 0.04, v - 0.04, v + 0.04, y, y + RAIL_H, "steel"));
         }
-        upper.push(box(0, w + GAP, v - 0.08, v + 0.08, y + RAIL_H - 0.04, y + RAIL_H + 0.12, "handrail"));
+        upper.push(box(0, w + gap, v - 0.08, v + 0.08, y + RAIL_H - 0.04, y + RAIL_H + 0.12, "handrail"));
     }
 
     // where the railing / wall of the bay opens: to step on below, and off above
@@ -217,6 +245,8 @@ function designStair(sr, base, below, above, opts) {
         belowCuts.push(cut(run0, 0, 0));
         aboveCuts.push(cut(run0, 0, 0));
     }
+    // a flight over another is stepped onto where the one below arrives: the same opening
+    if (f0 && f0.alongZ === alongZ && opts.follow.cuts) belowCuts.splice(0, belowCuts.length, ...opts.follow.cuts.above.map((c) => ({ ...c })));
     // a cut along a long side spans v ∈ [0, va]; fix its extent from the local frame
     for (const c of [...belowCuts, ...aboveCuts]) {
         if (!c) continue;
@@ -230,11 +260,11 @@ function designStair(sr, base, below, above, opts) {
     // walking: the client climbs on these, in the local frame
     const walk = {
         frame: { alongZ, flipU, flipV, x0: r2(x0), z0: r2(z0), A: r2(A), L: r2(L) },
-        w: r2(w), gap: GAP, t: r2(t), r: r2(r), n1, n2, arr0: r2(arr0), va: r2(va), Ld: r2(Ld), base, H,
+        w: r2(w), gap: r2(gap), t: r2(t), r: r2(r), n1, n2, arr0: r2(arr0), va: r2(va), Ld: r2(Ld), base, H,
         exit,   // where you step off at the top: "side" (through the bay's long side, lane 2 side) or "front" (over the step-on end)
     };
     // where you stand at the foot (floor below) and at the head (floor above), in plan
-    const foot = P(w / 2, arr0 * 0.5), head = P((w + GAP + A) / 2, va * 0.5);
+    const foot = P(w / 2, arr0 * 0.5), head = P((w + gap + A) / 2, va * 0.5);
     return {
         report, boxes, shapes, upper, walk,
         cuts: { below: belowCuts.filter(Boolean), above: aboveCuts.filter(Boolean) },
@@ -253,4 +283,15 @@ function rect(P, u0, u1, v0, v1) {
     return { x: r2(Math.min(ax, bx)), z: r2(Math.min(az, bz)), w: r2(Math.abs(bx - ax)), d: r2(Math.abs(bz - az)) };
 }
 
-module.exports = { designStair, beyond };
+/**
+ * The clear run (feet, inside the bay walls) a code dog-leg needs for a floor
+ * height, given the bay's clear width across: landing + the longer flight's
+ * treads + a foot area to step on.
+ */
+function stairRunNeeded(across, H = 10, { foot = 0, width = MIN_WIDTH } = {}) {
+    const n = Math.ceil(H / MAX_RISER - 1e-9), t1 = Math.ceil(n / 2) - 1;
+    const w = Math.min(width, MAX_FLIGHT, (across - GAP) / 2);
+    return w + t1 * MIN_TREAD + foot;
+}
+
+module.exports = { designStair, beyond, stairRunNeeded, T_WALL: T, MAX_FLIGHT };

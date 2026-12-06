@@ -25,11 +25,9 @@ function drawn({ name, brief, type, floors, facing = "North", plot, setbacks }) 
     const planned = building.planBuilding({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth });
     if (!planned) throw new Error(`${name}: the planner found no fit`);
     return {
-        name, kind, facing, plot: P, setbacks: sb,
-        floors: planned.floors.map((fl) => ({
-            label: fl.label,
-            geometry: plans.floorPlanSvg({ rows: fl.rows, fpWidth: fp.width, fpDepth: fp.depth, plotWidth: P.width, plotDepth: P.depth, facing, floorLabel: fl.label, entrance: fl.entrance }).geometry,
-        })),
+        name, kind, facing, plot: P, setbacks: sb, notes: planned.notes, check: planned.check,
+        floors: building.drawBuilding(planned, { fpWidth: fp.width, fpDepth: fp.depth, plotWidth: P.width, plotDepth: P.depth, facing })
+            .map((f) => ({ label: f.label, geometry: f.geometry })),
     };
 }
 

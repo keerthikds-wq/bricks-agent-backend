@@ -545,21 +545,29 @@ exports.floorPlan = async (req, res) => {
                 notes: [...one.notes, "This footprint is too tight for that building type — drawn as one floor."] };
         }
 
-        const drawnFloors = planned.floors.map((fl) => {
-            const d = plans.floorPlanSvg({
-                rows: fl.rows, fpWidth: fp.width, fpDepth: fp.depth,
-                plotWidth: plot.width, plotDepth: plot.depth, facing,
-                title: `${kind === "flat" ? "Flat plan" : "Floor plan"} · ${project.name}`, floorLabel: fl.label, entrance: fl.entrance,
-            });
-            return { label: fl.label, svg: d.svg, rooms: d.rooms, geometry: d.geometry };
+        // the planner may build less than the whole buildable area (and says so in the notes)
+        if (planned.footprint) fp = { ...fp, width: planned.footprint.width, depth: planned.footprint.depth };
+        const checked = planned.check || null;
+        // doors and the stair drawn exactly as the rules checked them
+        const drawnFloors = building.drawBuilding(planned, {
+            fpWidth: fp.width, fpDepth: fp.depth, plotWidth: plot.width, plotDepth: plot.depth, facing,
+            title: `${kind === "flat" ? "Flat plan" : "Floor plan"} · ${project.name}`,
         });
+        // what the rules found, said plainly — errors first
+        const findings = checked ? checked.findings.map((x) => ({ severity: x.severity, rule: x.rule, floor: x.floor || null, message: x.message })) : [];
+        const checkLines = findings.filter((x) => x.severity === "error").map((x) => `⚠ ${x.floor ? x.floor + ": " : ""}${x.message}`)
+            .concat(findings.filter((x) => x.severity === "warning").map((x) => `Check: ${x.floor ? x.floor + ": " : ""}${x.message}`));
+        const checks = {
+            ok: !findings.some((x) => x.severity === "error"), planner: planned.planner || "rows", findings,
+            stairs: checked ? checked.stairs.filter(Boolean) : [],
+        };
 
         const plotLine = kind === "flat" ? `Flat of about ${fp.width * fp.depth} sq ft.`
             : plot.from === "site_plan" ? `Plot size and facing taken from your site plan (${plot.width}' × ${plot.depth}').`
             : plot.from === "area" ? "Plot size estimated from the project area — make a site plan with the exact sizes for a truer layout."
             : plot.from === "default" ? "No plot size yet, so this is drawn on a 30' × 40' plot — make a site plan with your sizes first."
             : "";
-        const notes = [...planned.notes, plotLine].filter(Boolean).join("\n");
+        const notes = [...planned.notes, plotLine, ...checkLines].filter(Boolean).join("\n");
 
         const first = drawnFloors[0];
         const img = await _uploadSvgAsPng(first.svg, `bricksagent/projects/${project._id}/floor-plans`);
@@ -569,6 +577,7 @@ exports.floorPlan = async (req, res) => {
             floors: drawnFloors.map(({ label, svg, rooms, geometry }) => ({ label, svg, rooms, geometry })),
             footprint: { width_ft: fp.width, depth_ft: fp.depth },
             plot: { width_ft: plot.width, depth_ft: plot.depth }, setbacks_ft: sb,
+            checks,
         };
         const artifact = await saveArtifact({
             project_id: project._id, user_id: userId, kind: "floor_plan",
@@ -591,6 +600,7 @@ exports.floorPlan = async (req, res) => {
             type: planned.type, type_label: planned.label,
             svg: first.svg, rooms: first.rooms,
             floors: drawnFloors.map(({ label, svg, rooms }) => ({ label, svg, rooms })),
+            checks,
             // the first 3D views come with the plan; other angles via GET /ai/plan-3d
             view3d: plan3d.dollhouseSvg(first.geometry, { title: project.name, floorLabel: first.label }),
             building3d: kind === "flat" ? null : plan3d.buildingSvg(drawnFloors.map((f) => f.geometry), { title: project.name, plot: { width: plot.width, depth: plot.depth }, setbacks: sb }),

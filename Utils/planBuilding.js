@@ -24,6 +24,9 @@
  * Nothing here calls a model.
  */
 const P = require("./planDrawing");
+const { planLayout } = require("./planLayout");
+const { checkBuilding } = require("./planCheck");
+const Rules = require("./planRules");
 
 const R = (name, type, width_ft) => ({ name, type, width_ft });
 
@@ -130,7 +133,65 @@ function unitSpec(b, beds, pin) {
     return spec;
 }
 
-function planBuilding({ brief, type, floors = 1, facing = "North", fpWidth, fpDepth }) {
+/**
+ * The whole building. The circulation-first planner (Utils/planLayout) runs
+ * first and every plan is checked (Utils/planCheck); the older row packer
+ * below is kept only as a fallback for footprints the new planner can't
+ * resolve — and then its findings are shown, never hidden.
+ */
+function planBuilding(args) {
+    const { brief, type, floors = 1, facing = "North", fpWidth, fpDepth } = args;
+    const kind = typeOf(type, brief);
+    const nFloors = kind === "flat" ? 1 : Math.max(kind === "duplex" ? 2 : 1, Math.min(4, Number(floors) || 1));
+    const b = P.readBrief(brief, nFloors);
+    let fresh = null;
+    try {
+        fresh = planLayout({ kind, b, nFloors, W: fpWidth, D: fpDepth, facing });
+    } catch (e) {
+        console.error("planLayout failed:", e);
+    }
+    let legacy = null, legacyCheck = null;
+    if (!fresh || fresh.errors > 0) {
+        legacy = legacyBuilding(args);
+        if (legacy) legacyCheck = checkBuilding(legacy.floors, { W: fpWidth, D: fpDepth, flat: kind === "flat" });
+    }
+    const errs = (c) => c.findings.filter((f) => f.severity === "error").length;
+    const useFresh = fresh && (!legacy || fresh.errors <= errs(legacyCheck));
+    if (useFresh) {
+        const W = fresh.W || fpWidth, D = fresh.D || fpDepth;
+        const notes = [...fresh.notes];
+        const vn = vastuNote(fresh.floors, { W, D, facing });
+        if (b.vastu && vn) notes.unshift(vn);
+        if (kind === "flat") notes.push(`"Facing" for a flat is the direction its main door faces; the lobby side is drawn at the bottom.`);
+        return {
+            type: kind, label: LABELS[kind], floors: fresh.floors, notes: dedupe(notes), brief: b,
+            check: fresh.check, footprint: { width: W, depth: D }, planner: "circulation",
+        };
+    }
+    if (!legacy) return null;
+    return { ...legacy, check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
+}
+
+const dedupe = (list) => list.filter((n, i) => n && list.indexOf(n) === i);
+
+const DIRS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+/** Where the vastu rooms actually landed — never where we hoped. */
+function vastuNote(floors, { W, D, facing }) {
+    const bearingOf = P.compass(facing);
+    const where = {};
+    floors.forEach((f) => {
+        for (const r of Rules.roomsOf(f.rows)) {
+            if (!["kitchen", "master_bedroom", "pooja"].includes(r.type) || where[r.type]) continue;
+            const b = bearingOf(r.x + r.w / 2 - W / 2, r.y + r.d / 2 - D / 2);
+            where[r.type] = DIRS[Math.round(b / 45) % 8];
+        }
+    });
+    const said = [["kitchen", "Kitchen"], ["master_bedroom", "Master bedroom"], ["pooja", "Pooja"]].filter(([k]) => where[k]).map(([k, l]) => `${l} ${where[k]}`);
+    return said.length ? `Vastu: ${said.join(", ")}.` : null;
+}
+
+/** The older row packer — the fallback. */
+function legacyBuilding({ brief, type, floors = 1, facing = "North", fpWidth, fpDepth }) {
     const kind = typeOf(type, brief);
     const nFloors = kind === "flat" ? 1 : Math.max(kind === "duplex" ? 2 : 1, Math.min(4, Number(floors) || 1));
     const b = P.readBrief(brief, nFloors);
@@ -211,4 +272,22 @@ function planBuilding({ brief, type, floors = 1, facing = "North", fpWidth, fpDe
     return done();
 }
 
-module.exports = { planBuilding, typeOf, stairsPin, LABELS };
+/**
+ * Draw every floor of a planned building exactly as it was checked: the doors
+ * and the stair from Utils/planCheck, on the footprint the planner used.
+ * Returns [{ label, svg, rooms, geometry }] — what the floor-plan tool saves.
+ */
+function drawBuilding(planned, { fpWidth, fpDepth, plotWidth, plotDepth, facing, title = "Floor plan" }) {
+    const W = planned.footprint ? planned.footprint.width : fpWidth, D = planned.footprint ? planned.footprint.depth : fpDepth;
+    const checked = planned.check || null;
+    return planned.floors.map((fl, i) => {
+        const ck = checked && checked.floors[i];
+        const d = P.floorPlanSvg({
+            rows: fl.rows, fpWidth: W, fpDepth: D, plotWidth, plotDepth, facing, title, floorLabel: fl.label, entrance: fl.entrance,
+            plan: ck ? { rooms: ck.rooms, doors: ck.doors, stair: ck.design, toTerrace: i === planned.floors.length - 1 } : null,
+        });
+        return { label: fl.label, svg: d.svg, rooms: d.rooms, geometry: d.geometry };
+    });
+}
+
+module.exports = { drawBuilding, planBuilding, legacyBuilding, typeOf, stairsPin, LABELS };
