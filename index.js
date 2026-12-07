@@ -95,6 +95,7 @@ app.use('/api/masonry/login',  authLimiter);
 connect().then(async () => {
     require('./Utils/seedPackages')();
     await require('./Utils/priceTrendScheduler')();
+    require('./Utils/todayScheduler').start();
 }).catch(() => {
     setTimeout(async () => {
         require('./Utils/seedPackages')();
