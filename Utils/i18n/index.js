@@ -21,17 +21,38 @@ const LANGS = { en: "English", te: "తెలుగు", kn: "ಕನ್ನಡ", 
 const SERVED = new Set(["pass", "approved"]);
 
 const cache = new Map();   // lang -> { at, strings: Map }
+const db = new Map();      // lang -> { at, entries: { english: { text, status } } } — what the server job stored
+const loading = new Set();
 
 function readJson(file, fallback) {
     try { return JSON.parse(fs.readFileSync(path.join(DIR, file), "utf8")); } catch (_) { return fallback; }
 }
 
+/** Reload the stored translations for a language (in the background; the next read sees them). */
+async function refreshDb(lang) {
+    if (loading.has(lang)) return;
+    loading.add(lang);
+    try {
+        const Translation = require("../../Model/Translation");
+        const rows = await Translation.find({ lang, status: { $in: ["pass", "review"] } }).select("key text status").lean();
+        db.set(lang, { at: Date.now(), entries: Object.fromEntries(rows.map((r) => [r.key, { text: r.text, status: r.status }])) });
+        cache.delete(lang);
+    } catch (_) {
+        // no database (a script, or a test without one): the files alone are served
+    } finally {
+        loading.delete(lang);
+    }
+}
+
 /** english -> translated, for lines that may be shown. Re-read at most once a minute. */
 function stringsFor(lang) {
     if (!LANGS[lang] || lang === "en") return new Map();
+    const d = db.get(lang);
+    if (!d || Date.now() - d.at > 60000) refreshDb(lang);
     const hit = cache.get(lang);
     if (hit && Date.now() - hit.at < 60000) return hit.strings;
-    const all = readJson(`${lang}.json`, {});
+    // the repo's file first, then what the server job stored, then the reader's word over both
+    const all = { ...readJson(`${lang}.json`, {}), ...((d && d.entries) || {}) };
     const review = readJson(`${lang}.review.json`, {});
     const strings = new Map();
     for (const [en, e] of Object.entries(all)) if (e && SERVED.has(e.status) && e.text) strings.set(en, e.text);
@@ -61,6 +82,6 @@ function langOf(req) {
     return u && LANGS[u.language] ? u.language : "en";
 }
 
-function clearCache() { cache.clear(); }
+function clearCache() { cache.clear(); db.clear(); }
 
-module.exports = { t, fill, langOf, stringsFor, LANGS, DIR, clearCache, readJson };
+module.exports = { t, fill, langOf, stringsFor, refreshDb, LANGS, DIR, clearCache, readJson };

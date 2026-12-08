@@ -28,7 +28,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
 
 (async () => {
     console.log('\nLanguage tests\n' + '='.repeat(60));
-    const { t } = require(path.join(REPO, 'Utils/i18n'));
+    const i18n = require(path.join(REPO, 'Utils/i18n'));
+    const { t } = i18n;
     const { protect, restore, checkTranslation } = require(path.join(REPO, 'Utils/i18n/protect'));
 
     console.log('\n--- Patterns ---');
@@ -97,6 +98,86 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('a line under review stays English', te.next_action.title, 'Add where the site is');
     eq('without the header it is English', en.stages.find((s) => s.key === 'location').label, 'Where the site is');
     eq('the step keys never change', te.stages.map((s) => s.key), en.stages.map((s) => s.key));
+
+    console.log('\n--- The server job, against fake Sarvam and a fake judge ---');
+    const http = require('http');
+    const calls = { translate: 0, judge: 0 };
+    const fake = http.createServer((rq, rs) => {
+        let body = '';
+        rq.on('data', (c) => (body += c));
+        rq.on('end', () => {
+            const j = JSON.parse(body || '{}');
+            rs.setHeader('Content-Type', 'application/json');
+            if (rq.url.startsWith('/translate')) {
+                calls.translate++;
+                // to Telugu: every English word becomes a Telugu one, tokens untouched; back: a fixed English line
+                const out = j.target_language_code === 'en-IN' ? 'back in English'
+                    : String(j.input).replace(/\b(?!TKZ\d)[A-Za-z']+\b/g, 'పదం');
+                return rs.end(JSON.stringify({ translated_text: out }));
+            }
+            calls.judge++;
+            const items = JSON.parse(j.messages[0].content.slice(j.messages[0].content.indexOf('[')));
+            const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' } : { meaning: 5, natural: 5, fix: '' }));
+            return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(scores) } }] }));
+        });
+    });
+    await new Promise((r) => fake.listen(0, r));
+    const port = fake.address().port;
+    process.env.SARVAM_URL = `http://127.0.0.1:${port}/translate`;
+    process.env.SARVAM_API_KEY = 'test-only';
+    process.env.RAPIDROUTER_URL = `http://127.0.0.1:${port}/v1/chat/completions`;
+    process.env.RAPIDROUTER_API_KEY = 'test-only';
+    process.env.AI_PROVIDER = 'rapidrouter';
+
+    const st2 = (await api.get('/api/i18n/status')).body.data;
+    eq('status says Sarvam is set (never the key)', st2.engines.sarvam, true);
+    check('status never carries a key', !JSON.stringify(st2).includes('test-only'));
+    const fs = require('fs');
+    const fixtureStrings = path.join(process.env.I18N_DIR, 'strings.json');
+    const savedStrings = fs.readFileSync(fixtureStrings, 'utf8');
+    fs.writeFileSync(fixtureStrings, JSON.stringify([
+        { key: 'Keep the slab wet for 7 days', kind: 'sentence' },
+        { key: 'Heading for a {amount} loss', kind: 'sentence' },
+        { key: ' towards ', kind: 'fragment' },
+        { key: 'Owed to you', kind: 'label' },
+    ]));
+    const started = await api.post('/api/i18n/run/te');
+    eq('the job starts', started.status, 202);
+    eq('with the lines not yet stored', started.body.data.todo, 4);
+    let prog;
+    for (let i = 0; i < 60; i++) { prog = (await api.get('/api/i18n/run/te')).body.data; if (prog.job && !prog.job.running) break; await new Promise((r) => setTimeout(r, 250)); }
+    check('the job finishes', prog.job && !prog.job.running, JSON.stringify(prog));
+    const exp = (await api.get('/api/i18n/export/te')).body.data;
+    eq('a clean line passes', exp['Keep the slab wet for 7 days'].status, 'pass');
+    check('and kept slab and 7 exactly', /slab/.test(exp['Keep the slab wet for 7 days'].text) && /7/.test(exp['Keep the slab wet for 7 days'].text), exp['Keep the slab wet for 7 days'].text);
+    eq('a line the judge marks down goes to review', exp['Heading for a {amount} loss'].status, 'review');
+    eq('with the judge\'s better line kept as a suggestion', exp['Heading for a {amount} loss'].suggestion, 'మంచి లైన్');
+    check('the slot survives', exp['Heading for a {amount} loss'].text.includes('{amount}'));
+    eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
+    const before = calls.translate;
+    const again = await api.post('/api/i18n/run/te');
+    eq('a second run has nothing left to do', again.body.data.todo, 0);
+    eq('and calls Sarvam no more', calls.translate, before);
+    await new Promise((r) => setTimeout(r, 300));
+    i18n.clearCache();
+    i18n.stringsFor('te'); await new Promise((r) => setTimeout(r, 300));
+    const pack = (await api.get('/api/i18n/bundle/te')).body.data.strings;
+    check('passed lines reach the language pack', 'Keep the slab wet for 7 days' in pack);
+    check('lines under review do not', !('Heading for a {amount} loss' in pack));
+    check('the reader\'s file still wins', pack['Add supplier'] === 'సప్లయర్ ని చేర్చండి');
+
+    const cmp = await api.post('/api/i18n/compare/te');
+    eq('the comparison starts', cmp.status, 202);
+    let c;
+    for (let i = 0; i < 80; i++) { c = (await api.get('/api/i18n/compare/te')).body.data; if (!c.running) break; await new Promise((r) => setTimeout(r, 250)); }
+    check('and compares four engines', c.result && c.result.columns.length === 4, JSON.stringify(c).slice(0, 300));
+    eq('a second ask within the hour reuses it', (await api.post('/api/i18n/compare/te')).body.data.ready, true);
+    const page = await api.get('/api/i18n/compare/te?html=1');
+    check('and reads as a page', page.status === 200 && /Which engine writes better Telugu/.test(page.text));
+    eq('an unknown language has no job', (await api.post('/api/i18n/run/fr')).status, 404);
+
+    fs.writeFileSync(fixtureStrings, savedStrings);
+    fake.close();
 
     console.log('\n' + '='.repeat(60));
     console.log(`  ${pass} passed, ${fail} failed`);

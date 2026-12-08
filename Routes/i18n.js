@@ -23,7 +23,12 @@ router.get("/bundle/:lang", (req, res) => {
 
 router.get("/status", (req, res) => {
     const master = i18n.readJson("strings.json", []);
-    const out = { strings: master.length, languages: {} };
+    const out = {
+        strings: master.length,
+        // which engines the server has — names only, never keys
+        engines: { sarvam: pipeline.sarvamReady(), judge: require("../Utils/aiProvider").status().order },
+        languages: {},
+    };
     for (const lang of Object.keys(i18n.LANGS).filter((l) => l !== "en")) {
         const all = i18n.readJson(`${lang}.json`, {});
         const counts = {};
@@ -31,6 +36,99 @@ router.get("/status", (req, res) => {
         out.languages[lang] = { served: i18n.stringsFor(lang).size, ...counts };
     }
     return res.json({ success: true, data: out });
+});
+
+/* ── The server job: keys stay on the server ─────────────────────────────
+ *
+ * Both jobs work only on fixed input — the app's own string list and the
+ * sample lines — so nobody can send text through them, and they cost little:
+ *   POST /compare/:lang   the sample lines through every engine (at most once an hour)
+ *   GET  /compare/:lang   the last comparison (add ?html=1 for a page to read)
+ *   POST /run/:lang       translate + check every app line not yet stored (one run at a time)
+ *   GET  /run/:lang       how far it has got, and the counts
+ *   GET  /export/:lang    everything stored, for the reader's sheet
+ */
+const pipeline = require("../Utils/i18n/pipeline");
+const jobs = { compare: {}, run: {} };
+const okLang = (l) => Boolean(pipeline.CODES[l]);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+router.post("/compare/:lang", (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    const j = jobs.compare[lang] || {};
+    if (j.running) return res.json({ success: true, data: { running: true } });
+    if (j.result && Date.now() - new Date(j.result.at).getTime() < 3600000) return res.json({ success: true, data: { running: false, ready: true } });
+    jobs.compare[lang] = { running: true, started: new Date() };
+    pipeline.compareEngines(lang)
+        .then((result) => { jobs.compare[lang] = { running: false, result }; })
+        .catch((e) => { jobs.compare[lang] = { running: false, error: String(e.message).slice(0, 200) }; });
+    return res.status(202).json({ success: true, data: { running: true, engines: { sarvam: pipeline.sarvamReady() } } });
+});
+
+router.get("/compare/:lang", (req, res) => {
+    const j = jobs.compare[String(req.params.lang)] || {};
+    if (!req.query.html) return res.json({ success: true, data: { running: Boolean(j.running), error: j.error || null, result: j.result || null } });
+    if (!j.result) return res.status(j.running ? 202 : 404).send(j.running ? "Still running — refresh in a minute." : (j.error || "Not run yet."));
+    const r = j.result;
+    let html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Which engine writes better ${pipeline.NAMES[r.lang]}</title>
+<style>body{font:15px/1.5 system-ui,"Noto Sans Telugu","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;margin:20px;color:#241a16;background:#fbf9f6}
+table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #e8e2d8;padding:8px 10px;vertical-align:top}th{background:#f4f0ea;text-align:left;font-size:13px}
+td:first-child{color:#5a4c45;width:20%}.f{color:#c0462f;font-size:12px;display:block}.t{color:#93857d;font-size:12px;font-weight:400}</style>
+<h2>Which engine writes better ${pipeline.NAMES[r.lang]}?</h2><p>The app's own lines through each engine. Red notes are what the automatic checks caught.</p>
+<table><tr><th>English</th>${r.columns.map((c) => `<th>${esc(c.name)}<br><span class="t">${(c.ms / 1000).toFixed(1)} s · ${c.checks.filter((x) => !x.length).length}/${r.samples.length} pass the checks</span></th>`).join("")}</tr>`;
+    r.samples.forEach((s, i) => {
+        html += `<tr><td>${esc(s)}</td>${r.columns.map((c) => `<td>${esc(c.out[i])}${c.checks[i].length ? `<span class="f">${esc(c.checks[i].join("; "))}</span>` : ""}</td>`).join("")}</tr>`;
+    });
+    return res.type("html").send(html + "</table>");
+});
+
+router.post("/run/:lang", async (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    if (!pipeline.sarvamReady()) return res.status(503).json({ success: false, message: "SARVAM_API_KEY is not set on the server" });
+    const j = jobs.run[lang];
+    if (j && j.running) return res.json({ success: true, data: { running: true, done: j.done, todo: j.todo } });
+    const Translation = require("../Model/Translation");
+    const master = i18n.readJson("strings.json", []);
+    const have = new Set((await Translation.find({ lang, status: { $in: ["pass", "review"] } }).select("key").lean()).map((r) => r.key));
+    const todo = master.filter((m) => !have.has(m.key));
+    const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
+    jobs.run[lang] = state;
+    (async () => {
+        const BATCH = 12;
+        for (let i = 0; i < todo.length; i += BATCH) {
+            const out = await pipeline.translateBatch(lang, todo.slice(i, i + BATCH));
+            for (const [key, e] of Object.entries(out)) {
+                if (e.status === "error") state.errors++;
+                await Translation.updateOne({ key, lang }, { $set: { key, lang, ...e } }, { upsert: true }).catch(() => {});
+            }
+            state.done = Math.min(i + BATCH, todo.length);
+            i18n.refreshDb(lang);
+        }
+        state.running = false;
+        state.finished = new Date();
+    })().catch((e) => { state.running = false; state.error = String(e.message).slice(0, 200); });
+    return res.status(202).json({ success: true, data: { running: true, todo: todo.length } });
+});
+
+router.get("/run/:lang", async (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    const Translation = require("../Model/Translation");
+    const counts = {};
+    for (const r of await Translation.aggregate([{ $match: { lang } }, { $group: { _id: "$status", n: { $sum: 1 } } }])) counts[r._id] = r.n;
+    const scored = await Translation.aggregate([{ $match: { lang, meaning: { $exists: true } } },
+        { $group: { _id: null, meaning: { $avg: "$meaning" }, natural: { $avg: "$natural" }, n: { $sum: 1 } } }]);
+    return res.json({ success: true, data: { job: jobs.run[lang] || null, counts, strings: i18n.readJson("strings.json", []).length, judged: scored[0] || null } });
+});
+
+router.get("/export/:lang", async (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    const Translation = require("../Model/Translation");
+    const rows = await Translation.find({ lang }).select("-_id -__v -createdAt -lang").lean();
+    return res.json({ success: true, data: Object.fromEntries(rows.map(({ key, ...e }) => [key, e])) });
 });
 
 router.post("/me/language", verifyTokenwithAuthorization, async (req, res) => {
