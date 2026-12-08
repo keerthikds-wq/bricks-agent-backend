@@ -71,7 +71,7 @@ async function weatherRun({ now = Date.now(), force = false } = {}) {
     const { siteWeather } = require("../Controller/weather");
     const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
     const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
-    const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id phases pincode location").lean();
+    const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id phases pincode location address").lean();
     let official = 0, daily = 0;
     const worst = new Map();   // builder → the worst routine problem across their sites
     for (const p of sites) {

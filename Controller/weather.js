@@ -25,7 +25,7 @@ const fail = (res, s, message) => res.status(s).json({ success: false, message }
 async function siteWeather(project, { now = Date.now() } = {}) {
     if (!configured()) return { configured: false };
     const f = await forecastFor(project, { now });
-    if (!f) return { configured: true, located: false, note: "Add the site's PIN code (or drop its pin on the map) to see its weather." };
+    if (!f) return { configured: true, located: false, note: "Add the site's PIN code, its address, or its spot on the map to see its weather." };
     const stage = currentStage(project);
     const plan = workPlan(stage ? stage.name : "", f, { now });
     const official = await alertsAt(f.place.lat, f.place.lon, { now }).catch(() => []);

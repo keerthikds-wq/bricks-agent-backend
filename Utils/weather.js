@@ -81,7 +81,15 @@ function fromGoogleResults(results) {
     return { lat: r0.geometry.location.lat, lon: r0.geometry.location.lng, name: plus ? "" : name, state: find(["administrative_area_level_1"]) };
 }
 
-async function geocode({ pin = null, lat = null, lon = null }) {
+async function geocode({ pin = null, lat = null, lon = null, address = null }) {
+    if (address && google()) {
+        const g = await getJson(`${gGeoBase()}/maps/api/geocode/json?address=${encodeURIComponent(address)}&components=country:IN&key=${process.env.GOOGLE_WEATHER_API_KEY}`);
+        if (g.status !== "OK" || !g.results || !g.results[0]) {
+            if (g.status && g.status !== "ZERO_RESULTS") throw new Error(`geocode ${g.status}`);
+            return null;
+        }
+        return fromGoogleResults(g.results);
+    }
     if (google()) {
         const q = pin
             ? `components=${encodeURIComponent(`postal_code:${pin}|country:IN`)}`
@@ -113,10 +121,19 @@ async function placeOf(project) {
         key = `ll:${lat.toFixed(2)},${lon.toFixed(2)}`;
         ask = { lat, lon };
     } else {
-        const pin = String((project && project.pincode) || "").replace(/\D/g, "");
-        if (pin.length !== 6) return null;
-        key = `pin:${pin}`;
-        ask = { pin };
+        // the PIN code field, else a PIN code written in the address ("… Bengaluru 560068")
+        const typed = String((project && project.pincode) || "").replace(/\D/g, "");
+        const inAddress = (String((project && project.address) || "").match(/\b[1-9]\d{5}\b/) || [])[0] || "";
+        const pin = typed.length === 6 ? typed : inAddress;
+        const addr = String((project && project.address) || "").replace(/\s+/g, " ").trim();
+        if (pin) {
+            key = `pin:${pin}`;
+            ask = { pin };
+        } else if (google() && addr.length >= 6) {
+            // no PIN anywhere: find the place from the address the builder typed
+            key = `addr:${addr.toLowerCase().slice(0, 160)}`;
+            ask = { address: addr };
+        } else return null;
     }
     const have = await WeatherCache.findOne({ key }).lean();
     if (have && have.lat != null && have.geo_v >= GEO_V) return { key, lat: have.lat, lon: have.lon, name: have.name || "", state: have.state || "" };

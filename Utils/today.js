@@ -105,7 +105,7 @@ function factsFrom(book, profits, dayIndex) {
 async function todayFor(builderId, { now = Date.now() } = {}) {
     const b = new mongoose.Types.ObjectId(String(builderId));
     const projects = await Project.find({ builder_id: b, is_delete: 0, status: { $in: ["planning", "active", "on_hold"] } })
-        .select("name budget status progress phases start_date area_sqft floors builder_id client_name pincode location").lean();
+        .select("name budget status progress phases start_date area_sqft floors builder_id client_name pincode location address").lean();
     const midnight = istMidnight(now);
     const dayIndex = Math.floor((midnight.getTime() + 5.5 * 3600e3) / DAY);
     if (!projects.length) return { as_of: new Date(now).toISOString(), sites: [], items: [], more: 0, pulse: null, facts: [] };

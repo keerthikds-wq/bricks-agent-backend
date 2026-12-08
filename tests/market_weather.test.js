@@ -250,6 +250,15 @@ const fakeWeather = () => new Promise((resolve) => {
     const grain = (gw.body.data.alerts || []).find((a) => a.kind === "rain");
     // 6 wet hours × 4 mm = 24 mm at 90%, 9 am to 3 pm (hourly slots: the last one ends at 3)
     eq("Google: found by PIN, both pages of hours read, the same rule fires", [gw.status, gw.body.data.source, gw.body.data.place, grain && grain.tone, grain && grain.why], [200, "Google Weather", "Whitefield", "bad", "24 mm of rain forecast, 90% chance, mostly 9 am–3 pm."]);
+    // no PIN code field: the PIN written in the address, else the address itself
+    const SA1 = await site(C, "C address pin", "", { address: "Plot 4, Sai Layout, Whitefield, Bengaluru 560066", phases: [phase("Structure", "in_progress")] });
+    const SA2 = await site(C, "C address only", "", { address: "Plot 9, Hope Farm Junction, Whitefield, Bengaluru", phases: [phase("Structure", "in_progress")] });
+    const wa1 = await api.get(`/api/projects/${SA1._id}/weather`).set(tok(C));
+    const wa2 = await api.get(`/api/projects/${SA2._id}/weather`).set(tok(C));
+    eq("a site with no PIN field is found from the PIN in its address, or from the address itself", [wa1.body.data.located, wa2.body.data.located, wa2.body.data.place], [true, true, "Whitefield"]);
+    const SA3 = await site(C, "C nothing", "", { address: "", phases: [phase("Structure", "in_progress")] });
+    eq("…and one with neither says what to add", [(await api.get(`/api/projects/${SA3._id}/weather`).set(tok(C))).body.data.located], [false]);
+    await Project.updateMany({ _id: { $in: [SA1._id, SA2._id, SA3._id] } }, { $set: { is_delete: 1 } });   // keep Today's list below as it was
     googleRefuses = true;
     const SG2 = await site(C, "C Hoskote", "562114", { phases: [phase("Structure", "in_progress")] });
     const fb = await api.get(`/api/projects/${SG2._id}/weather`).set(tok(C));
