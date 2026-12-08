@@ -53,6 +53,7 @@ function hourVerdict(act, h) {
             if (h.thunder >= 40) return v("stop", "Thunderstorm", "No pour in a thunderstorm");
             if (h.rain >= 1 || h.pop >= 60) return v("stop", "Rain", `${h.pop}% rain${h.rain ? `, ${h.rain} mm` : ""}`);
             if (h.temp >= 40) return v("stop", "Too hot", `${Math.round(h.temp)}°C — concrete sets too fast`);
+            if (h.temp <= 2) return v("stop", "Freezing", `${Math.round(h.temp)}°C — fresh concrete freezes`);
             if (h.temp >= 35) return v("care", "Hot", `${Math.round(h.temp)}°C — cool water, cure at once`);
             if (h.pop >= 30) return v("care", "Rain chance", `${h.pop}% rain — covers ready`);
             if (h.gust >= 40) return v("care", "Windy", `gusts ${h.gust} km/h`);
@@ -95,6 +96,7 @@ function dayVerdict(act, d) {
             if (d.thunder >= 50) return v("stop", "No pour — thunderstorms", `${d.thunder}% thunderstorm chance`);
             if (d.rain_mm >= 10 || (d.pop >= 70 && d.rain_mm >= 3)) return v("stop", "No pour — rain", `Rain ${rain}`);
             if (d.max >= 40) return v("stop", "No pour — too hot", `${d.max}°C (hot-weather concreting above 40°C)`);
+            if (d.max <= 5) return v("stop", "No pour — freezing", `${d.max}°C at the warmest (cold-weather concreting, IS 7861 Part 2)`);
             if (d.max >= 35) return v("care", "Pour early — hot", `${d.max}°C by afternoon`);
             if (d.pop >= 40) return v("care", "Pour, keep covers ready", `Rain ${rain}`);
             if (d.min <= 5) return v("care", "Pour midday, cover overnight", `${d.min}°C at night`);
@@ -104,6 +106,7 @@ function dayVerdict(act, d) {
             if (d.rain_mm >= 15 || (d.pop >= 80 && d.rain_mm >= 5)) return v("stop", `Rain — cover the walls`, `Rain ${rain}`);
             if (d.pop >= 50) return v("care", `${a.noun[0].toUpperCase()}${a.noun.slice(1)}, covers ready`, `Rain ${rain}`);
             if (d.max >= 39) return v("care", `${a.noun[0].toUpperCase()}${a.noun.slice(1)} early — hot`, `${d.max}°C`);
+            if (d.max <= 2) return v("stop", "Too cold for mortar", `${d.max}°C at the warmest`);
             if (d.min <= 4) return v("care", "Start late — frost", `${d.min}°C at night`);
             return v("go", a.go, `${d.max}° / ${d.min}°, ${d.pop}% rain`);
         case "finishing":

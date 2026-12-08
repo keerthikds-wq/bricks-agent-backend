@@ -28,8 +28,8 @@ const WeatherCache = models.weathercache || model("weathercache", new Schema({
     fetched_at: { type: Date, default: null },
 }, { timestamps: true }));
 
-const GEO_V = 4;
-const FORECAST_V = 2;   // bump when the stored shape changes: places refetch at once, not tomorrow
+const GEO_V = 5;
+const FORECAST_V = 3;   // bump when the stored shape changes: places refetch at once, not tomorrow
 const DAY = 864e5;
 const owmBase = () => (process.env.OPENWEATHER_URL || "https://api.openweathermap.org").replace(/\/$/, "");
 const gWeatherBase = () => (process.env.GOOGLE_WEATHER_URL || "https://weather.googleapis.com").replace(/\/$/, "");
@@ -63,12 +63,20 @@ function getJson(url) {
 
 /* ───────────────────────── where the site is ───────────────────────── */
 
-function fromGoogleResult(r) {
-    const part = (t) => (r.address_components || []).find((c) => (c.types || []).includes(t));
-    const name = (part("sublocality") || part("locality") || part("administrative_area_level_3") || part("administrative_area_level_2") || {}).long_name
-        || String(r.formatted_address || "").split(",")[0].replace(/\d{6}/, "").trim();
-    const state = (part("administrative_area_level_1") || {}).long_name || "";
-    return { lat: r.geometry.location.lat, lon: r.geometry.location.lng, name, state };
+/** Town and state from Google's results: the first result that has each — a plus code ("29WM+2M9") is never a name. */
+function fromGoogleResults(results) {
+    const find = (types) => {
+        for (const r of results) {
+            const c = (r.address_components || []).find((x) => types.some((t) => (x.types || []).includes(t)) && !(x.types || []).includes("plus_code"));
+            if (c) return c.long_name;
+        }
+        return "";
+    };
+    const named = results.find((r) => !(r.types || []).includes("plus_code")) || {};
+    const name = find(["sublocality", "locality"]) || find(["administrative_area_level_3", "administrative_area_level_2"])
+        || String(named.formatted_address || "").split(",")[0].replace(/\d{6}/, "").trim();
+    const r0 = results[0];
+    return { lat: r0.geometry.location.lat, lon: r0.geometry.location.lng, name, state: find(["administrative_area_level_1"]) };
 }
 
 async function geocode({ pin = null, lat = null, lon = null }) {
@@ -81,7 +89,7 @@ async function geocode({ pin = null, lat = null, lon = null }) {
             if (g.status && g.status !== "ZERO_RESULTS") throw new Error(`geocode ${g.status}`);
             return pin ? null : { lat, lon, name: "", state: "" };
         }
-        const out = fromGoogleResult(g.results[0]);
+        const out = fromGoogleResults(g.results);
         if (pin && (!out.name || !out.state)) {
             // some PIN codes come back without a town or state: ask again by the point (once per place)
             const back = await geocode({ lat: out.lat, lon: out.lon }).catch(() => null);
