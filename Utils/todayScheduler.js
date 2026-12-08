@@ -45,33 +45,65 @@ async function morningRun({ now = Date.now(), force = false } = {}) {
 }
 
 /**
- * Urgent weather: when a site being worked on has a serious alert (heavy rain
- * on a pour, extreme heat, dangerous wind) for today or tomorrow, its builder
- * hears now — not at 8 tomorrow. Once per site per alert day; 6 am–8 pm IST
- * only. Quiet without OPENWEATHER_API_KEY.
+ * Weather notifications — few, and only when they change what happens on site.
+ *
+ *   official warning   an IMD / state disaster authority warning (cyclone,
+ *                      thunderstorm, heat wave, flood…) covering a builder's
+ *                      active site: sent at once, once per warning per site —
+ *                      the one kind that may come at any hour 6 am–10 pm
+ *   everything else    the worst weather problem across the builder's sites
+ *                      for today or tomorrow (rain on a pour, a heat wave…):
+ *                      at most ONE weather notification per account per day
+ *
+ * Also keeps the official warning feed fresh (every 30 minutes). Quiet without
+ * a weather key; TODAY_PUSH=off silences it.
  */
 async function weatherRun({ now = Date.now(), force = false } = {}) {
     if (String(process.env.TODAY_PUSH || "").toLowerCase() === "off") return { sent: 0, skipped: "off" };
-    const { configured } = require("./weather");
+    const { configured, WeatherCache } = require("./weather");
     if (!configured()) return { sent: 0, skipped: "no weather key" };
+    const { refreshOfficial } = require("./officialAlerts");
+    const states = (await WeatherCache.distinct("state")).filter(Boolean);
+    await refreshOfficial({ states, now, force }).catch(() => null);
+
     const istHour = new Date(now + 5.5 * 3600e3).getUTCHours();
-    if (!force && (istHour < 6 || istHour >= 20)) return { sent: 0, skipped: "night" };
+    if (!force && (istHour < 6 || istHour >= 22)) return { sent: 0, skipped: "night" };
     const { siteWeather } = require("../Controller/weather");
     const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
     const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id phases pincode location").lean();
-    let sent = 0;
+    let official = 0, daily = 0;
+    const worst = new Map();   // builder → the worst routine problem across their sites
     for (const p of sites) {
-        try {
-            const w = await siteWeather(p, { now });
-            const a = (w.alerts || []).find((x) => x.tone === "bad" && (x.day === today || x.when === "tomorrow"));
-            if (!a || !p.builder_id) continue;
-            const route = `/project/${p._id}?tab=feed&weather=${a.day}`;
+        if (!p.builder_id) continue;
+        let w;
+        try { w = await siteWeather(p, { now }); } catch (e) { continue; }
+        if (!w || !w.located) continue;
+        // official warnings: at once, each once
+        for (const o of (w.events || []).filter((e) => e.official && e.tone === "bad")) {
+            const route = `/project/${p._id}?tab=feed&alert=${o.id}`;
             if (await ProjectNotification.exists({ user_id: p.builder_id, route })) continue;
-            await notifyUsers([p.builder_id], { projectId: p._id, title: `${p.name}: ${a.title}`, body: a.do && a.do[0] ? a.do[0] : a.why, kind: "warning", route });
-            sent++;
-        } catch (e) { /* one site's forecast failing doesn't stop the rest */ }
+            await notifyUsers([p.builder_id], { projectId: p._id, title: `⚠ ${o.title} — ${p.name}`, body: o.do[0] || o.headline || "", kind: "warning", route });
+            official++;
+        }
+        if (!(istHour >= 6 && istHour < 20) && !force) continue;
+        // routine: the worst for today or tomorrow, kept per builder
+        const ev = (w.events || []).find((e) => !e.official && e.tone === "bad" && (e.dates || []).some((d) => d === today || d === tomorrow));
+        const al = (w.alerts || []).find((a) => a.tone === "bad" && (a.day === today || a.day === tomorrow));
+        const pick = ev ? { title: `${ev.title} ${ev.when}`, body: ev.do[0] } : al ? { title: al.title, body: al.do && al.do[0] ? al.do[0] : al.why } : null;
+        if (!pick) continue;
+        const k = String(p.builder_id);
+        const cur = worst.get(k);
+        if (!cur) worst.set(k, { ...pick, site: p, more: 0 });
+        else cur.more++;
     }
-    return { sent, sites: sites.length };
+    for (const [b, x] of worst) {
+        const route = `/today?weather=${today}`;
+        if (await ProjectNotification.exists({ user_id: b, route })) continue;   // one a day per account
+        await notifyUsers([b], { projectId: x.site._id, title: `${x.site.name}: ${x.title}`, body: `${x.body}${x.more ? ` · weather affects ${x.more} more site${x.more > 1 ? "s" : ""}` : ""}`, kind: "warning", route });
+        daily++;
+    }
+    return { sent: official + daily, official, daily, sites: sites.length };
 }
 
 let timer = null;

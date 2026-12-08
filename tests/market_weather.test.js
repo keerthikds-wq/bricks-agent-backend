@@ -47,8 +47,26 @@ let googleRefuses = false;
 const gHour = (date, h, x) => ({ interval: { startTime: new Date(Date.parse(`${date}T00:00:00Z`) + (h - 5.5) * 3600e3).toISOString() }, temperature: { degrees: 26 }, relativeHumidity: 80, precipitation: { probability: { percent: 5 }, qpf: { quantity: 0 } }, wind: { speed: { value: 8 }, gust: { value: 14 } }, weatherCondition: { description: { text: "Cloudy" } }, ...x });
 const gPage1 = [6, 7, 8].map((h) => gHour(TOMORROW, h, {}));
 const gPage2 = [9, 10, 11, 12, 13, 14].map((h) => gHour(TOMORROW, h, { precipitation: { probability: { percent: 90 }, qpf: { quantity: 4 } }, weatherCondition: { description: { text: "Heavy rain" } } }));
+// …and its 10-day forecast: tomorrow 24 mm at 90%, the rest dry
+const gDay = (date, x = {}) => { const [y, m, d] = date.split("-").map(Number); return { displayDate: { year: y, month: m, day: d }, maxTemperature: { degrees: 29 }, minTemperature: { degrees: 19 }, daytimeForecast: { precipitation: { probability: { percent: 10 }, qpf: { quantity: 0 } }, wind: { speed: { value: 10 }, gust: { value: 18 } }, weatherCondition: { type: "PARTLY_CLOUDY", description: { text: "Partly cloudy" } }, thunderstormProbability: 0 }, nighttimeForecast: { precipitation: { probability: { percent: 10 }, qpf: { quantity: 0 } } }, ...x }; };
+const gDays = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => {
+    const date = istDate(now + i * DAY);
+    return i === 1 ? gDay(date, { daytimeForecast: { precipitation: { probability: { percent: 90 }, qpf: { quantity: 24 } }, wind: { speed: { value: 12 }, gust: { value: 22 } }, weatherCondition: { type: "HEAVY_RAIN", description: { text: "Heavy rain" } }, thunderstormProbability: 20 } }) : gDay(date);
+});
+// the official alert feed (SACHET): the real files, saved from 7 Dec 2026
+const fixture = (n) => fs.readFileSync(path.join(__dirname, "fixtures", n), "utf8");
 const fakeWeather = () => new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
+        if (req.url.startsWith("/sachet/feed")) { res.writeHead(200); return res.end(fixture("sachet_feed.html")); }
+        if (req.url === "/sachet/FetchXMLFile?identifier=1796649141362010") { res.writeHead(200); return res.end(fixture("sachet_cap.xml")); }
+        if (req.url === "/sachet/FetchPolygonXMLFile?identifier=1796649141362010") { res.writeHead(200); return res.end(fixture("sachet_polygon.xml")); }
+        if (req.url.startsWith("/sachet/")) { res.writeHead(404); return res.end(""); }
+        if (req.url.startsWith("/v1/forecast/days:lookup")) {
+            if (!/key=g-test-key/.test(req.url)) { res.writeHead(400); return res.end("{}"); }
+            if (googleRefuses) { res.writeHead(403, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: { status: "PERMISSION_DENIED", message: "Permission denied on the service." } })); }
+            res.writeHead(200, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ forecastDays: gDays }));
+        }
         if (req.url.startsWith("/v1/forecast/hours:lookup")) {
             if (!/key=g-test-key/.test(req.url)) { res.writeHead(400); return res.end("{}"); }
             if (googleRefuses) { res.writeHead(403, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: { status: "PERMISSION_DENIED", message: "Permission denied on the service." } })); }
@@ -73,6 +91,8 @@ const fakeWeather = () => new Promise((resolve) => {
     process.env.OPENWEATHER_URL = wx.url;
     process.env.GOOGLE_WEATHER_URL = wx.url;
     process.env.GOOGLE_GEOCODE_URL = wx.url;
+    process.env.SACHET_FEED_URL = `${wx.url}/sachet/feed`;
+    process.env.SACHET_BASE_URL = `${wx.url}/sachet`;
     const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 90000 } });
     process.env.URL = mongo.getUri();
     process.env.SECRET = "mw_secret";
@@ -201,7 +221,7 @@ const fakeWeather = () => new Promise((resolve) => {
     eq("the foundation cast 3 days ago: keep curing — 10 days with hot, dry days ahead (IS 456 cl. 13.5.1)", [cure.title, cure.standard], ["Keep curing foundation — day 4 of at least 10", "IS 456:2000 cl. 13.5.1 — at least 7 days (OPC); 10 days with blended cement or in hot, dry weather"]);
     const calls = weatherCalls;
     await api.get(`/api/projects/${SC._id}/weather`).set(tok(C));
-    eq("asked again within 3 hours: no new call to OpenWeather", weatherCalls, calls);
+    eq("asked again the same day: no new call (one fetch a place a day)", weatherCalls, calls);
     const bw = await api.get(`/api/projects/${SB._id}/weather`).set(tok(C));
     check("another builder can't read this site's weather endpoint", bw.status === 403 || bw.status === 404, `${bw.status}`);
 
@@ -238,12 +258,52 @@ const fakeWeather = () => new Promise((resolve) => {
     const hl = await api.get("/api/weather/health");
     const hb = hl.body.data;
     eq("public health check: working, names the source, never the key", [hl.status, hb.configured, hb.working, typeof hb.source, JSON.stringify(hb).includes("g-test-key")], [200, true, true, "string", false]);
-    check("…and reads the forecast for each sample stage (a pour tomorrow in heavy rain → don't pour)", (hb.alerts_by_stage.pouring_structure || []).some((a) => a.tone === "bad" && /don't pour/.test(a.title)), JSON.stringify(hb.alerts_by_stage));
+    check("…and reads the forecast for each sample stage (a pour tomorrow in heavy rain → don't pour)", (hb.by_stage.pouring_structure.alerts || []).some((a) => a.tone === "bad" && /don't pour/.test(a.title)) && /stop/.test(hb.by_stage.pouring_structure.tomorrow.verdict), JSON.stringify(hb.by_stage));
     delete process.env.GOOGLE_WEATHER_API_KEY;
     const saved = process.env.OPENWEATHER_API_KEY;
     delete process.env.OPENWEATHER_API_KEY;
     eq("with no weather key, the health check says so", (await api.get("/api/weather/health")).body.data.configured, false);
     process.env.OPENWEATHER_API_KEY = saved;
+
+    console.log("\n--- weather as work: hours, days, the best window, the best days ---");
+    const { workPlan, forecastEvents, activityOf } = require(path.join(REPO, "Utils/workWeather"));
+    eq("the stage decides the work", ["Structure", "Brickwork & Walls", "Plastering", "Painting & Finishing", "Flooring & Tiling", "Foundation", "Handover"].map((s) => activityOf(s).key), ["concrete", "masonry", "plaster", "finishing", "flooring", "concrete", "general"]);
+    // today: dry and 28 °C till 11, 36 °C noon–2, rain 2–6 pm
+    const hrs = [];
+    for (let h = 0; h < 24; h++) hrs.push({ date: TODAY, hour: h, temp: h < 11 ? 28 : 36, pop: h >= 14 && h < 18 ? 80 : 10, rain: h >= 14 && h < 18 ? 3 : 0, gust: 15, thunder: 0, humidity: 60 });
+    const dys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ date: istDate(now + i * DAY), max: 31, min: 21, rain_mm: 0, pop: 10, gust_kmh: 18, wind_kmh: 10, thunder: 0, humidity: 60 }));
+    dys[0] = { ...dys[0], max: 36, rain_mm: 12, pop: 80 };           // today: the afternoon rain
+    dys[3] = { ...dys[3], rain_mm: 70, pop: 95 };                    // heavy rain (IMD: 64.5–115.5)
+    dys[4] = { ...dys[4], rain_mm: 120, pop: 95 };                   // very heavy (115.6–204.4), the next day
+    dys[6] = { ...dys[6], max: 46 };                                 // heat wave (45+)
+    dys[8] = { ...dys[8], wind_kmh: 65, gust_kmh: 95 };              // cyclone-strength wind (62+)
+    const wp = workPlan("Structure", { days: dys, hours: hrs }, { now });
+    eq("today, for a pour: stop (rain) — but there is a window: pour only 6 am–2 pm", [wp.today.verdict, wp.today.label, wp.today.window && wp.today.window.label], ["stop", "Pour only 6 am–2 pm", "6 am–2 pm"]);
+    eq("every working hour judged: 6 am go, noon care (hot), 3 pm stop (rain)", [6, 12, 15].map((h) => wp.today.hours.find((x) => x.hour === h).verdict), ["go", "care", "stop"]);
+    eq("ten days, each with a verdict for the pour", [wp.days.length, wp.days[1].verdict, wp.days[1].label, wp.days[3].verdict, wp.days[6].verdict], [10, "go", "Good to pour", "stop", "stop"]);
+    check("the best days to pour are the clear ones", wp.best_days.length >= 3 && wp.best_days_text.startsWith("Best days to pour: tomorrow"), wp.best_days_text);
+    const kinds = wp.events.map((e) => e.kind);
+    check("big events in IMD's categories: very heavy rain, heat wave, cyclone-strength wind", ["rain_very_heavy", "heat_wave", "cyclone_wind"].every((k) => kinds.includes(k)) && kinds.includes("rain_heavy"), kinds.join(","));
+    eq("the cyclone-strength wind says what to do and where the category comes from", [wp.events.find((e) => e.kind === "cyclone_wind").tone, wp.events.find((e) => e.kind === "cyclone_wind").why], ["bad", "62 km/h or more sustained (IMD: cyclonic storm strength)"]);
+    const two = forecastEvents([{ date: TODAY, rain_mm: 80, max: 30, min: 20, gust_kmh: 10, wind_kmh: 5, thunder: 0 }, { date: TOMORROW, rain_mm: 90, max: 30, min: 20, gust_kmh: 10, wind_kmh: 5, thunder: 0 }], TODAY);
+    eq("two heavy-rain days in a row are one event", [two.length, two[0].when, two[0].peak], [1, "today – tomorrow", "90 mm"]);
+    const paint = workPlan("Painting & Finishing", { days: dys, hours: hrs }, { now });
+    eq("the same sky reads differently for exterior paint: today is off", [paint.activity.noun, paint.today.verdict], ["exterior painting", "stop"]);
+
+    console.log("\n--- official warnings (IMD / SDMA via NDMA SACHET), matched by the site's location ---");
+    const { refreshOfficial, alertsAt } = require(path.join(REPO, "Utils/officialAlerts"));
+    // the saved warning: IMD Guwahati, thunderstorm with lightning over four Assam districts, 6:39–9:39 pm on 7 Dec
+    const then = Date.parse("2026-12-07T19:30:00+05:30");
+    const r1 = await refreshOfficial({ states: ["Assam"], now: then, force: true });
+    eq("the feed is read: 100 warnings listed, the Assam one stored with its area", [r1.in_feed, r1.added >= 1, r1.polygons], [100, true, 1]);
+    const jorhat = await alertsAt(26.75, 94.21, { now: then });
+    eq("a site in Jorhat is inside the warning", [jorhat.length, jorhat[0] && jorhat[0].title, jorhat[0] && jorhat[0].tone, jorhat[0] && jorhat[0].source], [1, "Thunderstorm with Lightning", "warn", "Assam-SDMA (via NDMA SACHET)"]);
+    check("…with what to do for lightning", jorhat[0] && /metal scaffolding/.test(jorhat[0].do.join(" ")), JSON.stringify(jorhat[0] && jorhat[0].do));
+    eq("a site in Dibrugarh (not one of the four districts) is not", (await alertsAt(27.47, 94.91, { now: then })).length, 0);
+    eq("nor is Bengaluru", (await alertsAt(12.97, 77.59, { now: then })).length, 0);
+    eq("after 9:39 pm the warning has ended", (await alertsAt(26.75, 94.21, { now: Date.parse("2026-12-07T22:00:00+05:30") })).length, 0);
+    const r2 = await refreshOfficial({ states: ["Assam"], now: then + 60e3, force: true });
+    eq("read again: nothing new is fetched twice", r2.added, 0);
 
     console.log("\n--- Today and the push ---");
     const t = await todayFor(C._id);
@@ -253,10 +313,10 @@ const fakeWeather = () => new Promise((resolve) => {
     eq("…and steel rising while a site is at Structure: buy now", pi && pi.title, "Steel prices are rising — buy for the next stage now");
     const run = await weatherRun({ now, force: true });
     const pushed = await ProjectNotification.find({ user_id: C._id, kind: "warning" }).lean();
-    check("the urgent weather push goes to C, once per site", run.sent >= 1 && pushed.some((n) => /C site: /.test(n.title)), JSON.stringify(run));
-    const before = await ProjectNotification.countDocuments({ user_id: C._id, kind: "warning" });
+    // C has several sites with weather trouble — one notification, naming the worst and counting the rest
+    eq("one weather notification a day per account, however many sites", [pushed.length, /: /.test(pushed[0] && pushed[0].title), /more site/.test((pushed[0] && pushed[0].body) || "")], [1, true, true]);
     await weatherRun({ now, force: true });
-    eq("…a second run sends nothing more", await ProjectNotification.countDocuments({ user_id: C._id, kind: "warning" }), before);
+    eq("…a second run the same day sends nothing more", await ProjectNotification.countDocuments({ user_id: C._id, kind: "warning" }), 1);
 
     console.log("\n" + "=".repeat(60));
     console.log(`  ${pass} passed, ${fail} failed`);

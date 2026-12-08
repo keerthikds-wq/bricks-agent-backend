@@ -191,20 +191,38 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         }
     });
 
-    // ── the weather, at the stage each site is at: the most pressing alert per site ──
+    // ── the weather, at the stage each site is at — one item per site, the most pressing:
+    //    an official warning first, then a big event in the forecast, then the stage's own alert ──
     weather.forEach((w, i) => {
-        if (!w || !w.alerts) return;
-        const top = w.alerts.find((a) => a.tone === "bad" || a.tone === "warn");
-        if (!top) return;
+        if (!w || !w.located) return;
         const pr = projects[i];
-        const it = item("weather", {
-            site: site(pr), tone: top.tone, tag: `${top.kind}:${top.day}`,
-            title: top.title, why: top.why, detail: top.do, standard: top.standard,
-            action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
-        });
-        if (top.tone === "warn") it.score -= 30;     // a warning ranks with the schedule, not above late money
-        if (top.when === "today") it.score += 4;
-        items.push(it);
+        const ev = (w.events || []).find((e) => e.tone === "bad") || null;
+        const top = (w.alerts || []).find((a) => a.tone === "bad" || a.tone === "warn") || null;
+        const plan = w.today;
+        let it = null;
+        if (ev) {
+            it = item("weather", {
+                site: site(pr), tone: "bad", tag: ev.official ? `official:${ev.id}` : `${ev.kind}:${(ev.dates || [""])[0]}`,
+                title: ev.official ? `${ev.title} — official warning` : `${ev.title} ${ev.when}`,
+                why: ev.official ? (ev.headline || ev.source) : `${ev.peak ? `${ev.peak}. ` : ""}${ev.why}.`,
+                detail: ev.do, standard: ev.source,
+                action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
+            });
+            if (ev.official) it.score += 10;    // a warning from IMD outranks everything else on the list
+        } else if (top) {
+            it = item("weather", {
+                site: site(pr), tone: top.tone, tag: `${top.kind}:${top.day}`,
+                title: top.title, why: top.why, detail: top.do, standard: top.standard,
+                action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
+            });
+            if (top.tone === "warn") it.score -= 30;     // a warning ranks with the schedule, not above late money
+            if (top.when === "today") it.score += 4;
+        }
+        if (it) {
+            // the day's work plan rides along: "Pour only 6–11 am"
+            if (plan) it.plan = { verdict: plan.verdict, label: plan.label };
+            items.push(it);
+        }
     });
 
     // ── prices: paying over the going rate, or a material the next stage needs is getting dearer ──
