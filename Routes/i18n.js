@@ -92,6 +92,11 @@ router.post("/run/:lang", async (req, res) => {
     const Translation = require("../Model/Translation");
     const master = i18n.readJson("strings.json", []);
     const have = new Set((await Translation.find({ lang, status: { $in: ["pass", "review"] } }).select("key").lean()).map((r) => r.key));
+    // ?retry=1: also redo lines held back by a mechanical check or never judged (not ones the judge marked down)
+    if (req.query.retry) {
+        const redo = await Translation.find({ lang, status: "review", kind: { $ne: "fragment" }, why: { $elemMatch: { $regex: "script|mostly left|changed or lost|too long|not judged|token left|empty" } } }).select("key").lean();
+        for (const r of redo) have.delete(r.key);
+    }
     const todo = master.filter((m) => !have.has(m.key));
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;

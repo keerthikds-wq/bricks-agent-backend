@@ -121,6 +121,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
                 // the AI translator: plain words become Telugu; slots, figures and site words kept
                 const lines = JSON.parse(prompt.slice(prompt.indexOf('[')));
                 const out = lines.map((l) => l.replace(/\{[a-z_]+\}|₹?\d+%?|\b(?:slab|cement|site|WhatsApp)\b|[A-Za-z']+/g, (w) => (/^[A-Za-z']+$/.test(w) && !/^(slab|cement|site|WhatsApp)$/.test(w) ? 'పదం' : w)));
+                // the first time, "Owed to you" comes back untranslated — the focused retry must fix it
+                if (lines.includes('Owed to you') && !calls.owedOnce) { calls.owedOnce = true; out[lines.indexOf('Owed to you')] = 'Owed to you'; }
                 return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out) } }] }));
             }
             calls.judge++;
@@ -161,6 +163,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('a line the judge marks down goes to review', exp['Heading for a {amount} loss'].status, 'review');
     eq('with the judge\'s better line kept as a suggestion', exp['Heading for a {amount} loss'].suggestion, 'మంచి లైన్');
     check('the slot survives', exp['Heading for a {amount} loss'].text.includes('{amount}'));
+    check('a line first returned in English is retried and passes', calls.owedOnce && exp['Owed to you'].status === 'pass' && /[ఀ-౿]/.test(exp['Owed to you'].text), JSON.stringify(exp['Owed to you']));
     eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
     check('the AI translated the batch, Sarvam only turned it back', calls.aiTranslate >= 1 && /rapidrouter/.test(exp['Keep the slab wet for 7 days'].engine), JSON.stringify(exp['Keep the slab wet for 7 days']));
     const before = calls.translate;

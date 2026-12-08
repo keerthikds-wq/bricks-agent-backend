@@ -70,6 +70,8 @@ async function aiTranslate(lang, lines) {
         messages: [{ role: "user", content:
             `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
             `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, the meaning exactly as the English. ` +
+            `Write in ${NAMES[lang]} SCRIPT (${SCRIPT_NAME[lang]}) — never ${NAMES[lang]} typed in English letters, and never leave a line in English. ` +
+            `For example "{n} photos" → "${EXAMPLE[lang]}". ` +
             `Keep construction words builders say in English (slab, cement, steel, BOQ, PPC, OPC, IS, curing, pour, shuttering, plinth, site, WhatsApp, GST, PIN). ` +
             `Keep every ₹ amount, number and unit exactly, and keep every {slot} in curly braces unchanged — the app fills them in. ` +
             `A short button label stays short. A line that is a title in capitals stays a short title. ` +
@@ -81,6 +83,10 @@ async function aiTranslate(lang, lines) {
     if (!Array.isArray(arr) || arr.length !== lines.length) throw new Error("the AI returned a different number of lines");
     return { texts: arr.map((x) => String(x || "").trim()), engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
 }
+
+const SCRIPT_NAME = { te: "తెలుగు లిపి", kn: "ಕನ್ನಡ ಲಿಪಿ", hi: "देवनागरी" };
+const EXAMPLE = { te: "{n} ఫోటోలు", kn: "{n} ಫೋಟೋಗಳು", hi: "{n} फ़ोटो" };
+const wrongScript = (fails) => fails.some((f) => /script|mostly left in English/.test(f));
 
 const engineFor = () => {
     const ai = require("../aiProvider");
@@ -94,6 +100,16 @@ async function translateBatch(lang, batch) {
     let fromAi = null;
     if (engineFor() === "ai") {
         try { fromAi = await aiTranslate(lang, batch.map((m) => m.key)); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
+        // lines that came back in English or in English letters get one more, focused try
+        if (fromAi) {
+            const again = batch.map((m, i) => i).filter((i) => wrongScript(checkTranslation(batch[i].key, fromAi.texts[i], lang)));
+            if (again.length) {
+                try {
+                    const r = await aiTranslate(lang, again.map((i) => batch[i].key));
+                    again.forEach((i, j) => { if (!wrongScript(checkTranslation(batch[i].key, r.texts[j], lang))) fromAi.texts[i] = r.texts[j]; });
+                } catch (_) { /* the checks will hold them back */ }
+            }
+        }
     }
     // lines in parallel, five at a time (Sarvam's back-translation is a call each)
     const one = async (m, i) => {
