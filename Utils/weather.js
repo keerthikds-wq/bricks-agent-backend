@@ -26,10 +26,12 @@ const WeatherCache = models.weathercache || model("weathercache", new Schema({
     lat: Number, lon: Number, name: String,
     forecast:   { type: Schema.Types.Mixed, default: null },
     source:     { type: String, default: "" },
+    geo_v:      { type: Number, default: 0 },                     // geocoder version the place was found with
     fetched_at: { type: Date, default: null },
 }, { timestamps: true }));
 
 const KEEP_MS = 3 * 3600e3;
+const GEO_V = 2;
 const owmBase = () => (process.env.OPENWEATHER_URL || "https://api.openweathermap.org").replace(/\/$/, "");
 const gWeatherBase = () => (process.env.GOOGLE_WEATHER_URL || "https://weather.googleapis.com").replace(/\/$/, "");
 const gGeoBase = () => (process.env.GOOGLE_GEOCODE_URL || "https://maps.googleapis.com").replace(/\/$/, "");
@@ -69,7 +71,8 @@ async function geocodePin(pin) {
         }
         const r = g.results[0];
         const part = (t) => (r.address_components || []).find((c) => (c.types || []).includes(t));
-        const name = (part("sublocality") || part("locality") || part("administrative_area_level_2") || {}).long_name || "";
+        const name = (part("sublocality") || part("locality") || part("administrative_area_level_3") || part("administrative_area_level_2") || {}).long_name
+            || String(r.formatted_address || "").split(",")[0].replace(/\d{6}/, "").trim();
         return { lat: r.geometry.location.lat, lon: r.geometry.location.lng, name };
     }
     const g = await getJson(`${owmBase()}/geo/1.0/zip?zip=${pin},IN&appid=${process.env.OPENWEATHER_API_KEY}`);
@@ -87,10 +90,11 @@ async function placeOf(project) {
     if (pin.length !== 6) return null;
     const key = `pin:${pin}`;
     const have = await WeatherCache.findOne({ key }).lean();
-    if (have && have.lat != null) return { key, lat: have.lat, lon: have.lon, name: have.name };
+    // found once per geocoder version (v2 also names towns Google files under a district)
+    if (have && have.lat != null && have.geo_v >= GEO_V) return { key, lat: have.lat, lon: have.lon, name: have.name };
     const g = await geocodePin(pin);
     if (!g) return null;
-    await WeatherCache.updateOne({ key }, { $set: { lat: g.lat, lon: g.lon, name: g.name } }, { upsert: true });
+    await WeatherCache.updateOne({ key }, { $set: { lat: g.lat, lon: g.lon, name: g.name, geo_v: GEO_V } }, { upsert: true });
     return { key, ...g };
 }
 

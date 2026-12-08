@@ -104,7 +104,9 @@ const fakeWeather = () => new Promise((resolve) => {
         { material: "cement", price: 374, unit: "per 50kg bag", region: "national", source: "auto", recorded_at: new Date() },
         { material: "cement", price: 400, unit: "per 50kg bag", region: "national", source: "admin", recorded_at: new Date() },
     ]);
-    eq("purge removes the seeded and random-walk rows, keeps the one an admin typed", [await purgeSamples(), await PriceTrend.countDocuments({ source: { $in: ["seed", "auto"] } }), await PriceTrend.countDocuments({ source: "admin" })], [2, 0, 1]);
+    // (the server's own start-up purge may already have run — check what is left, not the count)
+    await purgeSamples();
+    eq("purge removes the seeded and random-walk rows, keeps the one an admin typed", [await PriceTrend.countDocuments({ source: { $in: ["seed", "auto"] } }), await PriceTrend.countDocuments({ source: "admin" })], [0, 1]);
     eq("…and finds nothing the second time", await purgeSamples(), 0);
     const oldApi = await api.get("/api/price-trends/all-current");
     eq("the old price-trends API is gone", oldApi.status, 404);
@@ -209,6 +211,17 @@ const fakeWeather = () => new Promise((resolve) => {
     const wr = ww.body.data.alerts.find((a) => a.kind === "rain");
     eq("…at brickwork: cover fresh brickwork (a warning, not a stop)", [wr.tone, wr.title], ["warn", "Rain tomorrow — cover fresh brickwork"]);
     check("…and no hot-concreting advice for walls (heat is a team warning)", ww.body.data.alerts.filter((a) => a.kind === "heat").every((a) => a.tone === "warn" && !/concreting/.test(a.title)));
+
+    console.log("\n--- a freezing week (like Leh in December) ---");
+    const { alertsFor } = require(path.join(REPO, "Utils/siteWeather"));
+    const coldDays = [TODAY, TOMORROW, DAY3].map((date, i) => ({ date, max: -10, min: [-23, -23, -15][i], rain_mm: 0, pop: 10, gust_kmh: 12, humidity: 50, wet_hours: [], span: 1, what: "Sunny" }));
+    const pour = alertsFor({ phases: [phase("Foundation", "completed", 3), phase("Structure", "in_progress")] }, { days: coldDays }, { now });
+    const colds = pour.alerts.filter((a) => a.kind === "cold");
+    eq("three freezing days → one cold alert, the worst day first, the others named", [colds.length, colds[0].title, colds[0].why.endsWith("Also tomorrow and " + new Date(`${DAY3}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" }) + ".")], [1, "-23°C today — protect fresh concrete from cold", true]);
+    const coldCure = pour.alerts.find((a) => a.kind === "curing");
+    eq("curing in a freeze: no water — cover it and use a curing compound", [coldCure.tone, /Don't pond or spray water/.test(coldCure.do[0]), /Freezing/.test(coldCure.why)], ["warn", true, true]);
+    const walls = alertsFor({ phases: [phase("Structure", "completed", 40), phase("Brickwork & Walls", "in_progress")] }, { days: coldDays }, { now });
+    eq("brickwork in a freeze: frost warning for fresh mortar (good practice, no IS claimed)", [walls.alerts.length, walls.alerts[0] && walls.alerts[0].title, walls.alerts[0] && walls.alerts[0].standard], [1, "-23°C today — protect fresh mortar from frost", "Good site practice in cold weather"]);
 
     console.log("\n--- Google Weather (hourly), OpenWeather as the fallback ---");
     process.env.GOOGLE_WEATHER_API_KEY = "g-test-key";
