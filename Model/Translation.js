@@ -20,6 +20,7 @@ const translationSchema = new Schema(
         suggestion: { type: String },
         why: { type: [String], default: [] },
         error: { type: String },
+        v: { type: Number, default: 1 },   // which prompt version wrote it (Utils/i18n/pipeline PROMPT_VERSION)
     },
     { timestamps: true }
 );

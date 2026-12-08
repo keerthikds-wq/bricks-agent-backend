@@ -35,18 +35,71 @@ async function sarvam(input, source, target, { model = "mayura:v1", mode = "code
     throw new Error("Sarvam is busy — try again");
 }
 
-/** Scores [{en, text, back}] → [{meaning, natural, fix} | null]. */
+// v2 (Dec 2026): context per line, a style guide and a glossary — after the first
+// Telugu pass read ~96% right. The misses were context ("Lands here as you type"
+// read as land), the speaker ("Already paid" as "I paid"), English letters
+// slipping through, and the same word translated two ways.
+const PROMPT_VERSION = 2;
+
+const STYLE = {
+    te: [
+        "Speak to the builder politely as మీరు. A button or instruction is a polite command ending in -ండి (\"సేవ్ చేయండి\"), never the bare form (\"సేవ్ చెయ్యి\", \"మార్చు\").",
+        "A status, label or column heading describes the state — it never says I/నేను. \"Already paid\" → \"ఇప్పటికే పే చేశారు\", not \"పే చేశాను\". Use నేను/మేము only where the English says I/we.",
+        "The app speaking about itself (\"we link them\") uses మేము.",
+        "Keep these in English letters exactly as builders say them: slab, cement, steel, TMT, BOQ, PPC, OPC, IS, curing, pour, shuttering, centering, plinth, footing, column, beam, lintel, site, WhatsApp, GST, PIN, OTP, PDF, 3D, AI, Bricks Agent, BricksAgent. Names of people, firms and places stay as they are.",
+        "Glossary — always these words: owner → ఓనర్; builder → బిల్డర్; supplier → supplier; payment → పేమెంట్; wages → కూలి; labour → లేబర్; worker → వర్కర్; mestri → మేస్త్రి; estimate → ఎస్టిమేట్; budget → బడ్జెట్; bill → బిల్లు; quote → కోట్; stock → స్టాక్; daily log → డైలీ లాగ్; checklist → చెక్‌లిస్ట్; stage → స్టేజ్; contract → కాంట్రాక్ట్; ledger → లెడ్జర్; due/owed → బాకీ; received → వచ్చింది; spent → ఖర్చు; loss → నష్టం; profit → లాభం; margin → మార్జిన్; photos → ఫోటోలు; update → అప్‌డేట్; report → రిపోర్ట్; save → సేవ్; delete → డిలీట్; cancel → క్యాన్సిల్.",
+        "The five phases of a site are: Planning → ప్లానింగ్, Design → డిజైన్, Money → డబ్బు, Buying → కొనుగోళ్లు, Building → నిర్మాణం.",
+        "Read the screen and what the text is before choosing words: on a calculator, \"lands here\" means the answer appears here; on a money screen, \"due\" means owed.",
+        "A {slot} is filled in by the app — the note says what goes in it (a date, an amount, a name, a count). Put it where Telugu grammar wants it, add the right case ending after it if needed (\"{date}న\", \"{name} కి\"), and never translate or remove it.",
+        "A line with a line break (\\n) keeps it in the same place. A title in capitals stays a short title.",
+    ],
+};
+
+/** The existing AI translating a batch of master entries in one call, with each line's screen and slots. */
+async function aiTranslate(lang, items) {
+    const ai = require("../aiProvider");
+    const lines = items.map((m) => {
+        const o = { text: m.key };
+        if (m.where && m.where.length) o.screen = m.where.join(" / ");
+        if (m.as && m.as.length) o.shown_as = m.as.join(" / ");
+        if (m.slots) o.slots = m.slots;
+        return o;
+    });
+    const r = await ai.chat({
+        messages: [{ role: "user", content:
+            `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
+            `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, with exactly the meaning of the English — nothing added, nothing lost. ` +
+            `Write in ${NAMES[lang]} SCRIPT (${SCRIPT_NAME[lang]}) — never ${NAMES[lang]} typed in English letters, and never leave a line in English. ` +
+            `For example "{n} photos" → "${EXAMPLE[lang]}". Keep every ₹ amount, number and unit exactly, and every {slot} in curly braces unchanged.\n` +
+            `Rules:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
+            `Each item has the English "text", the "screen" it is on, what it is "shown_as", and what fills each slot. Translate only "text".\n` +
+            `Reply with ONLY a JSON array of ${lines.length} strings, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
+        maxTokens: 4000, temperature: 0.1, tier: "structured", timeoutMs: 180000,
+    });
+    const t = String(r.text || "");
+    const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
+    if (!Array.isArray(arr) || arr.length !== lines.length) throw new Error("the AI returned a different number of lines");
+    return { texts: arr.map((x) => String(x || "").trim()), engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
+}
+
+/** Scores [{en, item, text, back}] → [{meaning, natural, fix} | null], reading each line on its screen. */
 async function judge(lang, items) {
     const ai = require("../aiProvider");
     if (!items.length || !ai.configured()) return items.map(() => null);
     const prompt =
-        `You check ${NAMES[lang]} translations for a mobile app used by small building contractors in India. ` +
-        `For each item you get the English, the translation, and the translation turned back into English. ` +
-        `Score 1-5: "meaning" (5 = says exactly what the English says, nothing lost or added) and ` +
-        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it; English site words like slab, cement, curing, BOQ, site, WhatsApp kept in English are CORRECT, not a fault). ` +
-        `If either is below 5, give "fix": a better ${NAMES[lang]} line keeping every number, ₹ amount, {slot} and English site word exactly; else "". ` +
+        `You check ${NAMES[lang]} translations for a mobile app used by small building contractors in India, as a strict native-speaking proofreader. ` +
+        `For each item you get the English, the screen it is on, what it is shown as, the translation, and the translation turned back into English by a different engine. ` +
+        `Score 1-5: "meaning" (5 = on that screen it says exactly what the English says — nothing lost, nothing added, right speaker, right sense of an ambiguous word) and ` +
+        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it). English site words kept in English letters are CORRECT, not a fault. ` +
+        `The house rules the translator followed:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
+        `If either score is below 5, give "fix": the right ${NAMES[lang]} line keeping every number, ₹ amount, {slot} and English site word exactly; else "". ` +
         `Reply ONLY with a JSON array of {"meaning":n,"natural":n,"fix":"..."} in the same order.\n\n` +
-        JSON.stringify(items.map((x) => ({ english: x.en, translation: x.text, back: x.back })), null, 1);
+        JSON.stringify(items.map((x) => ({
+            english: x.en,
+            screen: x.item && x.item.where ? x.item.where.join(" / ") : undefined,
+            shown_as: x.item && x.item.as ? x.item.as.join(" / ") : undefined,
+            translation: x.text, back: x.back,
+        })), null, 1);
     try {
         const r = await ai.chat({ messages: [{ role: "user", content: prompt }], maxTokens: 3500, temperature: 0, tier: "structured", timeoutMs: 150000 });
         const t = String(r.text || "");
@@ -56,32 +109,6 @@ async function judge(lang, items) {
         console.error("[i18n] judge failed:", String(e.message).slice(0, 160));
         return items.map(() => null);
     }
-}
-
-/**
- * The existing AI translating a batch in one call. Measured on the app's own
- * lines (Dec 2026, /api/i18n/compare/te): Gemma 4 on RapidRouter wrote natural,
- * correct Telugu for 20/20; Sarvam mayura got 6–7 wrong in meaning ("Owed to
- * you" → "you are the reason"). So the AI translates and Sarvam checks.
- */
-async function aiTranslate(lang, lines) {
-    const ai = require("../aiProvider");
-    const r = await ai.chat({
-        messages: [{ role: "user", content:
-            `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
-            `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, the meaning exactly as the English. ` +
-            `Write in ${NAMES[lang]} SCRIPT (${SCRIPT_NAME[lang]}) — never ${NAMES[lang]} typed in English letters, and never leave a line in English. ` +
-            `For example "{n} photos" → "${EXAMPLE[lang]}". ` +
-            `Keep construction words builders say in English (slab, cement, steel, BOQ, PPC, OPC, IS, curing, pour, shuttering, plinth, site, WhatsApp, GST, PIN). ` +
-            `Keep every ₹ amount, number and unit exactly, and keep every {slot} in curly braces unchanged — the app fills them in. ` +
-            `A short button label stays short. A line that is a title in capitals stays a short title. ` +
-            `Reply with ONLY a JSON array of ${lines.length} strings, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
-        maxTokens: 4000, temperature: 0.1, tier: "structured", timeoutMs: 180000,
-    });
-    const t = String(r.text || "");
-    const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
-    if (!Array.isArray(arr) || arr.length !== lines.length) throw new Error("the AI returned a different number of lines");
-    return { texts: arr.map((x) => String(x || "").trim()), engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
 }
 
 const SCRIPT_NAME = { te: "తెలుగు లిపి", kn: "ಕನ್ನಡ ಲಿಪಿ", hi: "देवनागरी" };
@@ -99,13 +126,13 @@ async function translateBatch(lang, batch) {
     const done = [];
     let fromAi = null;
     if (engineFor() === "ai") {
-        try { fromAi = await aiTranslate(lang, batch.map((m) => m.key)); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
+        try { fromAi = await aiTranslate(lang, batch); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
         // lines that came back in English or in English letters get one more, focused try
         if (fromAi) {
             const again = batch.map((m, i) => i).filter((i) => wrongScript(checkTranslation(batch[i].key, fromAi.texts[i], lang)));
             if (again.length) {
                 try {
-                    const r = await aiTranslate(lang, again.map((i) => batch[i].key));
+                    const r = await aiTranslate(lang, again.map((i) => batch[i]));
                     again.forEach((i, j) => { if (!wrongScript(checkTranslation(batch[i].key, r.texts[j], lang))) fromAi.texts[i] = r.texts[j]; });
                 } catch (_) { /* the checks will hold them back */ }
             }
@@ -124,7 +151,7 @@ async function translateBatch(lang, batch) {
             const fails = checkTranslation(m.key, text, lang, kind === "fragment" ? "sentence" : kind);
             // a different engine turns it back into English — the judge reads both
             const back = sarvamReady() ? await sarvam(text, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "") : "";
-            done.push({ en: m.key, kind, text, back, fails, engine: fromAi && fromAi.texts[i] ? fromAi.engine : "sarvam mayura:v1 code-mixed" });
+            done.push({ en: m.key, item: m, kind, text, back, fails, engine: fromAi && fromAi.texts[i] ? fromAi.engine : "sarvam mayura:v1 code-mixed" });
         } catch (e) {
             out[m.key] = { status: "error", error: String(e.message).slice(0, 160) };
         }
@@ -134,11 +161,12 @@ async function translateBatch(lang, batch) {
     const scores = await judge(lang, toJudge);
     for (const b of done) {
         const sc = b.fails.length ? null : scores[toJudge.indexOf(b)];
-        const pass = b.kind !== "fragment" && !b.fails.length && sc && sc.meaning >= 4 && sc.natural >= 4;
+        // for 99%: the meaning must be exactly right, and it must read the way a builder talks
+        const pass = b.kind !== "fragment" && !b.fails.length && sc && sc.meaning >= 5 && sc.natural >= 4;
         const why = b.kind === "fragment" ? ["part of a sentence — check it in its screen"]
             : b.fails.length ? b.fails : !sc ? ["not judged"] : pass ? [] : [`meaning ${sc.meaning}/5, natural ${sc.natural}/5`];
         out[b.en] = {
-            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine,
+            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine, v: PROMPT_VERSION,
             back: b.back, ...(sc ? { meaning: sc.meaning, natural: sc.natural } : {}),
             ...(sc && sc.fix && sc.fix !== b.text ? { suggestion: sc.fix } : {}),
             ...(why.length ? { why } : {}),
@@ -209,4 +237,4 @@ async function compareEngines(lang) {
     return { lang, samples: SAMPLES, columns: cols, at: new Date() };
 }
 
-module.exports = { CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };
+module.exports = { PROMPT_VERSION, CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };

@@ -81,6 +81,14 @@ function checkTranslation(en, out, lang, kind = "sentence") {
     const latinLeft = (o.replace(KEEP_RE, " ").replace(SLOT_RE, " ").match(/[A-Za-z]{3,}/g) || []).filter((w) => !/^TKZ/.test(w));
     if (script && rest.split(" ").length >= 3 && latinLeft.length > Math.max(2, rest.split(" ").length / 2)) fails.push("mostly left in English");
 
+    // an English-letter word that isn't in the English line or the site words is the language typed in
+    // English letters ("site lo unnaru") — the script count alone misses it on short lines
+    if (script) {
+        const source = new Set((String(en).toLowerCase().match(/[a-z][a-z'-]*/g) || []));
+        const stray = (o.replace(SLOT_RE, " ").replace(KEEP_RE, " ").match(/[A-Za-z][A-Za-z'-]*/g) || [])
+            .filter((w) => !/^TKZ\d*$/.test(w) && !source.has(w.toLowerCase()) && !/^(ok|am|pm|kg|mm|cm|ft|sqft|cft|km|no)$/i.test(w));
+        if (stray.length) fails.push(`English letters not from the English line: ${[...new Set(stray)].slice(0, 4).join(", ")}`);
+    }
     if (kind === "label" && o.length > Math.max(18, String(en).length * 2.2)) fails.push("too long for a button");
     if (o.split(/\s+/).length > String(en).split(/\s+/).length * 3 + 4) fails.push("much longer than the English");
     return fails;

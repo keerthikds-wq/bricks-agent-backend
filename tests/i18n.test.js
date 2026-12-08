@@ -51,6 +51,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('a lost slot fails', checkTranslation('{n} suppliers', 'సప్లయర్లు', 'te').length > 0);
     check('a translated site word fails', checkTranslation('Keep the slab wet', 'పైకప్పును తడిగా ఉంచండి', 'te').some((f) => /slab/.test(f)));
     check('English left as English fails', checkTranslation('Keep the slab wet for 7 days', 'Keep the slab wet for 7 days', 'te').length > 0);
+    check('Telugu typed in English letters fails even on a short line', checkTranslation('{workersToday} on site', '{workersToday} site lo unnaru', 'te').some((f) => /English letters/.test(f)));
+    eq('English words taken from the line itself are fine', checkTranslation('Add plot size', 'Plot size యాడ్ చేయండి', 'te', 'label'), []);
     check('a token left behind fails', checkTranslation('7 days', 'TKZ0 రోజులు', 'te').length > 0);
     check('a long button fails', checkTranslation('Add', 'దయచేసి ఇక్కడ కొత్తదాన్ని జోడించండి మరియు సేవ్ చేయండి', 'te', 'label').length > 0);
 
@@ -119,14 +121,15 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
             if (/^Translate each English line/.test(prompt)) {
                 calls.aiTranslate = (calls.aiTranslate || 0) + 1;
                 // the AI translator: plain words become Telugu; slots, figures and site words kept
-                const lines = JSON.parse(prompt.slice(prompt.indexOf('[')));
+                const lines = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n[') + 2)).map((o) => (typeof o === 'string' ? o : o.text));
+                calls.lastTranslatePrompt = prompt;
                 const out = lines.map((l) => l.replace(/\{[a-z_]+\}|₹?\d+%?|\b(?:slab|cement|site|WhatsApp)\b|[A-Za-z']+/g, (w) => (/^[A-Za-z']+$/.test(w) && !/^(slab|cement|site|WhatsApp)$/.test(w) ? 'పదం' : w)));
                 // the first time, "Owed to you" comes back untranslated — the focused retry must fix it
                 if (lines.includes('Owed to you') && !calls.owedOnce) { calls.owedOnce = true; out[lines.indexOf('Owed to you')] = 'Owed to you'; }
                 return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out) } }] }));
             }
             calls.judge++;
-            const items = JSON.parse(prompt.slice(prompt.indexOf('[')));
+            const items = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n[') + 2));
             const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' } : { meaning: 5, natural: 5, fix: '' }));
             return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(scores) } }] }));
         });
@@ -146,7 +149,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     const fixtureStrings = path.join(process.env.I18N_DIR, 'strings.json');
     const savedStrings = fs.readFileSync(fixtureStrings, 'utf8');
     fs.writeFileSync(fixtureStrings, JSON.stringify([
-        { key: 'Keep the slab wet for 7 days', kind: 'sentence' },
+        { key: 'Keep the slab wet for 7 days', kind: 'sentence', where: ['Inspections › curing'], as: ['text on screen'] },
         { key: 'Heading for a {amount} loss', kind: 'sentence' },
         { key: ' towards ', kind: 'fragment' },
         { key: 'Owed to you', kind: 'label' },
@@ -166,6 +169,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('a line first returned in English is retried and passes', calls.owedOnce && exp['Owed to you'].status === 'pass' && /[ఀ-౿]/.test(exp['Owed to you'].text), JSON.stringify(exp['Owed to you']));
     eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
     check('the AI translated the batch, Sarvam only turned it back', calls.aiTranslate >= 1 && /rapidrouter/.test(exp['Keep the slab wet for 7 days'].engine), JSON.stringify(exp['Keep the slab wet for 7 days']));
+    check('the translator is told each line screen and slots', /"screen"/.test(calls.lastTranslatePrompt || '') && /Glossary/.test(calls.lastTranslatePrompt || ''));
+    eq('every stored line carries the prompt version', exp['Keep the slab wet for 7 days'].v, require(path.join(REPO, 'Utils/i18n/pipeline')).PROMPT_VERSION);
     const before = calls.translate;
     const again = await api.post('/api/i18n/run/te');
     eq('a second run has nothing left to do', again.body.data.todo, 0);

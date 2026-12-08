@@ -97,6 +97,11 @@ router.post("/run/:lang", async (req, res) => {
         const redo = await Translation.find({ lang, status: "review", kind: { $ne: "fragment" }, why: { $elemMatch: { $regex: "script|mostly left|changed or lost|too long|not judged|token left|empty" } } }).select("key").lean();
         for (const r of redo) have.delete(r.key);
     }
+    // ?redo=1: re-translate every line an older prompt wrote (the reader's file still wins over any of them)
+    if (req.query.redo) {
+        const old = await Translation.find({ lang, $or: [{ v: { $lt: pipeline.PROMPT_VERSION } }, { v: { $exists: false } }] }).select("key").lean();
+        for (const r of old) have.delete(r.key);
+    }
     const todo = master.filter((m) => !have.has(m.key));
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;
@@ -134,6 +139,27 @@ router.get("/run/:lang", async (req, res) => {
     const scored = await Translation.aggregate([{ $match: { lang, meaning: { $exists: true } } },
         { $group: { _id: null, meaning: { $avg: "$meaning" }, natural: { $avg: "$natural" }, n: { $sum: 1 } } }]);
     return res.json({ success: true, data: { job: jobs.run[lang] || null, counts, strings: i18n.readJson("strings.json", []).length, judged: scored[0] || null } });
+});
+
+// POST /try/:lang { keys: [...] } — the current pipeline on up to 40 of the app's own lines, nothing stored.
+// For checking a prompt change against known misses before a full run.
+let trying = false;
+router.post("/try/:lang", async (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    const master = new Map(i18n.readJson("strings.json", []).map((m) => [m.key, m]));
+    const keys = (Array.isArray(req.body && req.body.keys) ? req.body.keys : []).filter((k) => master.has(k)).slice(0, 40);
+    if (!keys.length) return res.status(400).json({ success: false, message: "keys must be lines from the app's string list" });
+    if (trying) return res.status(429).json({ success: false, message: "A trial is already running" });
+    trying = true;
+    try {
+        const out = await pipeline.translateBatch(lang, keys.map((k) => master.get(k)));
+        return res.json({ success: true, data: out });
+    } catch (e) {
+        return res.status(502).json({ success: false, message: String(e.message).slice(0, 200) });
+    } finally {
+        trying = false;
+    }
 });
 
 router.get("/export/:lang", async (req, res) => {
