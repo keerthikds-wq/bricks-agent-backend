@@ -52,7 +52,6 @@ const fake = () => new Promise((resolve) => {
     const LedgerEntry = require(path.join(REPO, "Model/LedgerEntry"));
     const WageRate = require(path.join(REPO, "Model/WageRate"));
     const MaterialMove = require(path.join(REPO, "Model/MaterialMove"));
-    const PriceTrend = require(path.join(REPO, "Model/PriceTrend"));
     const AiArtifact = require(path.join(REPO, "Model/AiArtifact"));
     const BOQ = require(path.join(REPO, "Model/BOQ"));
     const building = require(path.join(REPO, "Utils/planBuilding"));
@@ -93,10 +92,14 @@ const fake = () => new Promise((resolve) => {
     await WageRate.create({ builder_id: B._id, trade: "mason", daily_rate: 900, effective_from: ago(30) });
     await MaterialMove.create({ builder_id: B._id, project_id: A._id, material: "cement", unit: "bag", qty: 800, kind: "used", date: ago(100) });   // 800 / 2000 = 0.4
     await MaterialMove.create({ builder_id: B._id, project_id: Bs._id, material: "cement", unit: "bag", qty: 150, kind: "used", date: ago(20) });  // 150 at 50% → 300 / 1000 = 0.3
-    await PriceTrend.deleteMany({});   // the app seeds a sample year on start; these tests own the market
-    await PriceTrend.create({ material: "cement", price: 420, unit: "per 50kg bag", region: "national", recorded_at: new Date() });
-    await PriceTrend.create({ material: "steel", price: 72, unit: "per kg", region: "national", recorded_at: new Date() });
-    await PriceTrend.create({ material: "tiles", price: 55, unit: "per sqft", region: "national", recorded_at: new Date() });
+    // the market: three other builders' real bills (no generated samples any more) —
+    // cement ₹420/bag and tiles ₹55/sq ft each, pooled across India (no PIN codes)
+    for (let i = 1; i <= 3; i++) {
+        const T = await User.create({ name: `T${i}`, phone: `981000010${i}`, pincode: "560001", role: "builder" });
+        const TP = await Project.create({ builder_id: T._id, name: `T site ${i}`, status: "planning" });
+        const tl = [line("cement", 10, "bag", 42000), line("Vitrified tiles", 100, "sqft", 5500)];
+        await LedgerEntry.create({ project_id: TP._id, builder_id: T._id, direction: "out", category: "material_bill", status: "settled", amount_paise: tl.reduce((a, l) => a + l.amount_paise, 0), amount: tl.reduce((a, l) => a + l.amount, 0), occurred_on: ago(10), party_name: "Supplier", line_items: tl });
+    }
 
     const book = await bookFor(B._id);
     console.log("\n--- materials: what this builder pays ---");
@@ -105,9 +108,10 @@ const fake = () => new Promise((resolve) => {
     eq("…from the builder's own bills, medium confidence", [cem.rate.source, cem.rate.confidence], ["your bills", "medium"]);
     eq("…the last bill: ₹410 from Ganesh Traders", [cem.last.rate, cem.last.supplier], [410, "Ganesh Traders"]);
     eq("…cheapest supplier first: Sri Cement at its median 390", cem.suppliers.map((s) => [s.name, s.rate]), [["Sri Cement", 390], ["Ganesh Traders", 400]]);
-    eq("…and the market sample beside it, not mixed in", [cem.market.value, cem.market.source], [420, "market sample"]);
+    eq("…and what builders pay beside it (pooled, 4 builders: 395, 420, 420, 420), not mixed in", [cem.market.value, cem.market.source], [420, "builders across India"]);
     eq("steel: TMT lines count as steel, median of 66 and 70", [book.materials.steel.rate.value, book.materials.steel.rate.source], [68, "your bills"]);
-    eq("tiles: never bought → the market sample, labelled, no confidence", [book.materials.tiles.rate.source, book.materials.tiles.rate.confidence], ["market sample", "none"]);
+    eq("tiles: never bought → what 3 other builders pay, labelled as theirs", [book.materials.tiles.rate.value, book.materials.tiles.rate.source, book.materials.tiles.rate.n], [55, "builders across India", 3]);
+    check("steel bought by this builder alone has no market figure — one builder's price is never pooled", !book.materials.steel.market);
 
     console.log("\n--- labour, cost per sq ft, consumption, stages ---");
     eq("wage rate in force for masons: the newest, 900", book.labour.trades.map((t) => [t.trade, t.day_rate.value]), [["mason", 900]]);
@@ -123,8 +127,9 @@ const fake = () => new Promise((resolve) => {
     console.log("\n--- every number says where it came from ---");
     const figures = [];
     (function walk(o) { if (o && typeof o === "object") { if ("value" in o && "confidence" in o) figures.push(o); for (const v of Object.values(o)) walk(v); } })(book);
-    check(`all ${figures.length} figures carry a source`, figures.length > 10 && figures.every((x) => ["your bills", "your wage rates", "your sites", "market sample", "typical"].includes(x.source)), JSON.stringify(figures.filter((x) => !x.source)));
-    check("market/typical figures never claim confidence", figures.filter((x) => /market|typical/.test(x.source)).every((x) => x.confidence === "none"));
+    check(`all ${figures.length} figures carry a source`, figures.length > 10 && figures.every((x) => ["your bills", "your wage rates", "your sites", "builders near you", "builders across India", "typical"].includes(x.source)), JSON.stringify(figures.filter((x) => !x.source)));
+    check("typical figures never claim confidence", figures.filter((x) => /typical/.test(x.source)).every((x) => x.confidence === "none"));
+    check("no figure anywhere comes from a generated sample", !JSON.stringify(book).includes("sample"));
 
     console.log("\n--- the estimate, priced from the book ---");
     modelCalls = 0;
@@ -135,7 +140,7 @@ const fake = () => new Promise((resolve) => {
     eq("cement priced at the builder's 395 (standard spec)", [L("OPC Cement 53 Grade").rate, L("OPC Cement 53 Grade").source, L("OPC Cement 53 Grade").n], [395, "your bills", 4]);
     eq("…440 bags for 1000 sq ft (0.44/sq ft)", [L("OPC Cement 53 Grade").qty, L("OPC Cement 53 Grade").amount], [440, 173800]);
     eq("steel at the builder's 68", [L("TMT Steel Bars Fe-500D").rate, L("TMT Steel Bars Fe-500D").source], [68, "your bills"]);
-    eq("tiles at the market sample, labelled", [L("Ceramic Floor Tiles").rate, L("Ceramic Floor Tiles").source], [55, "market sample"]);
+    eq("tiles at what other builders pay, labelled", [L("Ceramic Floor Tiles").rate, L("Ceramic Floor Tiles").source], [55, "builders across India"]);
     const br = L("Red Clay Bricks (Modular)");
     eq("bricks billed ₹9,000 per 1000 are read as ₹9 a brick — the builder's own", [br.rate, br.source, br.n], [9, "your bills", 1]);
     const { plausible } = require(path.join(REPO, "Utils/estimate"));
@@ -151,14 +156,9 @@ const fake = () => new Promise((resolve) => {
     eq("deterministic: the same data, the same total", again.body.data.estimate.tiers.standard.total_cost_inr, S.total_cost_inr);
     eq("no model was asked for any of it", modelCalls, 0);
 
-    console.log("\n--- the old Cost estimate screen gets the grounded numbers ---");
-    const old = await api.post(`/api/projects/${Bs._id}/ai/cost-estimate`).set(tok(B)).send({ area_sqft: 1000, floors: 1, city: "Bengaluru" });
-    eq("old endpoint still answers", old.status, 200);
-    const OT = old.body.data.estimate.tiers;
-    check("…in its old shape (tiers → total_cost_inr, breakdown, materials; notes a string)",
-        ["economy", "standard", "premium"].every((t) => OT[t].total_cost_inr > 0 && Array.isArray(OT[t].breakdown) && Array.isArray(OT[t].materials)) && typeof old.body.data.estimate.notes === "string");
-    eq("…the same numbers as the new estimate", OT.standard.total_cost_inr, S.total_cost_inr);
-    eq("…and still no model call", modelCalls, 0);
+    console.log("\n--- the old model-made cost estimate is retired ---");
+    const old = await api.post(`/api/projects/${Bs._id}/ai/cost-estimate`).set(tok(B)).send({ area_sqft: 1000, floors: 1 });
+    eq("old /ai/cost-estimate is gone (one Estimate)", old.status, 404);
 
     console.log("\n--- measured from the floor plan when there is one ---");
     const planned = building.planBuilding({ brief: "4BHK duplex", type: "duplex", floors: 2, facing: "East", fpWidth: 24, fpDepth: 30 });
@@ -303,7 +303,7 @@ const fake = () => new Promise((resolve) => {
     const ne = await api.post(`/api/projects/${NP._id}/estimate`).set(tok(N)).send({});
     const NS = ne.body.data.estimate;
     check("it says plainly that none of it is theirs yet, and how to change that", /No prices from your own bills yet/.test(NS.notes.join(" ")), NS.notes.join(" | "));
-    eq("cement falls back to the market sample, labelled", [NS.tiers.standard.lines[0].source, NS.tiers.standard.lines[0].rate], ["market sample", 420]);
+    eq("cement falls back to what other builders pay, labelled", [NS.tiers.standard.lines[0].source, NS.tiers.standard.lines[0].rate], ["builders across India", 420]);
     eq("labour is a typical rate, labelled", NS.tiers.standard.labour.source, "typical");
     const nb = await api.get("/api/builder-book").set(tok(N));
     eq("its book: no own materials, no wage rates, no costed sites", [nb.body.data.own_share.materials, nb.body.data.own_share.has_wage_rates, nb.body.data.own_share.costed_sites], [0, false, 0]);

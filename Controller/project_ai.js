@@ -52,31 +52,6 @@ async function saveArtifact(fields) {
     catch (e) { console.error("saveArtifact (non-fatal):", e.message); return null; }
 }
 
-/* ─────────────────────── Cost estimate (3-tier) ─────────────────────── */
-
-// POST /api/projects/:pid/ai/cost-estimate
-exports.costEstimate = async (req, res) => {
-    // Was: three tiers invented by a model from area, floors and city — the
-    // answer any phone assistant gives. Now priced from the builder's own bills,
-    // wages and sites (Utils/builderBook, Utils/estimate), measured from the
-    // site's floor plan when there is one. Same response shape, so apps already
-    // in the field show the grounded numbers without an update; no AI allowance
-    // is spent.
-    try {
-        if (req.body && req.body.area_sqft && !(req.project.area_sqft > 0)) {
-            req.project.area_sqft = Number(req.body.area_sqft) || 0;
-            if (req.body.floors) req.project.floors = Number(req.body.floors) || req.project.floors;
-        }
-        const { estimateForRequest } = require("./builder_book");
-        const { id, est } = await estimateForRequest(req);
-        return ok(res, { id, estimate: { ...est, notes: est.notes.join(" ") }, cached: false, usage: null });
-    } catch (err) {
-        if (err.status) return fail(res, err.status, err.message);
-        console.error("costEstimate error:", err);
-        return fail(res, err.status || 500, err.message || "Server error");
-    }
-};
-
 /* ───────────────────────────── Quotation ────────────────────────────── */
 
 // POST /api/projects/:pid/ai/quotation   (builder only)
@@ -188,50 +163,6 @@ exports.acceptQuotation = async (req, res) => {
     } catch (err) {
         console.error("accept quotation error:", err);
         return fail(res, 500, "Server error");
-    }
-};
-
-/* ────────────────────────────── Vastu ───────────────────────────────── */
-
-// POST /api/projects/:pid/ai/vastu
-exports.vastu = async (req, res) => {
-    try {
-        const userId = callerId(req);
-        const { description } = req.body;
-        if (!description) return fail(res, 400, "description is required");
-
-        const system =
-            "You are a Vastu Shastra expert for Indian residential floor plans. " +
-            "Return ONLY a JSON object matching: " +
-            '{"score":number,"verdict":string,"positives":[string],"negatives":[string],' +
-            '"suggestions":[{"area":string,"recommendation":string}],"summary":string}';
-
-        const prompt =
-            `Analyse this residential layout for Vastu compliance. Give a score out of 100, ` +
-            `positives, negatives and specific improvements. Layout: ${description}. ` +
-            `Consider entrance direction, kitchen (SE preferred), master bedroom (SW), ` +
-            `pooja room (NE), toilets, staircase and water sources. Return only JSON.`;
-
-        const out = await ai.run({
-            userId,
-            plan: await planOf(userId),
-            cacheSeed: `vastu|${description}`,
-            system, prompt,
-            structured: true,
-            maxTokens: 1800,
-        });
-
-        if (!out.ok) return guardFailure(res, out);
-
-        const artifact = await saveArtifact({
-            project_id: req.project._id, user_id: userId, kind: "vastu",
-            input: { description }, result: out.data, cached: out.cached,
-        });
-
-        return ok(res, { id: artifact?._id, vastu: out.data, cached: out.cached, usage: out.usage });
-    } catch (err) {
-        console.error("vastu error:", err);
-        return fail(res, err.status || 500, err.message || "Server error");
     }
 };
 

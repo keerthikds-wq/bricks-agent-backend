@@ -43,8 +43,8 @@ const MODES = ["", "cash", "upi", "bank_transfer", "cheque"];
 // app itself records: daily logs, inspections, reports).
 const PRIOR_STAGES = [
     ["location", "Location"], ["plot", "Plot dimensions"], ["site_plan", "Site plan"], ["site_visit", "Site photos"],
-    ["site_analysis", "Site analysis"], ["floor_plan", "Floor plan"], ["home_design", "Interior design"],
-    ["vastu", "Vastu check"], ["boq", "BOQ & estimate"], ["vendors", "Vendor roster"], ["rfq", "Material RFQs"],
+    ["site_analysis", "Site analysis"], ["floor_plan", "Floor plan"],
+    ["boq", "BOQ & estimate"], ["vendors", "Vendor roster"], ["rfq", "Material RFQs"],
     ["construction", "Construction started"],
 ];
 const PRIOR_KEYS = new Set(PRIOR_STAGES.map(([k]) => k));

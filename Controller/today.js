@@ -27,9 +27,22 @@ exports.today = async (req, res) => {
     }
 };
 
+// where the money has gone, by kind of cost, biggest first
+const LABEL = { material_bill: 'Materials', labour_wage: 'Labour', subcontractor: 'Subcontractors', equipment_rent: 'Equipment', transport: 'Transport', permit_fee: 'Permits & fees', expense: 'Site expenses' };
+
 exports.profit = async (req, res) => {
     try {
-        return ok(res, await profitFor(req.project));
+        const LedgerEntry = require('../Model/LedgerEntry');
+        const [p, cats] = await Promise.all([
+            profitFor(req.project),
+            LedgerEntry.aggregate([
+                { $match: { project_id: req.project._id, is_delete: 0, direction: 'out', status: { $in: ['pending', 'settled'] } } },
+                { $group: { _id: '$category', p: { $sum: '$amount_paise' } } },
+            ]),
+        ]);
+        p.by_category = cats.filter((c) => c.p > 0).sort((a, b) => b.p - a.p)
+            .map((c) => ({ category: c._id, label: LABEL[c._id] || c._id, inr: Math.round(c.p / 100) }));
+        return ok(res, p);
     } catch (err) {
         console.error("profit error:", err);
         return fail(res, 500, "Server error");

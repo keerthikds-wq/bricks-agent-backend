@@ -51,7 +51,7 @@ exports.projectBook = async (req, res) => {
 async function estimateForRequest(req) {
     const project = req.project;
     const { planBasis } = require("./project_ai")._planInternals;
-    const [book, plan] = await Promise.all([bookFor(project.builder_id), planBasis(req).catch(() => null)]);
+    const [book, plan] = await Promise.all([bookFor(project.builder_id, { pincode: project.pincode }), planBasis(req).catch(() => null)]);
     const margin = req.body && req.body.margin_pct != null ? Math.max(0, Math.min(40, Number(req.body.margin_pct) || 0)) : 10;
     const est = estimateFor(project, book, { plan, margin_pct: margin });
     const artifact = await AiArtifact.create({

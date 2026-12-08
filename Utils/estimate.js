@@ -9,7 +9,7 @@
  *               with the masonry and paint taken from the site's own floor plan
  *               when one is saved (Utils/wallQuantities)
  *   prices      the builder's own bill rates (Utils/builderBook), else the
- *               market sample, else the thumb-rule rate — each line says which
+ *               what builders near you pay (pooled from bills), else the thumb-rule rate — each line says which
  *   labour      what the builder's own sites cost in labour per sq ft, else a
  *               typical contract rate, labelled
  *   tiers       economy / standard / premium are the BOQ's specification steps
@@ -86,7 +86,7 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
         ...THUMB_RULES_PER_SQFT.plumbing.map((r) => ({ ...r, group: "material" })),
         ...THUMB_RULES_PER_SQFT.doors_windows.map((r) => ({ ...r, group: "finishing" })),
     ];
-    const count = { your_bills: 0, market_sample: 0, typical: 0, floor_plan: 0 };
+    const count = { your_bills: 0, market: 0, typical: 0, floor_plan: 0 };
     const tiers = {};
     for (const tier of TIERS) {
         const lines = [];
@@ -114,7 +114,7 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
                 ...(note ? { note } : {}),
             });
             if (tier === "standard") {
-                count[source === "your bills" ? "your_bills" : source === "market sample" ? "market_sample" : "typical"]++;
+                count[source === "your bills" ? "your_bills" : source === "typical" ? "typical" : "market"]++;
                 if (planQty != null) count.floor_plan++;
             }
         }
@@ -163,9 +163,10 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
     }
 
     const notes = [];
-    const priced = count.your_bills + count.market_sample + count.typical;
+    const priced = count.your_bills + count.market + count.typical;
     if (count.your_bills) notes.push(`${count.your_bills} of ${priced} prices are from your own bills.`);
     else notes.push("No prices from your own bills yet — record material bills with their items and this estimate prices at what you actually pay.");
+    if (count.market) notes.push(`${count.market} ${count.market === 1 ? "price is" : "prices are"} what other builders near you pay, pooled from their bills.`);
     if (tiers.standard.labour.source === "typical") notes.push("Labour is a typical contract rate — once a site is past 20% with its wages recorded, it is what your sites really cost.");
     else notes.push(`Labour is what your sites cost: ${tiers.standard.labour.note || ""}.`.replace(/: \.$/, "."));
     if (count.floor_plan) notes.push("Bricks and paint are measured from this site's floor plan.");

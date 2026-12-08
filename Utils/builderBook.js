@@ -18,7 +18,9 @@
  *
  * Each figure is { value, unit, n, source, since, confidence }:
  *   source "your bills" | "your wage rates" | "your sites" — the builder's own
- *          "market sample" — the shared price feed, when there is no history yet
+ *          "builders near you" / "builders across India" — what other builders
+ *          pay, pooled anonymously from their bills (Utils/marketPrices; 3+
+ *          builders), when the builder hasn't bought it yet
  *          "typical" — a thumb rule, when there is neither
  * A figure with no history is never presented as the builder's own: quoting the
  * market back as "your rate" would be inventing the one number this exists for.
@@ -27,7 +29,7 @@ const LedgerEntry  = require("../Model/LedgerEntry");
 const Project      = require("../Model/Project");
 const WageRate     = require("../Model/WageRate");
 const MaterialMove = require("../Model/MaterialMove");
-const PriceTrend   = require("../Model/PriceTrend");
+const { pooledRates } = require("./marketPrices");
 const { classify, normaliseUnit, packOf } = require("./materialMatch");
 
 const DAY = 864e5;
@@ -110,21 +112,15 @@ async function materialRates(projectIds, { now = Date.now() } = {}) {
     return out;
 }
 
-/** The shared price feed's latest rate per material — a fallback, labelled as such. */
-async function marketRates() {
-    const latest = await PriceTrend.aggregate([
-        { $match: { region: "national" } },
-        { $sort: { recorded_at: -1 } },
-        { $group: { _id: "$material", doc: { $first: "$$ROOT" } } },
-    ]);
+/** The market rate per material — a fallback for what the builder hasn't bought, labelled as such. */
+async function marketRates({ pincode = "" } = {}) {
+    // What builders near the site actually pay — pooled anonymously from bills
+    // (Utils/marketPrices; 3+ builders or nothing). Never a generated sample.
+    const pooled = await pooledRates({ pincode, days: 90 });
     const out = {};
-    for (const { _id, doc } of latest) {
-        const key = _id === "tmt_bars" ? "steel" : _id;
-        if (out[key] && _id === "tmt_bars") continue;   // steel's own feed wins over TMT's
-        const pack = packOf(doc.unit);
-        const unit = pack ? pack.unit : normaliseUnit(doc.unit) || "unit";
-        const price = pack ? doc.price / pack.per : doc.price;
-        out[key] = { material: key, unit, rate: fig(price, `₹/${unit}`, { source: "market sample", since: doc.recorded_at }) };
+    for (const [key, p] of Object.entries(pooled)) {
+        const source = p.scope === "india" ? "builders across India" : "builders near you";
+        out[key] = { material: key, unit: p.unit, rate: fig(p.rate, `₹/${p.unit}`, { n: p.builders, source, note: p.label }) };
     }
     return out;
 }
@@ -263,12 +259,12 @@ function stageDurations(projects) {
  * @param builderId  the builder (owner of the sites)
  * @param projects   optional: the sites to read (default: all the builder's live sites)
  */
-async function bookFor(builderId, { projects = null } = {}) {
+async function bookFor(builderId, { projects = null, pincode = "" } = {}) {
     const sites = projects || await Project.find({ builder_id: builderId, is_delete: 0, status: { $ne: "archived" } })
         .select("name area_sqft floors progress status phases start_date builder_id").lean();
     const ids = sites.map((p) => p._id);
     const [own, market, labour, costs, used] = await Promise.all([
-        materialRates(ids), marketRates(), labourRates(builderId), siteCosts(sites), consumption(sites),
+        materialRates(ids), marketRates({ pincode }), labourRates(builderId), siteCosts(sites), consumption(sites),
     ]);
     const materials = {};
     for (const key of new Set([...Object.keys(own), ...Object.keys(market)])) {
@@ -296,7 +292,7 @@ async function bookFor(builderId, { projects = null } = {}) {
 
 /**
  * The rate to price a material at: the builder's own if they have bought it in
- * a comparable unit, else the market sample if comparable, else null (the
+ * a comparable unit, else what builders near the site pay, if comparable, else null (the
  * caller then uses its thumb rule and says so).
  */
 function rateFor(book, material, unit) {

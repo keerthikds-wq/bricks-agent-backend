@@ -5,7 +5,6 @@ const Approval        = require("../Model/Approval");
 const DailyLog        = require("../Model/DailyLog");
 const BOQ             = require("../Model/BOQ");
 const RFQ             = require("../Model/RFQ");
-const HomeDesign      = require("../Model/HomeDesign");
 const VendorLink      = require("../Model/VendorLink");
 const AiArtifact      = require("../Model/AiArtifact");
 const SiteCheck       = require("../Model/SiteCheck");
@@ -35,12 +34,11 @@ exports.getWorkflow = async (req, res) => {
         const role    = req.projectRole;
 
         const [
-            hasSitePlan, hasFloorPlan, hasVastu, hasSiteAnalysis, hasInspection, hasReport,
-            hasBoq, hasRfq, hasVendors, hasUpdates, hasDailyLog, hasPhotos, hasDesign,
+            hasSitePlan, hasFloorPlan, hasSiteAnalysis, hasInspection, hasReport,
+            hasBoq, hasRfq, hasVendors, hasUpdates, hasDailyLog, hasPhotos,
         ] = await Promise.all([
             has(AiArtifact, { project_id: pid, kind: "site_plan" }),
             has(AiArtifact, { project_id: pid, kind: "floor_plan" }),
-            has(AiArtifact, { project_id: pid, kind: "vastu" }),
             has(AiArtifact, { project_id: pid, kind: "site_analysis" }),
             // A closed stage checklist counts, and so does an AI review.
             Promise.all([
@@ -54,7 +52,6 @@ exports.getWorkflow = async (req, res) => {
             has(ProjectUpdate, { project_id: pid, is_delete: 0 }),
             has(DailyLog,      { project_id: pid, is_delete: 0 }),
             has(ProjectUpdate, { project_id: pid, is_delete: 0, images: { $exists: true, $ne: [] } }),
-            has(HomeDesign,    { project_id: pid }),
         ]);
 
         const hasLocation = Boolean(project.address);
@@ -69,8 +66,6 @@ exports.getWorkflow = async (req, res) => {
             { key: "site_visit",    label: "Site photos",         phase: "Planning",     done: hasPhotos,       deps: ["location"] },
             { key: "site_analysis", label: "Site analysis",       phase: "Planning",     done: hasSiteAnalysis, deps: ["site_visit"] },
             { key: "floor_plan",    label: "Floor plan",          phase: "Design",       done: hasFloorPlan,    deps: ["plot"] },
-            { key: "home_design",   label: "Interior design",     phase: "Design",       done: hasDesign,       deps: ["floor_plan"], optional: true },
-            { key: "vastu",         label: "Vastu check",         phase: "Design",       done: hasVastu,        deps: ["floor_plan"], optional: true },
             { key: "boq",           label: "BOQ & estimate",      phase: "Estimation",   done: hasBoq,          deps: ["plot"] },
             { key: "vendors",       label: "Vendor roster",       phase: "Procurement",  done: hasVendors,      deps: [] },
             { key: "rfq",           label: "Material RFQs",       phase: "Procurement",  done: hasRfq,          deps: ["boq", "vendors"] },
@@ -90,8 +85,6 @@ exports.getWorkflow = async (req, res) => {
             site_visit:    { title: "Capture site photos",          cta: "Add photos",         why: "Photos let AI run site analysis and give the owner something to see.", route: `/project/${pid}?tab=feed&action=photo`,   icon: "camera" },
             site_analysis: { title: "Run site analysis",            cta: "Analyse site",       why: "Get drainage, access, orientation and plinth recommendations.",       route: `/project/${pid}/ai/site-analysis`,         icon: "analytics" },
             floor_plan:    { title: "Generate the floor plan",      cta: "Generate plan",      why: "Needed before interior design, Vastu and an accurate BOQ.",           route: `/project/${pid}/ai/floor-plan`,            icon: "grid" },
-            home_design:   { title: "Design the interiors",         cta: "Open home design",   why: "Room-by-room finishes and an interior budget the owner can approve.", route: `/project/${pid}/home-design`,              icon: "color-palette" },
-            vastu:         { title: "Check Vastu compliance",       cta: "Check Vastu",        why: "Vastu issues are cheap to fix now and expensive after casting.",      route: `/project/${pid}/ai/vastu`,                 icon: "compass" },
             boq:           { title: "Build the BOQ",                cta: "Open BOQ",           why: "Turns area and spec into material quantities and a real budget.",     route: `/project/${pid}/boq`,                      icon: "calculator" },
             vendors:       { title: "Add your material vendors",    cta: "Add vendors",        why: "RFQs go to your own trusted suppliers, not a public marketplace.",    route: `/vendors`,                                 icon: "people" },
             rfq:           { title: "Send material RFQs",           cta: "Raise RFQ",          why: "Get competing prices from your vendors straight off the BOQ.",        route: `/project/${pid}/rfq/new`,                  icon: "pricetags" },

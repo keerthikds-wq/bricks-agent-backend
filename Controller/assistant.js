@@ -371,7 +371,7 @@ exports.ask = async (req, res) => {
             "   and do not substitute the portfolio totals for its figures.",
             "8. If DATA contains `your_numbers`, they are THIS builder's own rates, labour and costs,",
             "   from their bills and sites — use them for questions about what things cost them,",
-            "   and say where a figure comes from (their bills, their sites, or a market sample).",
+            "   and say where a figure comes from (their bills, their sites, or what builders near them pay).",
             "   `from_your_sites` compares the focus project with their other sites.",
         ].join("\n");
 

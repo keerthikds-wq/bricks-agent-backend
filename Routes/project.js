@@ -170,11 +170,10 @@ router.post("/:pid/estimate",         Auth, projectAccess("builder"), bookCtl.es
 router.post("/:pid/estimate/adopt",   Auth, projectAccess("builder"), bookCtl.adopt);
 router.get ("/:pid/insights",         Auth, projectAccess("builder"), bookCtl.insights);
 router.get ("/:pid/profit",           Auth, projectAccess("builder"), require("../Controller/today").profit);
+router.get ("/:pid/weather",          Auth, projectAccess("any"), require("../Controller/weather").weather);
 router.get ("/:pid/ai/artifacts",     Auth, projectAccess("any"),     ai.listArtifacts);
-router.post("/:pid/ai/cost-estimate", Auth, projectAccess("builder"), ai.costEstimate);
 router.post("/:pid/ai/quotation",     Auth, projectAccess("builder"), ai.quotation);
 router.post("/:pid/ai/quotation/accept", Auth, projectAccess("builder"), ai.acceptQuotation);
-router.post("/:pid/ai/vastu",         Auth, projectAccess("builder", "client"), ai.vastu);
 router.post("/:pid/ai/site-analysis", Auth, projectAccess("builder", "field_staff"), ai.siteAnalysis);
 router.post("/:pid/ai/inspection",    Auth, projectAccess("builder", "field_staff"), ai.inspection);
 router.post("/:pid/ai/report",        Auth, projectAccess("builder"), ai.progressReport);

@@ -624,26 +624,22 @@ const eq = (n, actual, expected) =>
     // market to what THIS builder actually pays, and never substitutes one for
     // the other.
     console.log('\n─── Materials: my rate vs the market ────────────────────────');
-    const PriceTrend = require(path.join(REPO, 'Model/PriceTrend'));
-
+    // The market is what other builders actually paid — three of them, pooled
+    // from their bills (no generated sample prices any more).
     // plywood, because earlier fixtures in this file already buy cement, steel
     // and sand — asserting on those would be asserting on the fixtures.
-    await PriceTrend.create({
-        material: 'plywood', price: 100, unit: 'per sheet',
-        recorded_at: new Date(Date.now() - 60 * 864e5),
-    });
-    await PriceTrend.create({
-        material: 'plywood', price: 110, unit: 'per sheet',
-        recorded_at: new Date(),
-    });
-    // Tracked by the market, never bought by this builder.
-    await PriceTrend.create({
-        material: 'paint', price: 250, unit: 'per litre', recorded_at: new Date(),
-    });
-    // Priced per kg by the market, bought per bundle by the builder.
-    await PriceTrend.create({
-        material: 'tmt_bars', price: 52, unit: 'per kg', recorded_at: new Date(),
-    });
+    for (let i = 1; i <= 3; i++) {
+        const O = await User.create({ name: `Other ${i}`, phone: `977000000${i}`, pincode: '560001', role: 'builder' });
+        const OP = await Project.create({ builder_id: O._id, name: `Other site ${i}`, status: 'active' });
+        const li = (name, qty, unit, rate) => ({ name, qty, unit, rate, rate_paise: rate * 100, amount: qty * rate, amount_paise: qty * rate * 100 });
+        // Plywood per sheet; paint (which B never buys) per litre; TMT per kg, while B buys it per bundle.
+        const lines = [li('Plywood board', 10, 'sheet', 110), li('Emulsion paint', 20, 'litre', 250), li('TMT 10mm', 100, 'kg', 52)];
+        await LedgerEntry.create({
+            project_id: OP._id, builder_id: O._id, direction: 'out', category: 'material_bill', status: 'settled',
+            occurred_on: new Date(), party_name: 'A supplier', line_items: lines,
+            amount_paise: lines.reduce((a, l) => a + l.amount_paise, 0), amount: lines.reduce((a, l) => a + l.amount, 0),
+        });
+    }
 
     await api.post(`${PA}/ledger`).set(auth(B)).send({
         direction: 'out', category: 'material_bill', status: 'settled',
@@ -668,12 +664,10 @@ const eq = (n, actual, expected) =>
     eq('my rate is what I actually paid, not the market rate',
         ply?.my_rate_paise, 12100);
     eq('market price is tracked separately', ply?.market_paise, 11000);
-    // Movement is computed, but not asserted to an exact figure: the app seeds
-    // its own price history on boot, so the earliest point in the window is not
-    // necessarily the one this test inserted. Asserting 10% here would be
-    // asserting the seeder.
-    check('market movement is computed over the window',
-        typeof ply?.change_pct === 'number',
+    // The direction comes from the official monthly index; none is loaded in
+    // this test, so it is null — never a made-up movement.
+    check('market movement is null without the official index, not invented',
+        ply?.change_pct === null,
         `got ${ply?.change_pct}`);
     eq('and the variance says I am paying over the odds',
         ply?.variance_pct, 10);                                   // 121 vs 110

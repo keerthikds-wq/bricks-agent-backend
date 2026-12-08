@@ -124,6 +124,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq("an owner gets no builder brief — no items, no margins", [ro.status, ro.body.data.builder, ro.body.data.items.length, ro.body.data.sites.length], [200, false, 0, 0]);
     const rp = await api.get(`/api/projects/${R._id}/profit`).set(tok(B));
     eq("GET /:pid/profit for the builder", [rp.status, rp.body.data.state, rp.body.data.projected_margin_inr], [200, "bad", -500000]);
+    eq("…with where the money went, biggest first", rp.body.data.by_category.map((c) => [c.label, c.inr]), [["Materials", 800000], ["Labour", 200000]]);
     const rx = await api.get(`/api/projects/${R._id}/profit`).set(tok(X));
     check("another builder can't read this site's margin", rx.status === 403 || rx.status === 404, `${rx.status}`);
     const rx2 = await api.get(`/api/projects/${R._id}/profit`).set(tok(O));

@@ -44,14 +44,47 @@ async function morningRun({ now = Date.now(), force = false } = {}) {
     return { sent, quiet, already, builders: builders.length };
 }
 
+/**
+ * Urgent weather: when a site being worked on has a serious alert (heavy rain
+ * on a pour, extreme heat, dangerous wind) for today or tomorrow, its builder
+ * hears now — not at 8 tomorrow. Once per site per alert day; 6 am–8 pm IST
+ * only. Quiet without OPENWEATHER_API_KEY.
+ */
+async function weatherRun({ now = Date.now(), force = false } = {}) {
+    if (String(process.env.TODAY_PUSH || "").toLowerCase() === "off") return { sent: 0, skipped: "off" };
+    const { configured } = require("./weather");
+    if (!configured()) return { sent: 0, skipped: "no weather key" };
+    const istHour = new Date(now + 5.5 * 3600e3).getUTCHours();
+    if (!force && (istHour < 6 || istHour >= 20)) return { sent: 0, skipped: "night" };
+    const { siteWeather } = require("../Controller/weather");
+    const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id phases pincode location").lean();
+    let sent = 0;
+    for (const p of sites) {
+        try {
+            const w = await siteWeather(p, { now });
+            const a = (w.alerts || []).find((x) => x.tone === "bad" && (x.day === today || x.when === "tomorrow"));
+            if (!a || !p.builder_id) continue;
+            const route = `/project/${p._id}?tab=feed&weather=${a.day}`;
+            if (await ProjectNotification.exists({ user_id: p.builder_id, route })) continue;
+            await notifyUsers([p.builder_id], { projectId: p._id, title: `${p.name}: ${a.title}`, body: a.do && a.do[0] ? a.do[0] : a.why, kind: "warning", route });
+            sent++;
+        } catch (e) { /* one site's forecast failing doesn't stop the rest */ }
+    }
+    return { sent, sites: sites.length };
+}
+
 let timer = null;
 /** Look every 15 minutes; morningRun itself decides whether it's time and who's done. */
 function start() {
     if (timer || process.env.NODE_ENV === "test") return;
-    const tick = () => morningRun().catch((e) => console.error("today push tick:", e.message));
+    const tick = () => {
+        morningRun().catch((e) => console.error("today push tick:", e.message));
+        weatherRun().catch((e) => console.error("weather push tick:", e.message));
+    };
     timer = setInterval(tick, 15 * 60 * 1000);
     if (timer.unref) timer.unref();
     setTimeout(tick, 60 * 1000).unref?.();
 }
 
-module.exports = { morningRun, start, ROUTE };
+module.exports = { morningRun, weatherRun, start, ROUTE };

@@ -91,15 +91,15 @@ app.use('/api/seller/login',  authLimiter);
 app.use('/api/builder/login', authLimiter);
 app.use('/api/masonry/login',  authLimiter);
 
-// Connect DB, seed default data, auto-seed price trends
+// Connect DB, seed default data, real market data (no generated samples)
 connect().then(async () => {
     require('./Utils/seedPackages')();
-    await require('./Utils/priceTrendScheduler')();
+    await require('./Utils/marketDataScheduler').start();
     require('./Utils/todayScheduler').start();
 }).catch(() => {
     setTimeout(async () => {
         require('./Utils/seedPackages')();
-        await require('./Utils/priceTrendScheduler')();
+        await require('./Utils/marketDataScheduler').start();
     }, 3000);
 });
 

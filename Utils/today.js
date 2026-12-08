@@ -19,6 +19,8 @@ const { healthFor } = require("../Controller/intelligence");
 const { buildForecast } = require("../Controller/forecast");
 const { profitForSites, lakh } = require("./profit");
 const { bookFor } = require("./builderBook");
+const { siteWeather } = require("../Controller/weather");
+const { pricesFor } = require("../Controller/prices");
 
 const DAY = 864e5;
 const MAX_ITEMS = 5;
@@ -28,10 +30,12 @@ const PER_SITE = 2;
 const WEIGHT = {
     overdue: 90, raise: 86, loss: 84, short: 80, slip: 68, approvals: 64,
     schedule: 56, budget: 52, wages: 46, quiet: 34, lever: 30,
+    weather: 82, price: 42,
 };
 const TONE = {
     overdue: "bad", raise: "money", loss: "bad", short: "bad", slip: "warn", approvals: "warn",
     schedule: "warn", budget: "warn", wages: "warn", quiet: "info", lever: "good",
+    weather: "bad", price: "warn",
 };
 
 const fmtDay = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -41,15 +45,26 @@ const istMidnight = (now = Date.now()) => {
 };
 const rupees = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-function item(kind, { site = null, title, why, amount = 0, action }) {
+function item(kind, { site = null, title, why, amount = 0, action, tone = null, detail = null, standard = null, tag = "" }) {
     const boost = amount > 0 ? Math.min(9, Math.log10(amount)) : 0;
     return {
-        key: `${kind}:${site ? site.id : "all"}:${action && (action.payment_id || action.type) || ""}`,
-        kind, tone: TONE[kind] || "info", site, title, why,
+        key: `${kind}:${site ? site.id : "all"}:${tag || (action && (action.payment_id || action.type)) || ""}`,
+        kind, tone: tone || TONE[kind] || "info", site, title, why,
         amount_inr: amount > 0 ? Math.round(amount) : null,
+        ...(detail ? { detail } : {}), ...(standard ? { standard } : {}),
         action, score: Math.round((WEIGHT[kind] + boost) * 10) / 10,
     };
 }
+
+// which materials a stage is about to need — for "prices are rising, buy now"
+const NEEDS = [
+    [/foundation|footing|plinth|structure|slab|column|beam|roof/i, ["steel", "cement", "aggregate", "sand"]],
+    [/brick|wall|masonry|block/i, ["bricks", "cement", "sand"]],
+    [/plaster/i, ["cement", "sand"]],
+    [/floor|til/i, ["tiles", "cement"]],
+    [/paint|finish/i, ["paint"]],
+];
+const needsOf = (stageName) => (NEEDS.find(([re]) => re.test(stageName || "")) || [null, []])[1];
 
 /** Things worth knowing from the builder's own records — never the market sample. */
 function factsFrom(book, profits, dayIndex) {
@@ -90,7 +105,7 @@ function factsFrom(book, profits, dayIndex) {
 async function todayFor(builderId, { now = Date.now() } = {}) {
     const b = new mongoose.Types.ObjectId(String(builderId));
     const projects = await Project.find({ builder_id: b, is_delete: 0, status: { $in: ["planning", "active", "on_hold"] } })
-        .select("name budget status progress phases start_date area_sqft floors builder_id client_name").lean();
+        .select("name budget status progress phases start_date area_sqft floors builder_id client_name pincode location").lean();
     const midnight = istMidnight(now);
     const dayIndex = Math.floor((midnight.getTime() + 5.5 * 3600e3) / DAY);
     if (!projects.length) return { as_of: new Date(now).toISOString(), sites: [], items: [], more: 0, pulse: null, facts: [] };
@@ -99,13 +114,16 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
     const site = (p) => ({ id: String(p._id), name: p.name });
     const byId = new Map(projects.map((p) => [String(p._id), p]));
 
-    const [health, profits, forecast, payments, book] = await Promise.all([
+    const [health, profits, forecast, payments, book, weather, prices] = await Promise.all([
         Promise.all(projects.map((p) => healthFor(p, { builder: true }).catch(() => null))),
         profitForSites(projects),
         buildForecast(b, { weeks: 4 }).catch(() => null),
         ProjectPayment.find({ project_id: { $in: ids }, is_delete: 0, status: { $in: ["scheduled", "pending"] } })
             .select("project_id status amount purpose stage_name phase_index due_date raised_at").lean(),
         bookFor(b).catch(() => null),
+        // the weather at sites being worked on (quiet when no key is set)
+        Promise.all(projects.map((p) => (p.status === "active" ? siteWeather(p, { now }).catch(() => null) : null))),
+        pricesFor(b).catch(() => null),
     ]);
 
     const items = [];
@@ -172,6 +190,39 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
             items.push(it);
         }
     });
+
+    // ── the weather, at the stage each site is at: the most pressing alert per site ──
+    weather.forEach((w, i) => {
+        if (!w || !w.alerts) return;
+        const top = w.alerts.find((a) => a.tone === "bad" || a.tone === "warn");
+        if (!top) return;
+        const pr = projects[i];
+        const it = item("weather", {
+            site: site(pr), tone: top.tone, tag: `${top.kind}:${top.day}`,
+            title: top.title, why: top.why, detail: top.do, standard: top.standard,
+            action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
+        });
+        if (top.tone === "warn") it.score -= 30;     // a warning ranks with the schedule, not above late money
+        if (top.when === "today") it.score += 4;
+        items.push(it);
+    });
+
+    // ── prices: paying over the going rate, or a material the next stage needs is getting dearer ──
+    if (prices) {
+        const stageNeeds = new Set(projects.filter((p) => p.status === "active").flatMap((p) => {
+            const ph = (p.phases || []).find((x) => x.status === "in_progress") || (p.phases || []).find((x) => x.status !== "completed");
+            return ph ? needsOf(ph.name) : [];
+        }));
+        for (const m of prices.materials) {
+            if (m.gap_pct != null && m.gap_pct >= 8) {
+                const v = m.verdict.find((x) => x.tone === "warn" && x.action) || m.verdict[0];
+                items.push(item("price", { title: `You pay ${m.gap_pct}% over the going rate for ${m.name.toLowerCase()}`, why: v.text, detail: v.action ? [v.action] : null, tag: `gap:${m.material}`, action: { type: "prices", label: "Compare prices" } }));
+            } else if (m.trend && m.trend.signal === "rising" && m.trend.change_3m_pct >= 5 && stageNeeds.has(m.material)) {
+                const v = m.verdict.find((x) => /Official index/.test(x.text));
+                items.push(item("price", { title: `${m.name} prices are rising — buy for the next stage now`, why: v ? v.text : "", detail: v && v.action ? [v.action] : null, tag: `rise:${m.material}`, action: { type: "prices", label: "Compare prices" } }));
+            }
+        }
+    }
 
     // ── cash across all sites ──
     if (forecast) {

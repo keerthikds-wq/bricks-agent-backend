@@ -1,4 +1,3 @@
-const PriceTrend = require("../Model/PriceTrend");
 const LedgerEntry = require("../Model/LedgerEntry");
 const Project = require("../Model/Project");
 const { visibleProjectFilter, callerId } = require("../Middleware/projectAccess");
@@ -57,9 +56,9 @@ exports.intelligence = async (req, res) => {
         const ids = projects.map((p) => p._id);
 
         const [points, bills] = await Promise.all([
-            PriceTrend.find({ recorded_at: { $gte: since } })
-                .sort({ material: 1, recorded_at: 1 })
-                .lean(),
+            // the market: what builders near you pay (pooled from bills), with the
+            // official index for the direction — never a generated sample
+            require("./materials").marketView({ pincode: req.query.pincode || "" }),
             ids.length
                 ? LedgerEntry.find({
                       project_id: { $in: ids },
@@ -74,13 +73,8 @@ exports.intelligence = async (req, res) => {
                 : [],
         ]);
 
-        // ── What the market did ────────────────────────────────────────────
-        const byMaterial = new Map();
-        for (const p of points) {
-            const arr = byMaterial.get(p.material) || [];
-            arr.push(p);
-            byMaterial.set(p.material, arr);
-        }
+        // ── What the market is doing ───────────────────────────────────────
+        const byMaterial = new Map(points.map((p) => [p.material, p]));
 
         // ── What this builder actually paid ────────────────────────────────
         //
@@ -110,14 +104,11 @@ exports.intelligence = async (req, res) => {
         const names = new Set([...byMaterial.keys(), ...mine.keys()]);
 
         for (const material of names) {
-            const series = byMaterial.get(material) || [];
-            const latest = series.length ? series[series.length - 1] : null;
-            const earliest = series.length ? series[0] : null;
-
-            const marketPaise = latest ? money.toPaise(latest.price) : null;
-            const changePct = latest && earliest && series.length > 1
-                ? pct(earliest.price, latest.price)
-                : null;
+            // the pooled market folds TMT into steel (both per kg)
+            const latest = byMaterial.get(material) || (material === "tmt_bars" ? byMaterial.get("steel") : null) || null;
+            const marketPaise = latest ? money.toPaise(String(latest.price)) : null;
+            // the official index's 3-month move: the direction of travel
+            const changePct = latest ? latest.change_pct : null;
 
             const own = mine.get(material);
             // Rounded once, at the end — the running total is exact paise.

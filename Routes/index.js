@@ -73,15 +73,14 @@ router.use('/builder',          require("./builder"));
 router.use('/boq',              require("./boq"));
 router.use('/builder-book',     require("./builder_book"));
 router.use('/today',            require("./today"));
+router.use('/prices',           require("./prices"));
+router.use('/weather',          require("./weather"));
 router.use('/rfq',              require("./rfq"));
-router.use('/price-trends',     require("./price_trend"));
 router.use('/reviews',          require("./review"));
 router.use('/inventory',        require("./inventory"));
 router.use('/wishlist',         require("./wishlist"));
-router.use('/timelines',          require("./project_timeline"));
 router.use('/prof-notifications',  require("./professional_notification"));
 router.use('/ai',                  require("./ai_assistant"));
-router.use('/home-design',         require("./home_design"));
 router.use('/design-gen',          require("./design_generation"));
 
 // ── Builder-centric merge (v2) ───────────────────────────────────────────────

@@ -316,34 +316,25 @@ function check(name, cond, detail = '') {
     check(`${p} is retired (410)`, rr.status === 410, `got ${rr.status}`);
   }
 
-  console.log('\n─── 11. Materials & rates (never an undated price) ───');
+  console.log('\n─── 11. Materials & rates (real prices only — no generated samples) ───');
 
   const PriceTrend = require(path.join(REPO, 'Model/PriceTrend'));
   const Product = require(path.join(REPO, 'Model/Product'));
   const days = (n) => new Date(Date.now() - n * 86400000);
 
-  // Own region: index.js runs priceTrendScheduler on boot, which seeds live
-  // 'national' rates and would otherwise mask these fixtures.
-  const REG = 'e2e-region';
-  await PriceTrend.create({ material: 'cement', price: 400, unit: 'per 50kg bag', region: REG, recorded_at: days(2) });
-  await PriceTrend.create({ material: 'cement', price: 380, unit: 'per 50kg bag', region: REG, recorded_at: days(35) });
-  // Steel's newest point is older than the 45-day staleness cutoff.
-  await PriceTrend.create({ material: 'steel', price: 62, unit: 'per kg', region: REG, recorded_at: days(120) });
+  // A generated "sample" price row must never reach a builder again.
+  await PriceTrend.create({ material: 'cement', price: 371, unit: 'per 50kg bag', region: 'national', source: 'seed', recorded_at: days(1) });
 
-  r = await api.get(`/api/materials/rates?region=${REG}`).set(auth(T.builder));
+  r = await api.get('/api/materials/rates').set(auth(T.builder));
   check('rates load', r.status === 200, `got ${r.status}`);
-  const cement = (r.body?.data?.items || []).find(i => i.material === 'cement');
-  check('fresh rate is returned', !!cement, 'cement missing');
-  check('rate carries the date it was recorded',
-    !!cement?.as_of && cement?.age_days >= 0, `as_of=${cement?.as_of}`);
-  check('trend computed against a ~30-day-old point',
-    cement?.change_pct === 5.3, `got ${cement?.change_pct}`);
-  check('stale material omitted rather than shown old',
-    !(r.body?.data?.items || []).some(i => i.material === 'steel'),
-    'steel was returned despite being 120 days old');
+  const items = r.body?.data?.items || [];
+  check('no sample price is served — only what builders paid',
+    items.every(i => i.source === "builders' bills") && !items.some(i => i.price === 371), JSON.stringify(items));
+  check("with too few builders' bills, there is no rate rather than a made-up one",
+    !items.some(i => i.material === 'cement'), JSON.stringify(items));
 
-  r = await api.get(`/api/materials/benchmark?material=steel&region=${REG}`).set(auth(T.builder));
-  check('benchmark returns null for stale material, not a guess',
+  r = await api.get('/api/materials/benchmark?material=steel').set(auth(T.builder));
+  check('benchmark returns null when there is no real rate, not a guess',
     r.status === 200 && r.body?.data?.rate === null, `got ${JSON.stringify(r.body?.data)}`);
 
   await Product.create({ name: 'Plain Cement', is_published: true, material_key: 'cement' });
