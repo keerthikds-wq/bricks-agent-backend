@@ -40,11 +40,12 @@ module.exports.siteWeather = siteWeather;
 /**
  * GET /api/weather/health — public, no login: is weather working on this
  * server? Names the source in use (never a key) and runs the real forecast
- * for one fixed test location (PIN 560068, Bengaluru), read for three sample
+ * for a test location (PIN 560068, Bengaluru; ?pin= one of a few fixed towns), read for three sample
  * stages. The forecast is cached 3 hours like any site's, so calling this
  * often costs at most a handful of API calls a day.
  */
-const PROBE = { _id: "probe", name: "Probe site", pincode: "560068" };
+// a fixed list of probe towns (so nobody can run up the bill with random PIN codes)
+const PROBE_PINS = { "560068": "Bengaluru", "600001": "Chennai", "682001": "Kochi", "194101": "Leh", "110001": "Delhi", "400001": "Mumbai", "302001": "Jaipur" };
 const STAGES = {
     pouring_structure: [{ name: "Foundation", status: "completed", completed_at: new Date(Date.now() - 3 * 864e5) }, { name: "Structure", status: "in_progress" }],
     brickwork: [{ name: "Structure", status: "completed", completed_at: new Date(Date.now() - 30 * 864e5) }, { name: "Brickwork & Walls", status: "in_progress" }],
@@ -55,6 +56,8 @@ exports.health = async (req, res) => {
     if (!source) return ok(res, { configured: false, source: null });
     try {
         const { forecastFor } = require("../Utils/weather");
+        const pin = PROBE_PINS[String(req.query.pin || "")] ? String(req.query.pin) : "560068";
+        const PROBE = { _id: "probe", name: "Probe site", pincode: pin };
         const f = await forecastFor(PROBE);
         if (!f) return ok(res, { configured: true, source, working: false, note: "PIN code not found" });
         const stages = {};
@@ -62,7 +65,7 @@ exports.health = async (req, res) => {
             stages[k] = alertsFor({ ...PROBE, phases }, f).alerts.map((a) => ({ tone: a.tone, when: a.when, title: a.title, standard: a.standard }));
         }
         return ok(res, {
-            configured: true, working: true, source: f.source || source, place: f.place.name, fetched_at: f.fetched_at,
+            configured: true, working: true, source: f.source || source, pin, place: f.place.name, fetched_at: f.fetched_at,
             hours: (f.slots || []).length,
             days: f.days.slice(0, 5).map((d) => ({ date: d.date, max: d.max, min: d.min, rain_mm: d.rain_mm, pop: d.pop, gust_kmh: d.gust_kmh, what: d.what })),
             alerts_by_stage: stages,
