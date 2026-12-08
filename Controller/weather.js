@@ -72,7 +72,7 @@ const PROBE_PINS = { "560068": "Bengaluru", "600001": "Chennai", "682001": "Koch
 const STAGES = {
     pouring_structure: [{ name: "Foundation", status: "completed", completed_at: new Date(Date.now() - 3 * 864e5) }, { name: "Structure", status: "in_progress" }],
     brickwork: [{ name: "Structure", status: "completed", completed_at: new Date(Date.now() - 30 * 864e5) }, { name: "Brickwork & Walls", status: "in_progress" }],
-    excavation: [{ name: "Foundation", status: "in_progress" }],
+    excavation: [{ name: "Planning & Design", status: "completed" }, { name: "Excavation", status: "in_progress" }],
 };
 exports.health = async (req, res) => {
     const source = process.env.GOOGLE_WEATHER_API_KEY ? "Google Weather" : process.env.OPENWEATHER_API_KEY ? "OpenWeather" : null;
@@ -96,6 +96,7 @@ exports.health = async (req, res) => {
         return ok(res, {
             configured: true, working: true, source: base.source, pin, place: base.place, state: base.state, fetched_at: base.fetched_at,
             days: base.days.length,
+            hours_today: base.today ? base.today.hours.length : 0,
             events: base.events.map((e) => ({ tone: e.tone, title: e.title, when: e.when, official: e.official, source: e.source })),
             by_stage: stages,
         });

@@ -28,7 +28,7 @@ const WeatherCache = models.weathercache || model("weathercache", new Schema({
     fetched_at: { type: Date, default: null },
 }, { timestamps: true }));
 
-const GEO_V = 3;
+const GEO_V = 4;
 const DAY = 864e5;
 const owmBase = () => (process.env.OPENWEATHER_URL || "https://api.openweathermap.org").replace(/\/$/, "");
 const gWeatherBase = () => (process.env.GOOGLE_WEATHER_URL || "https://weather.googleapis.com").replace(/\/$/, "");
@@ -81,6 +81,11 @@ async function geocode({ pin = null, lat = null, lon = null }) {
             return pin ? null : { lat, lon, name: "", state: "" };
         }
         const out = fromGoogleResult(g.results[0]);
+        if (pin && (!out.name || !out.state)) {
+            // some PIN codes come back without a town or state: ask again by the point (once per place)
+            const back = await geocode({ lat: out.lat, lon: out.lon }).catch(() => null);
+            if (back) return { ...out, name: out.name || back.name, state: out.state || back.state };
+        }
         return pin ? out : { ...out, lat, lon };   // a map pin stays where it was dropped
     }
     if (!pin) return { lat, lon, name: "", state: "" };
@@ -224,7 +229,15 @@ function summarise(rawOrHours) {
 async function fetchGoogle(place) {
     const ll = `location.latitude=${place.lat}&location.longitude=${place.lon}`;
     const key = `key=${process.env.GOOGLE_WEATHER_API_KEY}`;
-    const daysR = await getJson(`${gWeatherBase()}/v1/forecast/days:lookup?${ll}&days=10&pageSize=10&${key}`);
+    // 10 days, a page at a time (Google pages the daily forecast)
+    const daysRaw = [];
+    let dToken = "";
+    for (let page = 0; page < 4; page++) {
+        const r = await getJson(`${gWeatherBase()}/v1/forecast/days:lookup?${ll}&days=10&pageSize=10${dToken ? `&pageToken=${encodeURIComponent(dToken)}` : ""}&${key}`);
+        daysRaw.push(...(r.forecastDays || []));
+        dToken = r.nextPageToken || "";
+        if (!dToken || daysRaw.length >= 10) break;
+    }
     const hoursRaw = [];
     let token = "";
     for (let page = 0; page < 2; page++) {   // today and tomorrow, 24 hours to a page
@@ -233,7 +246,7 @@ async function fetchGoogle(place) {
         token = r.nextPageToken || "";
         if (!token) break;
     }
-    const r = assemble(googleDays(daysR.forecastDays), googleHours(hoursRaw));
+    const r = assemble(googleDays(daysRaw), googleHours(hoursRaw));
     return { ...r, source: "Google Weather" };
 }
 

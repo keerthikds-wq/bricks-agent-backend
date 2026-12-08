@@ -228,7 +228,7 @@ function workPlan(stageName, forecast, { now = Date.now() } = {}) {
         // the headline for the day: the day's verdict, sharpened by its hours
         let label = d.label;
         if (window && d.verdict !== "go") { const what = act.go.replace(/^Good (to|for) /, ""); label = d.verdict === "stop" && window.to - window.from >= 3 ? `${what[0].toUpperCase()}${what.slice(1)} only ${window.label}` : `${d.label} · best ${window.label}`; }
-        else if (window && d.verdict === "go") label = `${d.label} · best ${window.label}`;
+        // a clear day needs no window: "Good to pour" says it all
         return { date, name: d.name, verdict: d.verdict, label, why: d.why, window, hours: hs.map((h) => ({ hour: h.hour, verdict: h.verdict, label: h.label, why: h.why, temp: h.temp, pop: h.pop, rain: h.rain, gust: h.gust, thunder: h.thunder, what: h.what })) };
     };
     const best = days.filter((d) => d.verdict === "go").slice(0, 4).map((d) => ({ date: d.date, name: d.name }));
