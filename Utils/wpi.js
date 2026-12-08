@@ -42,9 +42,30 @@ function monthKey(h) {
     return `${y}-${MONTHS[m[1].toLowerCase()]}`;
 }
 
+/**
+ * The government site sends its own certificate but not the Let's Encrypt
+ * intermediates above it (YR1, and Root YR cross-signed by ISRG Root X1), so
+ * Node can't build the chain ("unable to verify the first certificate"). The
+ * two public intermediates ship in data/certs and are offered for this host
+ * only; trust still ends at Node's own ISRG Root X1 — nothing is switched off.
+ */
+const tls = require("tls");
+let CA = null;
+function caForHost() {
+    if (CA) return CA;
+    try {
+        const extra = require("fs").readFileSync(require("path").join(__dirname, "..", "data", "certs", "letsencrypt-yr-intermediates.pem"), "utf8");
+        CA = [...tls.rootCertificates, extra];
+    } catch (e) {
+        CA = undefined;   // fall back to Node's defaults
+    }
+    return CA;
+}
+
 function get(url, { binary = false, timeout = 60000 } = {}) {
     return new Promise((resolve, reject) => {
-        const req = https.get(url, { headers: { "User-Agent": "BricksAgent/1.0 (price index reader)" }, timeout }, (res) => {
+        const ca = new URL(url).hostname === "eaindustry.nic.in" ? caForHost() : undefined;
+        const req = https.get(url, { headers: { "User-Agent": "BricksAgent/1.0 (price index reader)" }, timeout, ...(ca ? { ca } : {}) }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                 res.resume();
                 return resolve(get(new URL(res.headers.location, url).toString(), { binary, timeout }));
