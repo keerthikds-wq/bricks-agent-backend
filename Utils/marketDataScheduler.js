@@ -14,7 +14,7 @@
  *     14th, and a check that finds nothing new costs one page fetch.
  */
 const PriceTrend = require("../Model/PriceTrend");
-const { refreshIndex } = require("./wpi");
+const { refreshIndex, seedIfEmpty } = require("./wpi");
 
 async function purgeSamples() {
     try {
@@ -31,6 +31,8 @@ let timer = null;
 async function start() {
     await purgeSamples();
     if (process.env.NODE_ENV === "test" || timer) return;
+    // the official index is never empty: the bundled real release until a newer one is fetched
+    await seedIfEmpty().catch(() => null);
     const tick = () => refreshIndex().then((r) => { if (r && (r.changed || r.error)) console.log("[market data] price index:", JSON.stringify(r)); });
     setTimeout(tick, 30 * 1000).unref?.();
     timer = setInterval(tick, 24 * 3600 * 1000);

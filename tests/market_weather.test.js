@@ -147,6 +147,13 @@ const fakeWeather = () => new Promise((resolve) => {
     eq("steel: +8.8% in 3 months → rising", [tr.steel.change_3m_pct, tr.steel.signal, tr.steel.month], [8.8, "rising", "2026-10"]);
     eq("cement: +1.9% in 3 months → steady", [tr.cement.change_3m_pct, tr.cement.signal], [1.9, "steady"]);
     eq("the last 12 months come with it", tr.cement.series.length, 12);
+    // the bundled real release fills an empty table (a server that can't reach the government site still shows the index)
+    await MaterialIndex.deleteMany({});
+    const seeded = await wpi.seedIfEmpty();
+    eq("an empty index is filled from the bundled October 2026 release", [seeded.seeded, await MaterialIndex.countDocuments()], [true, 43 * 9]);
+    eq("…and never over an index that has data", (await wpi.seedIfEmpty()).seeded, false);
+    const ph = await api.get("/api/prices/health");
+    eq("public status: rows and the latest month, no login", [ph.status, ph.body.data.rows, ph.body.data.latest_month], [200, 43 * 9, "2026-10"]);
 
     console.log("\n--- builders' bills, pooled ---");
     const mk = async (name, phone) => User.create({ name, phone, pincode: "560001", role: "builder" });

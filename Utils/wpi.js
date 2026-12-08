@@ -95,24 +95,49 @@ async function store(docs) {
     return (res.upsertedCount ?? res.nUpserted ?? 0) + (res.modifiedCount ?? res.nModified ?? 0);
 }
 
-let lastTry = 0;
+/**
+ * A real release shipped with the server (data/), so the index is never empty
+ * while the government site can't be reached. Loaded only into an empty table;
+ * a newer release from the site replaces it as soon as one is fetched.
+ */
+const BUNDLED = { file: require("path").join(__dirname, "..", "data", "wpi_monthly_index_202611.xlsx"), stamp: "202611" };
+async function seedIfEmpty() {
+    if (await MaterialIndex.estimatedDocumentCount()) return { seeded: false };
+    try {
+        const docs = parseRelease(require("fs").readFileSync(BUNDLED.file), BUNDLED.stamp);
+        await store(docs);
+        return { seeded: true, rows: docs.length };
+    } catch (e) {
+        return { seeded: false, error: e.message };
+    }
+}
+
+let lastTry = 0, lastResult = null;
 /** Fetch the newest release unless we already have it (at most one attempt every 6 hours). */
 async function refreshIndex({ force = false } = {}) {
     if (!force && Date.now() - lastTry < 6 * 3600e3) return { skipped: "recently tried" };
     lastTry = Date.now();
+    const seed = await seedIfEmpty();
     try {
         const html = await get(PAGE);
         const f = latestFileIn(html);
-        if (!f) return { error: "no release found on the page" };
+        if (!f) return (lastResult = { error: "no release found on the page", seed });
         const have = await MaterialIndex.exists({ file: f.stamp });
-        if (have && !force) return { up_to_date: f.stamp };
+        if (have && !force) return (lastResult = { up_to_date: f.stamp, seed });
         const docs = parseRelease(await get(f.url, { binary: true }), f.stamp);
         const changed = await store(docs);
-        return { file: f.stamp, rows: docs.length, changed };
+        return (lastResult = { file: f.stamp, rows: docs.length, changed, seed });
     } catch (e) {
         console.error("price index refresh failed (keeping what we have):", e.message);
-        return { error: e.message };
+        return (lastResult = { error: e.message, seed });
     }
+}
+
+/** What the index holds, and how the last refresh went — for the public status check. */
+async function indexStatus() {
+    const rows = await MaterialIndex.estimatedDocumentCount();
+    const latest = await MaterialIndex.findOne().sort({ month: -1 }).select("month file").lean();
+    return { rows, latest_month: latest ? latest.month : null, release: latest ? latest.file : null, last_refresh: lastResult, last_try: lastTry ? new Date(lastTry).toISOString() : null };
 }
 
 const pct = (a, b) => (a && b ? Math.round(((b - a) / a) * 1000) / 10 : null);
@@ -144,4 +169,4 @@ async function trendsFor(materials = Object.keys(ITEMS)) {
     return out;
 }
 
-module.exports = { refreshIndex, trendsFor, parseRelease, latestFileIn, monthKey, store, ITEMS };
+module.exports = { refreshIndex, trendsFor, parseRelease, latestFileIn, monthKey, store, seedIfEmpty, indexStatus, ITEMS };
