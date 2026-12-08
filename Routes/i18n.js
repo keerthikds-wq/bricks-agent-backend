@@ -97,15 +97,23 @@ router.post("/run/:lang", async (req, res) => {
     jobs.run[lang] = state;
     (async () => {
         const BATCH = 20;
-        for (let i = 0; i < todo.length; i += BATCH) {
-            const out = await pipeline.translateBatch(lang, todo.slice(i, i + BATCH));
-            for (const [key, e] of Object.entries(out)) {
-                if (e.status === "error") state.errors++;
-                await Translation.updateOne({ key, lang }, { $set: { key, lang, ...e } }, { upsert: true }).catch(() => {});
+        // three batches at a time: the AI's thinking time dominates, not the calls
+        const batches = [];
+        for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+        let next = 0;
+        const worker = async () => {
+            while (next < batches.length) {
+                const batch = batches[next++];
+                const out = await pipeline.translateBatch(lang, batch);
+                for (const [key, e] of Object.entries(out)) {
+                    if (e.status === "error") state.errors++;
+                    await Translation.updateOne({ key, lang }, { $set: { key, lang, ...e } }, { upsert: true }).catch(() => {});
+                }
+                state.done += batch.length;
+                i18n.refreshDb(lang);
             }
-            state.done = Math.min(i + BATCH, todo.length);
-            i18n.refreshDb(lang);
-        }
+        };
+        await Promise.all([worker(), worker(), worker()]);
         state.running = false;
         state.finished = new Date();
     })().catch((e) => { state.running = false; state.error = String(e.message).slice(0, 200); });

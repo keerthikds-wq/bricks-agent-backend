@@ -95,7 +95,8 @@ async function translateBatch(lang, batch) {
     if (engineFor() === "ai") {
         try { fromAi = await aiTranslate(lang, batch.map((m) => m.key)); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
     }
-    for (const [i, m] of batch.entries()) {
+    // lines in parallel, five at a time (Sarvam's back-translation is a call each)
+    const one = async (m, i) => {
         const kind = m.kind || kindOf(m.key);
         try {
             let text;
@@ -111,8 +112,8 @@ async function translateBatch(lang, batch) {
         } catch (e) {
             out[m.key] = { status: "error", error: String(e.message).slice(0, 160) };
         }
-        await sleep(250);
-    }
+    };
+    for (let k = 0; k < batch.length; k += 5) await Promise.all(batch.slice(k, k + 5).map((m, j) => one(m, k + j)));
     const toJudge = done.filter((b) => !b.fails.length);
     const scores = await judge(lang, toJudge);
     for (const b of done) {

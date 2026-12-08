@@ -10,11 +10,6 @@
   "kind": "fragment"
  },
  {
-  "key": " of {totalCount} done",
-  "origin": "app",
-  "kind": "fragment"
- },
- {
   "key": " the sum of ",
   "origin": "app",
   "kind": "fragment"
@@ -243,6 +238,11 @@
   "key": "{need} need attention",
   "origin": "app",
   "kind": "label"
+ },
+ {
+  "key": "{pct}% ready — the rest in English for now",
+  "origin": "app",
+  "kind": "sentence"
  },
  {
   "key": "{projectName} is up to date",
@@ -650,6 +650,21 @@
   "kind": "label"
  },
  {
+  "key": "All {n} steps",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "All {n} steps · choose what this site needs",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "ALL DONE",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "all time",
   "origin": "app",
   "kind": "label"
@@ -846,6 +861,11 @@
  },
  {
   "key": "Before you order or pour",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Being translated and checked — English until then",
   "origin": "app",
   "kind": "sentence"
  },
@@ -1485,6 +1505,16 @@
   "kind": "label"
  },
  {
+  "key": "Done already",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Done before",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "Done before the site came onto Bricks Agent",
   "origin": "server",
   "kind": "sentence"
@@ -1555,9 +1585,19 @@
   "kind": "label"
  },
  {
+  "key": "Due",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "Due = brought forward + earned this week − already paid. Change any amount — keep part of an advance, or pay a little extra. It shows on their statement either way.",
   "origin": "app",
   "kind": "sentence"
+ },
+ {
+  "key": "DUE AGAIN",
+  "origin": "app",
+  "kind": "label"
  },
  {
   "key": "Due from the owner now",
@@ -2320,6 +2360,11 @@
   "kind": "label"
  },
  {
+  "key": "Marked done",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "Mason — per day (₹)",
   "origin": "app",
   "kind": "sentence"
@@ -2465,6 +2510,16 @@
   "kind": "label"
  },
  {
+  "key": "Next",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "NEXT",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "NEXT {length} DAYS",
   "origin": "app",
   "kind": "label"
@@ -2586,6 +2641,21 @@
  },
  {
   "key": "Not marked",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Not needed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Not needed for this site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Not needed here",
   "origin": "app",
   "kind": "label"
  },
@@ -2726,6 +2796,11 @@
  },
  {
   "key": "Number of steps",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "of {total} done",
   "origin": "app",
   "kind": "label"
  },
@@ -3675,6 +3750,11 @@
   "kind": "label"
  },
  {
+  "key": "Set aside for this site — tap to bring it back",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
   "key": "Set the owner's payment stages",
   "origin": "server",
   "kind": "sentence"
@@ -4030,6 +4110,11 @@
   "kind": "sentence"
  },
  {
+  "key": "STEP {n}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
   "key": "Step {x} of {length} · {x2}",
   "origin": "app",
   "kind": "sentence"
@@ -4041,6 +4126,16 @@
  },
  {
   "key": "Stock at which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stop asking",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Stop asking on this site",
   "origin": "app",
   "kind": "sentence"
  },
@@ -4483,6 +4578,11 @@
   "key": "Use the book's numbers",
   "origin": "app",
   "kind": "label"
+ },
+ {
+  "key": "use the dots on a step to set it aside or mark it done",
+  "origin": "app",
+  "kind": "sentence"
  },
  {
   "key": "Use this spot",
