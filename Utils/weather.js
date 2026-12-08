@@ -28,7 +28,7 @@ const WeatherCache = models.weathercache || model("weathercache", new Schema({
     fetched_at: { type: Date, default: null },
 }, { timestamps: true }));
 
-const GEO_V = 5;
+const GEO_V = 6;
 const FORECAST_V = 3;   // bump when the stored shape changes: places refetch at once, not tomorrow
 const DAY = 864e5;
 const owmBase = () => (process.env.OPENWEATHER_URL || "https://api.openweathermap.org").replace(/\/$/, "");
@@ -76,7 +76,9 @@ function fromGoogleResults(results) {
     const name = find(["sublocality", "locality"]) || find(["administrative_area_level_3", "administrative_area_level_2"])
         || String(named.formatted_address || "").split(",")[0].replace(/\d{6}/, "").trim();
     const r0 = results[0];
-    return { lat: r0.geometry.location.lat, lon: r0.geometry.location.lng, name, state: find(["administrative_area_level_1"]) };
+    // a plus code ("29WM+2M9") is a map grid square, not a town
+    const plus = /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{0,3}/i.test(name);
+    return { lat: r0.geometry.location.lat, lon: r0.geometry.location.lng, name: plus ? "" : name, state: find(["administrative_area_level_1"]) };
 }
 
 async function geocode({ pin = null, lat = null, lon = null }) {
