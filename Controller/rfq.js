@@ -1,6 +1,14 @@
 const RFQ    = require("../Model/RFQ");
 const BOQ    = require("../Model/BOQ");
 const Seller = require("../Model/Seller");
+const Project = require("../Model/Project");
+
+/** The site a request is for — only one of the caller's own (it ticks the site's "prices from suppliers" step). */
+async function ownSite(id, userId) {
+    if (!id || !/^[a-f0-9]{24}$/i.test(String(id))) return null;
+    const p = await Project.findOne({ _id: id, builder_id: userId, is_delete: 0 }).select("_id").lean();
+    return p ? p._id : null;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BUYER / BUILDER / MASON — Create & Manage RFQs
@@ -16,7 +24,7 @@ exports.createRFQ = async (req, res) => {
             material_name, category, quantity, unit, specifications,
             brand_preference, delivery_location, delivery_pincode,
             required_by, budget_min, budget_max, lat, lng,
-            boq_id, boq_item_name,
+            boq_id, boq_item_name, project_id,
         } = req.body;
 
         if (!material_name || !quantity || !unit || !delivery_location) {
@@ -43,6 +51,7 @@ exports.createRFQ = async (req, res) => {
             lng: lng || 0,
             boq_id:       boq_id        || null,
             boq_item_name: boq_item_name || "",
+            project_id:   await ownSite(project_id, req.user.id),
         });
 
         res.status(201).json({ status: 201, message: "RFQ created successfully", data: rfq });
@@ -97,6 +106,7 @@ exports.createFromBOQ = async (req, res) => {
                 lng: lng || 0,
                 boq_id:       boq._id,
                 boq_item_name: category,
+                project_id:   boq.project_id || null,
             });
             created.push(rfq);
         }

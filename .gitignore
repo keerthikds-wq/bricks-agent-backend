@@ -51,3 +51,6 @@ eval/bills/.chrome/
 # the 3D viewer's built bundle IS shipped (Render serves it as-is); only local test scenes stay out
 !viewer3d/dist/
 viewer3d/dist/_dev_*
+
+# review sheets (scripts/i18n_review.js)
+i18n/out/

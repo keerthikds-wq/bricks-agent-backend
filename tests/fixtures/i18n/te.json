@@ -1,0 +1,7 @@
+{
+ "Where the site is": {"text":"సైట్ ఎక్కడ ఉంది","status":"pass"},
+ "{n} photos": {"text":"{n} ఫోటోలు","status":"pass"},
+ "Add where the site is": {"text":"సైట్ ఎక్కడ ఉందో చేర్చండి","status":"review"},
+ "Add supplier": {"text":"సప్లయర్ ని జోడించండి","status":"review"},
+ "Planning": {"text":"ప్లానింగ్","status":"approved"}
+}

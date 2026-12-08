@@ -30,6 +30,35 @@ exports.today = async (req, res) => {
 // where the money has gone, by kind of cost, biggest first
 const LABEL = { material_bill: 'Materials', labour_wage: 'Labour', subcontractor: 'Subcontractors', equipment_rent: 'Equipment', transport: 'Transport', permit_fee: 'Permits & fees', expense: 'Site expenses' };
 
+/**
+ * The adopted estimate, part by part, beside what each part has cost so far —
+ * so the card can always show the breakup and the builder can open it to change it.
+ */
+async function estimateAgainstSpend(pid, cats) {
+    const AiArtifact = require('../Model/AiArtifact');
+    const a = await AiArtifact.findOne({ project_id: pid, kind: 'cost_estimate', is_delete: 0, 'input.baseline': true })
+        .sort({ createdAt: -1 }).select('input result.tiers result.basis createdAt').lean();
+    const tier = a && a.input && a.input.baseline_tier;
+    const t = tier && a.result && a.result.tiers && a.result.tiers[tier];
+    if (!t) return null;
+    const spent = (...keys) => Math.round(cats.filter((c) => keys.includes(c._id)).reduce((s, c) => s + c.p, 0) / 100);
+    return {
+        id: a._id,
+        tier,
+        total_inr: t.total_cost_inr,
+        cost_inr: t.total_cost_inr - (t.builder_margin_inr || 0),
+        margin_inr: t.builder_margin_inr || 0,
+        margin_pct: a.result.basis ? a.result.basis.margin_pct : null,
+        adopted_at: a.input.adopted_at || a.createdAt,
+        parts: [
+            { key: 'materials', label: 'Materials & finishing', plan_inr: (t.material_cost_inr || 0) + (t.finishing_cost_inr || 0), spent_inr: spent('material_bill') },
+            { key: 'labour', label: 'Labour', plan_inr: t.labour_cost_inr || 0, spent_inr: spent('labour_wage', 'subcontractor') },
+            { key: 'equipment', label: 'Equipment', plan_inr: t.equipment_cost_inr || 0, spent_inr: spent('equipment_rent') },
+            { key: 'other', label: 'Transport, fees & extras', plan_inr: t.contingency_inr || 0, spent_inr: spent('transport', 'permit_fee', 'expense') },
+        ],
+    };
+}
+
 exports.profit = async (req, res) => {
     try {
         const LedgerEntry = require('../Model/LedgerEntry');
@@ -42,6 +71,7 @@ exports.profit = async (req, res) => {
         ]);
         p.by_category = cats.filter((c) => c.p > 0).sort((a, b) => b.p - a.p)
             .map((c) => ({ category: c._id, label: LABEL[c._id] || c._id, inr: Math.round(c.p / 100) }));
+        p.estimate = await estimateAgainstSpend(req.project._id, cats);
         return ok(res, p);
     } catch (err) {
         console.error("profit error:", err);

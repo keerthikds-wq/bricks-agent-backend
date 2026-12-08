@@ -1,0 +1,6 @@
+[
+ {"key":"Where the site is","origin":"server","kind":"label"},
+ {"key":"{n} photos","origin":"server","kind":"label"},
+ {"key":"Add where the site is","origin":"server","kind":"label"},
+ {"key":"Add supplier","origin":"app","kind":"label"}
+]

@@ -58,7 +58,9 @@ function plausible(rate, typical) {
  * @param book     Utils/builderBook bookFor(...)
  * @param opts     { plan: { built_up_sqft, floors, walls (wallQuantities) } | null, margin_pct }
  */
-function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
+function estimateFor(project, book, { plan = null, margin_pct = 10, overrides = null } = {}) {
+    // the builder's own changes: a rate (for the standard spec), a quantity, the labour rate
+    const ov = cleanOverrides(overrides);
     const floors = (plan && plan.floors) || Math.max(1, Number(project.floors) || 1);
     const builtUp = (plan && plan.built_up_sqft) || (Number(project.area_sqft) || 0) * floors;
     if (!(builtUp >= 100)) {
@@ -92,13 +94,18 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
         const lines = [];
         for (const r of rules) {
             const planQty = fromPlan[r.material];
-            const qty = planQty != null ? planQty : Math.ceil(r.qty[tier] * builtUp * 100) / 100;
+            const setQty = ov.qtys[r.material];
+            const qty = setQty != null ? setQty : planQty != null ? planQty : Math.ceil(r.qty[tier] * builtUp * 100) / 100;
             // the price: the builder's own (scaled to this spec), else the market, else the rule
             const material = RULE_MATERIAL[r.material];
             const book_rate = material ? rateFor(book, material, r.unit) : null;
             const specScale = r.rate[tier] / r.rate.standard;
             let rate = r.rate[tier], source = "typical", n = 0, confidence = "none", note = null;
-            if (book_rate && plausible(book_rate.value, r.rate.standard)) {
+            if (ov.rates[r.material] != null) {
+                rate = Math.round(ov.rates[r.material] * specScale * 100) / 100;
+                source = "you set"; n = 0; confidence = "high";
+                if (tier !== "standard" && specScale !== 1) note = `${tier} spec`;
+            } else if (book_rate && plausible(book_rate.value, r.rate.standard)) {
                 rate = Math.round(book_rate.value * specScale * 100) / 100;
                 source = book_rate.source; n = book_rate.n; confidence = book_rate.confidence;
                 if (tier !== "standard" && specScale !== 1) note = `${tier} spec`;
@@ -110,11 +117,11 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
                 material: r.material, category: r.category, group: r.group,
                 qty, unit: r.unit, rate, amount,
                 source, n, confidence,
-                qty_source: planQty != null ? "your floor plan" : "thumb rule",
+                qty_source: setQty != null ? "you set" : planQty != null ? "your floor plan" : "thumb rule",
                 ...(note ? { note } : {}),
             });
             if (tier === "standard") {
-                count[source === "your bills" ? "your_bills" : source === "typical" ? "typical" : "market"]++;
+                count[source === "your bills" || source === "you set" ? "your_bills" : source === "typical" ? "typical" : "market"]++;
                 if (planQty != null) count.floor_plan++;
             }
         }
@@ -122,11 +129,13 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
         const finishing_cost = lines.filter((l) => l.group === "finishing").reduce((a, l) => a + l.amount, 0);
         // labour: the builder's own sites, else typical
         const ownLabour = book && book.cost_per_sqft && book.cost_per_sqft.labour;
-        const labourRate = ownLabour && ownLabour.value ? ownLabour.value * (TYPICAL_LABOUR[tier] / TYPICAL_LABOUR.standard) : TYPICAL_LABOUR[tier];
+        const tierScale = TYPICAL_LABOUR[tier] / TYPICAL_LABOUR.standard;
+        const labourRate = ov.labour != null ? ov.labour * tierScale
+            : ownLabour && ownLabour.value ? ownLabour.value * tierScale : TYPICAL_LABOUR[tier];
         const labour = {
             per_sqft: Math.round(labourRate),
             amount: Math.round(labourRate * builtUp),
-            source: ownLabour && ownLabour.value ? "your sites" : "typical",
+            source: ov.labour != null ? "you set" : ownLabour && ownLabour.value ? "your sites" : "typical",
             n: ownLabour ? ownLabour.n : 0,
             ...(ownLabour && ownLabour.note ? { note: ownLabour.note } : {}),
         };
@@ -173,11 +182,29 @@ function estimateFor(project, book, { plan = null, margin_pct = 10 } = {}) {
     else notes.push("Quantities are per-sq-ft thumb rules — draw the floor plan to measure the walls.");
     return {
         basis: { built_up_sqft: Math.round(builtUp), floors, from: plan ? "floor plan" : "site details", margin_pct: Number(margin_pct) || 0 },
+        overrides: ov.any ? { rates: ov.rates, qtys: ov.qtys, ...(ov.labour != null ? { labour_per_sqft: ov.labour } : {}) } : null,
         tiers,
         provenance: count,
         notes,
         book_as_of: book ? book.as_of : null,
     };
+}
+
+/** Only positive numbers for materials the estimate knows. */
+function cleanOverrides(o) {
+    const out = { rates: {}, qtys: {}, labour: null, any: false };
+    if (!o || typeof o !== "object") return out;
+    const known = new Set(Object.values(THUMB_RULES_PER_SQFT).flat().map((r) => r.material));
+    for (const [k, map] of [["rates", o.rates], ["qtys", o.qtys]]) {
+        if (!map || typeof map !== "object") continue;
+        for (const [m, v] of Object.entries(map)) {
+            const n = Number(v);
+            if (known.has(m) && Number.isFinite(n) && n > 0 && n < 1e8) { out[k][m] = Math.round(n * 100) / 100; out.any = true; }
+        }
+    }
+    const l = Number(o.labour_per_sqft);
+    if (Number.isFinite(l) && l > 0 && l < 1e5) { out.labour = Math.round(l); out.any = true; }
+    return out;
 }
 
 /** Months to build: the builder's own stage times when they have most of them, else a typical pace. */

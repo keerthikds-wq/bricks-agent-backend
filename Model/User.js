@@ -8,6 +8,8 @@ const userSchema = new Schema(
         email: {
             type: String,
         },
+        // The app's language for this person — what pushes and server lines are written in.
+        language: { type: String, enum: ["en", "te", "kn", "hi"], default: "en" },
         phone: {
             type: String,
             min: 10,

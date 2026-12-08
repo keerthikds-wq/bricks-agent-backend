@@ -62,6 +62,7 @@ router.post ("/:pid/curing/:lid/water",            Auth, checkWriters, checks.ma
 router.post ("/:pid/curing/:lid/cubes",            Auth, checkWriters, checks.addCubes);
 
 router.get("/:pid/workflow", Auth, projectAccess("any"), workflow.getWorkflow);
+router.patch("/:pid/workflow/:key", Auth, projectAccess("builder"), workflow.setStep);
 
 // Getting paid by the owner: plan, raise, reminders, receipts, the bank's stage letter
 const billing = require("../Controller/billing");

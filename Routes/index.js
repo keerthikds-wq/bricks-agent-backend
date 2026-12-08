@@ -98,6 +98,7 @@ router.use('/cash',                  require("./cash"));
 router.use('/business-profile',      require("./business"));
 router.use('/finance',               require("./finance"));
 router.use('/people',                require("./people"));
+router.use('/i18n',                  require("./i18n"));
 router.use('/assistant',             require("./assistant"));
 router.use('/intelligence',          require("./intelligence"));
 

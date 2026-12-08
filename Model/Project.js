@@ -115,6 +115,13 @@ const projectSchema = new Schema(
             last_id:      { type: Schema.Types.ObjectId },
         },
 
+        // The builder's say on the site's journey (Controller/project_workflow):
+        // steps this site doesn't need, and steps done outside the app.
+        workflow: {
+            skipped: { type: [String], default: [] },
+            marked:  { type: [String], default: [] },
+        },
+
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },
     { timestamps: true }

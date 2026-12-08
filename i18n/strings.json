@@ -1,0 +1,5022 @@
+[
+ {
+  "key": "   ·   Hardest: ",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": " (PPC/PSC: allow longer)",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": " of {totalCount} done",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": " the sum of ",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": " towards ",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": "· {done} of {total} courses laid",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{a} days",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{age}-day cubes",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{amount} budget · set {date}",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{amount} requested",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{amount}/sq ft · about {x} months",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{area} sq ft · ground floor only",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{area} sq ft a floor · G+{up} · {built} sq ft built",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{area} sq ft priced from your own bills — economy, standard and premium, every price with its source.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{builderName} invited you to",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{compact} received so far",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{completed} of {length} stages done",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{count} on site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{done_qty}{x} {x2} · earned {x3}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{done} of {total} courses laid",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{done} of {total} steps done — last: {step}, {date}.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{done} of {total} steps done.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{done} of {total} steps done. {step} is due again.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "{got} of {total} received",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{grade}: one result is the average of 3 cubes (IS 456 cl 15.4).",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{label} — done. On to the next step.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{length} item{x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{n} checklist closed",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} checklists closed",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} days ago",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} log",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} logs",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} photo",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} photos",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} price back",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} prices back",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} request",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} requests",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} stage",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} stages",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} supplier",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} suppliers",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} update so far",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{n} updates so far",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "{name} added",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{name} added to {name2}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{name} is on your supplier list",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{name} removed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{need} need attention",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{projectName} is up to date",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{projectsUsed} / {maxProjects} projects",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{rounded} recorded",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{skippedCount} set aside",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{title} · {total} checks, {critical} must pass",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{title} removed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{worker_name} · {project_name} · {x} per {x2}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{workersToday} on site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x}  ·  build {kBuildId}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x} · earned {x2} · paid {x3}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{x} bags",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x} brass",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x} build",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x} in hand today",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x} is now the site's budget — spend is checked against it as the work goes.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{x} of your changes · undo all",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "{x} plan",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "{x}{x2}Authorised signatory",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "+ {x} more",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "₹{amount} less than the dearest quote.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "20 bags",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "3 or 4 photos of the plot — road side, corners, any slope or standing water. The owner sees them too.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "3D house",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "7 days free · no card needed",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A change the other side needs to agree to",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A drawing to start the discussion — not an approved architectural or structural drawing.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A figure below is out of range",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A fresh site — start with the basics. Set aside anything this site doesn't need.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "A payment is due",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "A payment is waiting whenever you're ready.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "A PIN code is 6 digits, like 560068",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A quick note the owner sees straight away",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A record of the plot before work, and something for the owner to see.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "A worker needs a name and a trade.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "A written update you can send the owner in one tap",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Accept {shop}?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Accept this quote",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "AD",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add {label}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add a client",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add a note (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add a pour to cure",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add a short title",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add a site first — people are added to a site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add a supplier",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add a worker",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add bill",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add location",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Add material",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add payment",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add payment dates to predict future cash flow.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add photos",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Add plot size",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Add supplier",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add suppliers",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Add the {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add the address, PIN or map spot — weather, local prices and the site plan all use it.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add the mestri in People first.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add the people you already buy from. Material requests go to their WhatsApp, so prices come from suppliers you trust.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add the plot size and floors",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add the site's PIN code or map spot",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add the supplier's bill",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add to roster",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add to the site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add to this project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add to which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add trade",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Add what was done today, or the labour on site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add where the site is",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Add your suppliers",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Added on top of cost and contingency. 0 to 40%.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Added to the roster",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Address, plot size, floors, budget, handover date",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Adds 3–4 curing days (IS 456 cl 13.5.1)",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Advances, the Saturday settlement and piece-rate work",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Aggregate — per brass",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Aggregate parts",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Agreed with owner",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "AI",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "AI site review",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "AI tools",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "all time",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Almost there",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Already done before the app",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Already paid",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Already under way? Add the stage, money in and out, and papers",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Amount received",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Answered from your own project and ledger data",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Answers drawn from your own books",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Answers from your own books",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Answers use only your own figures. If a number is not in your data, it will not be in the answer.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Anything blocking progress?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Anything here flags the update as a delay so the builder sees it immediately.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Anything you save now is added to it.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Approve",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "approx 1.5 kg per m² at 3 mm",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Are you sure you want to logout?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Area",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Area (sqft)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Area or address",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Area to paint",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask about your sites",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask anything…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask BricksAgent AI",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask for a quote",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask for prices",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Ask sellers to quote",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Ask suppliers for prices",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "at {x}% — confirm against the BBS",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "at 135 L per person per day",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "At the top of every receipt and stage letter.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Attendance",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Attendance at",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Attendance, material, advances — say it in your language",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Back",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "bal {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Balance counting likely: {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bank stage letter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bar diameter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Base thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Before you order or pour",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Best after: {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Best guess",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Best guess first, with the reason.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Best month: ",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": "Best time {time}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bill of quantities",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bills, payments and wages, to the paisa",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Binding wire",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Binding wire 5 kg",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Blank uses typical values: 5 ft front and rear, 3 ft each side.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Block size",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "BOQ of {amount} · {date}",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Bottom diameter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Brass, guntha, cent and the rest",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Brick rate — per 1000",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Brick size",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bricks Agent",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "BricksAgent",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Brickwork — ground floor",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bring it back",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Bring this site up to date",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Broadcast",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Broadcasts",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Budget",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Budget (₹)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Budget used",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Build with everyone\non the same page",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Build with nothing hidden",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Building",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Building the 3D model from your plan",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Built-up area in, a priced material list out",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Business name (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Buying",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "By when?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Calculators",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Camera",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cancel",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cash flow",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cash with {name}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cash with staff",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cement — per bag",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cement : sand",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cement parts",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cement, sand, aggregate and water",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Cement, steel and sand in, used, moved — and checked",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Change",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Change requests and cost variations show up here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Chat with our team",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Check before saving",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Check open material requests",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "CHECK THE INPUTS",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Check these numbers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Check this amount",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Check your connection and try again.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Check your connection and try again. Nothing has been lost.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Choose from gallery",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Choose the site this log is for",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Clear",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Clear search",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Clear span",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Clients, suppliers & team",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Close the IS checklist for the stage you're on — cover, plumb, curing — before the next pour.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Close this stage's checklist",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Closed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "coming soon",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Company / Firm Name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Compare their quotes side by side before you buy.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Compared with {n} {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "computed from this size and joint, not assumed",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Concrete",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Concrete volume",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Construction is {pct}% through its steps.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Construction stage certificate",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Construction Toolkit",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Consumption per coat",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Contact name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Continue",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Continuing in {x}…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Contract",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "CONTRACT  {amount}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "CONTRACT VALUE",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Copied",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Copilot",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Copy",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cost impact (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Could not get your location — try again in the open",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load people",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Could not load the forecast",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load the ledger",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load the sheet",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load the site log",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load your day",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load your finances",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load your projects",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not load your sites",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Could not share: {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Couldn't load your project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Couldn't load your project. Check your connection.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Couldn't open this project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Couldn't reach your project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Couldn't record that. Try again.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Cover — each end",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cover, plumb, curing — checked before the next stage covers it up.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Coverage per kg",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Coverage per litre",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Create a site first — money is recorded against a project.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Create a site first — money is recorded against a site.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Cube {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Cube tests — {element}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Curing days, shuttering times and cube limits follow IS 456:2000 (cl 11.3, 13.5, 15 and Table 11). Your structural engineer's instructions override them.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Curing, cube tests and open checklists show up here the day they are due.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Cutting length per bar",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Daily log",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Daily log posted",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Daily site log",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Daily wage rates",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Days between regenerations",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Decisions",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Delivered where?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Delivery note photo",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Depth",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Describe what needs approving",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Design",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Details (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Diameter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Do you want to exit Bricks Agent?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Done",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Done before the site came onto Bricks Agent",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Door area",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Drainage, entrance, sunlight, plinth and access advice",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Draw floor plan",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Draw site plan",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Draw the floor plan",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Draw the site plan",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Drawings",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Drawn {date} — open it to see setbacks and parking",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Drawn {date} — rooms, 3D view, and bricks and paint measured",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Dry ingredients lose bulk once water fills the voids",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Dry volume — order this",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Dry volume factor",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "due",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Due = brought forward + earned this week − already paid. Change any amount — keep part of an advance, or pay a little extra. It shows on their statement either way.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Due from the owner now",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "DUE TODAY",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Each stage is asked for when its phase is marked complete. Raised and paid stages are not changed here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Earns {x} at {x2} per {x3}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "East and south walls",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Economy build",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Edit Profile",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Edit project details",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Edit supplier",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Email",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Enter a 10-digit number",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Enter a 10-digit phone number",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Enter a number above zero",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Enter the code",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Enter the plot area, or its length and width",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Enter the pour dimensions",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Enter their name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Estimate",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Estimate & quotation",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Estimate and budget",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Every quality check, curing day and cube test on your house",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Every rupee accounted for",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Every step this site needs is done",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Every step this site needs is done.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Everyone on the project is notified",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Everything here is recorded against a site — start with your first one.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Example",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Exit",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Exit App?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Expected end",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Expected handover",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Experience (yrs)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Fastest",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Fastest response — tap to chat",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Finance",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "FINISHED CURING",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "First-floor slab, east half",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Floor plan",
+  "origin": "both",
+  "kind": "label"
+ },
+ {
+  "key": "Floors",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Follow progress, approve changes, track payments",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Follow your build live",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Follows progress, approves changes",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "For {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "for {x} months",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "For a site, money, suppliers and calculators.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Forecast: {x}{at} — once a day.  Warnings: IMD & state authorities via NDMA SACHET.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Formula & steps",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Four photos per update",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Free — only builders pay",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "from {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "From today, record new money and work as it happens — the books carry on from here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "From your sites",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Full ledger",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Full Name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Full plan ›",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Gallery",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Generate daily report",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Generate report",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Generated {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Get quotes from material sellers near you",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Get started",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Goes into this site's money as a material bill",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Grade",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "grains between regenerations",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "GSTIN {gstin}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Guntha, cent, acre, brass and cft",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Have a PDF? Open it on your phone and add a screenshot of each page for now.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Height",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Help & Support",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Helper — per day (₹)",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Higher means more to fix. Based only on what the logs say.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Home",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Hot, dry weather",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Hours in a day",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "How much?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "HSR Layout",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "I AM A",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "I am a builder",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "I am getting a house built",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "I have been to the site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "If they already use Bricks Agent we link them straight away. If not, the project waits for them until they sign up.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Illustration",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "in {x} · used {x2}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "In hand by the book",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "including {x}% wastage",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Indian standard notes",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Inputs",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Instalment, interest, and the full cost",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Interest rate",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Internal diameter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Invite link",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Invite link copied — paste it to them",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Invite link: {url}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Invite someone",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Invite to a site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "invited",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "It is correct",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Its money and the owner's dues it raised are removed. Stages and papers stay.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Join a project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Join by invite",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Joint thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Just their contact details — they do not need an account.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Keep",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Keep it",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Keep the daily log going until handover.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "kg",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Know which site needs you",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Labour",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Labour — per m³",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Labour is not included.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Labour pay",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Labour, material and work done — wages and stock follow from it.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Labour, materials, weather and issues",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Land & unit converter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Land units vary by state — a guntha and a cent are standard, but confirm ground and gaj against the local record before you rely on them.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Lands here as you type",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Language · భాష",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "last {when}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Last sent {date}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Last sent {date} — a month ago, time for the next",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "last: {title}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Late payments, stages ready to bill, a site losing money, cash running short — they all come here first.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "latest {date}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Length (or diameter)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Length of one bar",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Length runs back from the road; width is the road frontage. Leave blank to use the plot area saved on the project.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Let me fix it",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "License Number (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Likely",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Likely, on top of this",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Loading",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Loan amount",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Loan EMI",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Locating address…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Location",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Location permission is off for this app",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Log in to join",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Log Out",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Logout",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Logs work, posts updates",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Logs, photos and money in one page the owner can read.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Make report",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Make the estimate",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Manju (supervisor)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Map spot set",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Mark all read",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mark as done",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mark as failed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mark at least one person first.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Mark attendance at which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Mark paid",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mason — per day (₹)",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Material",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Material received, used, moved — checked against the work",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Materials",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Max Project (Rs)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Measured from the drawn plan, before wastage. Add your usual allowance (bricks ~5%, sand ~10%).",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Message",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mestris and gangs paid by the square foot. Each measurement adds to what they have earned; pay them from Settle week like anyone else.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Milestones track the dated deliverables.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Min Project (Rs)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Minus sign if it saves money",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Mix grade",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mobile number",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Money",
+  "origin": "both",
+  "kind": "label"
+ },
+ {
+  "key": "Monthly instalment",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "More",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "More detail",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mortar joint",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Mortar volume (wet)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Move material to which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Move the map to select a location",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Must pass",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "My Project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Needs at least one daily log. For the stage checklists, use Inspections on the project screen.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "NET OVER 8 WEEKS",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "NET POSITION",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "New project",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "New request",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "NEXT {length} DAYS",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No {x} sites",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No AI tools for your role",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "No broadcasts yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No cash movements scheduled",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No clients yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "no estimates",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No milestones",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No one else on this project yet.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "No one on the roster yet",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "No payments recorded",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No products listed yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No project linked yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No rates set",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No requests yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No site reports yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No site team yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No stage payments yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No suppliers yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No unpaid bills either way.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "No updates yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "No warnings for this site.\nWe check IMD and state disaster authority warnings every 30 minutes.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "No work recorded in words for this day.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Not inspected yet. This is what your builder will check at this stage.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Not marked",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Not now",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing due",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing likely to add yet — no planned stages due in 8 weeks and no recent wages.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Nothing matches \"{x}\"",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing needs you right now",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Nothing needs you this morning",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Nothing open",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing owed either way",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing saved yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing settled in this window yet",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Nothing spent yet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing to add from here yet.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Nothing to approve",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Nothing waiting on you",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Notification",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Notifications",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Now",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "NOW",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of 45° bends",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of bars",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of beams",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of coats",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of columns",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of faces",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of footings",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of hooks",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Number of steps",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "OFFICIAL",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "OFFICIAL INDEX",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "ON RECORD",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "On site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "One number, one account. Your owner and site team join free.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "One site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "One tap turns this site's logs, photos and money into a report the owner can read.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "One total is fine. Add payments separately if you have the dates.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "only you see this",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Open",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Open checklists",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Open estimate",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Open full screen",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Open payments",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Open the feed",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Open the full ledger for {siteName}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Open the site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Openings to deduct",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "optional",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Optional",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Optional — the app can't see your bank",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Or fill the form below — we'll reply by email.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "or size in feet",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Or tap Example to see one worked through",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Or work it out from the sides:",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Other messages and broadcasts",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Outside walls {x} sq ft · inside {x2} sq ft, doors and windows taken off",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Overdue work, unpaid bills, silent sites and waiting approvals all show up here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Overtime",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owed to you",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "OWED TO YOU",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner owes {compact}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner payments",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner phone",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Owner's payment stages",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Page {pageNumber} of {pagesCount}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Paid and owed, across every build.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Paid in stages",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Papers you already have",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Parapet height",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Password",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Past logs keep the rate they were priced at — only logs from today onward use the new figure.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Payment receipt",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Payment received but activation failed. Contact support with your payment id.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Payments",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Payments for which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "People",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "People in the house",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "per {duration_days} days",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "per day, dearest first",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Phone",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Photo of the bill",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Photo review (assisted, on {x}): {sentence}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Photograph each page. They go into the project's documents, where the owner can see them too.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Photos",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Pick the site on the map",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Piece-rate",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "PIN code",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Pincode (optional)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Pipe length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Plan payments",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Planning",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Planning is in motion. You'll be told at every milestone.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Plans & estimates",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Plans for which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Plaster thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Plot no., layout, area, city",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Plot size and floors",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "POPULAR",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Post a site update",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Post the first site update",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Post the first site update — bhoomi pooja, marking out, the first trench. The owner sees it straight away.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "post today's",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Post today's log",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Post today's site log",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Post update",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Preliminary",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Premium build",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Price it again",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Price saved",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Priced from your own bills — economy, standard and premium, every price with its source.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Priced from your own bills and sites — make it the budget, quote the owner",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Prices from suppliers",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Printed on the stage letter the bank asks for before releasing each instalment.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Products",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Profile & settings",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Profile updated!",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Progress report",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Progress report to owner",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Project created",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Project details",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Project details saved",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Project name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Project team",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Project Types",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "projects",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Projects",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Pulls your site updates, milestones and payments into a clear written summary you can send in one tap.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Quantities and rates are PWD thumb rules for ${_qualities.firstWhere((q) => q.$1 == _conType).$2.toLowerCase()} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Quotation for the owner",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Quote fast — the builder usually picks within a day.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Quote requests",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Quote the owner",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Quotes appear here as sellers send them. Pull down to check.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "rain {pop}%",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Raise an approval",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "RATE CARD",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rate for one day",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rate per box",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rate per kg",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rate per litre",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Re-price",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Read it before you send it. It is built from your logged updates, so anything missing from the project is missing here too.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Reading the project history…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Reading your figures…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Reads the daily logs for safety and quality risks",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Receipt {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Received from the owner so far",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "received minus paid, {windowLabel}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Received on {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Received with thanks from ",
+  "origin": "app",
+  "kind": "fragment"
+ },
+ {
+  "key": "Recent",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Record",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Record a bill",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Record money",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Recorded. No wage rate set for: {x}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Reducing-balance EMI on the monthly rate. Banks add processing fees, insurance and GST on top — ask for the total cost, not just the rate.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Reject",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Remove",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Remove {name}?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Remove {title}?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Remove {tradeLabel}?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Remove from list",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Remove stage",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Report copied — paste it wherever you like",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Request quotes",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Requests are matched to these, so pick carefully.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Requests for prices go to them on WhatsApp.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Requests for prices go to them on WhatsApp. They never need the app.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Resend code",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Resend code in {resendIn}s",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Reset",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Retry",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Review and settle when you're ready.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Review approvals",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Riser height",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Road on the north, slopes to the back, water logs in rain…",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Roof perimeter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Room length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Room rent, medicine…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Room width",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rooms",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Rooms laid out for all {n} floors. It also measures the bricks and paint for the estimate.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Rooms laid out for the ground floor. It also measures the bricks and paint for the estimate.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Rooms, a 3D walk-through, and measured quantities for the estimate.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Rough totals are fine — leave a line blank if it doesn't apply.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Run projects, invite owners and site staff, send material requests",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Run your sites\nfrom one place",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Sand — per brass",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sand parts",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Save",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Save details",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Save results",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Saved",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Saved as \"before Bricks Agent\": counted in every balance, kept out of the monthly charts. You can undo it as a whole.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Saved calculations",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Say what you need, how much and where. Sellers near the site send a price, and you compare them side by side here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Say who came, how many masons and helpers, what material came and was used, any advance given, and the work done.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "SBI",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Scaffolding, curing, labour safety…",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Screenshot this and send it over.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Search — brick, slab, BBS, brass…",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Secured by Razorpay · verified server-side",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "See plans",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "See whether you can pour, lay bricks or paint — today and for the next 10 days.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Selected",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "SELLERS WILL READ",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Send a material list to your {n} suppliers on WhatsApp and compare what they quote.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Send a material list to your supplier on WhatsApp and compare what they quote.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Send a material list to your suppliers on WhatsApp and compare what they quote.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Send code",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Send the owner a progress report",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Send to owner on WhatsApp",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Send to sellers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sent back to your builder",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Sent for approval",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Service Radius (km)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Set the owner's payment stages",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Set up your first site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Setbacks (your local rules)",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Setbacks and the footprint, to scale — the base for the floor plan.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Sets the contract value and lays out the stage payments, ready to ask for.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Settle week",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Settled money only. * This month is still running.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Shape",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Share",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Share invite on WhatsApp",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Shared by several sites",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "SHUTTERING AND PROPS",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sign out of your account",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Site address",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site analysis",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site calculators",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site diary",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site engineer or supervisor? Ask your builder to send you an invite link — no signup needed.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Site health",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site inspections",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site journey",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "SITE JOURNEY",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site photographs",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site photos",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Site plan",
+  "origin": "both",
+  "kind": "label"
+ },
+ {
+  "key": "Site plan, floor plan and the estimate all use these.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Site plans, labour pay, quotes and calculators",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Site review {date}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Site staff",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site stock",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site update",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Site updates and daily logs appear here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Skip",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sloped portion height",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sloped top — length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sloped top — width",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "So the app stops asking for them.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Something needs your input — take a quick look.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Speak the day",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Specification, brand, budget",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Spent on this site so far",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Split one bill — a cement truck, a supervisor, office rent",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Split the {amount} contract into stages the owner pays as the work reaches them.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Split the contract into stages the owner pays as the work reaches them.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Sri Cement Agencies",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Stage checklists",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Stage payments",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Stage payments already earned but not paid. The owner sees these in their app.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stage payments between builder and owner appear here. Bills and expenses live in the full ledger.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stage payments if the work keeps each site's pace, plus wages and site cash at their last-4-weeks rate. Estimates — kept out of the line above.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stage plan, reminders, receipts and the bank letter",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stage plan, WhatsApp reminders, receipts, bank letter",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stages",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Stages before it are marked complete.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stair width",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Standard build",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Start",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Start a new site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Start a site first — then speak the day into it.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Start a site first — then this is one tap.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Start curing log",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Start over",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Started {date}",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Started on",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Statement — {name}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Stay",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Steel frames are estimated with the RCC rules for now.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Steel percentage",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Steel quantity",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Steel rate — per kg",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Step {x} of {length} · {x2}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "STILL TO SETTLE ON THIS SITE",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Stock at which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Subject",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Subject: Stage of construction — {x}{x2}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Submit Support Request",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Subscription and billing",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Sunk depth",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Suppliers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Suppliers list products here as they publish them.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Suppliers, workers, contractors — unpaid bills and wages from before.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Support",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Suresh Constructions",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Switch",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Table shows the latest 6 months; the bars show all {length}.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Take a photo",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Take the site photos",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Tap any line to put in your own rate or quantity.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Tap to see only this site",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Team Size",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tenure",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "THE ANSWER",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "The app works out the curing days and shuttering times (IS 456).",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The book says {x}. Count what is actually in hand.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The Branch Manager",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "The builder runs estimates and reports for this project.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The drawing could not be loaded",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The estimate, site plan and floor plan all need it.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "The first time can take a few seconds",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The money picture",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "The next 8 weeks",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "The next 8 weeks, from what is scheduled.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The owner of a site. They follow the build free — only builders pay.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The owner sees what's due at each stage; reminders go on WhatsApp.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "The people you buy cement, steel and sand from. Price requests go to them on WhatsApp — they don't need the app.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "The plot area and number of floors — the estimate and both plans need them.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "The plot drawn to scale — setbacks, gate, car park and the building's footprint.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "The plot from above: setbacks, road, north arrow",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "THE QUOTES, CHEAPEST FIRST",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "The supervisor's float, every spend with its bill",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The trade name cannot change — add a new one instead.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "The whole app switches at once.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "THE WORKING",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "THEN",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "These are AI estimates, not a substitute for a quantity surveyor or an architect. Check anything you are about to spend money on.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "They come off your supplier list. Prices they quoted stay on your requests.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "They get a link on WhatsApp, sign in with their number, and post logs and photos.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "They join free — only builders pay",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "They stop appearing when you send material requests. Prices you already recorded are kept.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "This channel is used for important notifications.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "This invite can't be opened",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "This request could not be loaded.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "This screen hit an error",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Tick at least two sites.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Tick what is right",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tile length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tile width",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tiles per box",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "To,",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "today",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "TODAY · {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Today: {label}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Today's work at which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Tools",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tools, people and settings.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Top diameter",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "top line = {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Total {x}%",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Totals are enough — you don't need every bill. From today the app keeps the books.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Trade",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Tread depth",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Try again",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Turn",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Turn on location to use where you are standing",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Two minutes of setup, and the app can start telling you what needs you each morning.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Two minutes, and the app can start telling you what needs you each morning.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Type the site address",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Under way",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Undo",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Undo the last catch-up?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Undo the last one",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Units",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Unread",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Until a trade has a rate, daily logs cannot price its labour. The log will tell you which trade is missing one.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Up to {max_projects} active projects",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Update failed. Please try again.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Update posted",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Urgent",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Usage per person per day",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Use the book's numbers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Use this spot",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "use this with the Mortar calculator for cement and sand",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Uses the plot size from your site plan (or the project area) and adds stairs when the project has more than one floor. Say \"vastu\" to place the kitchen, master bedroom and pooja by direction.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "UTR / cheque no.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Value in {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Verify",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "View requests",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Wage rates",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wage statement",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wages due",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Waist slab thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Waiting on sellers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Walk around in 3D",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wall height",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wall length",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wall thickness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Walls in this plan",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wastage",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Water hardness",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "We sent a 6-digit code to +91 {x}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Weather alerts and \"builders near you\" prices use the PIN code or the map spot.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Weather, local prices and the site plan all start from here.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Week of {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wet volume",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "What a construction loan really costs",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What a day of each trade costs",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What are you building?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What do they supply?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What do you need?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What happened?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What is due in and out, week by week",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What labour costs you per sq ft built — contract or wages together.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What needs approving?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What should I buy now?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What this site is making",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What to do",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "What was bought",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "What was heard",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "What was it used for?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "What was wrong?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "WHAT YOU ASKED FOR",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "What you pay",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "WhatsApp is not installed",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "WhatsApp number",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "WhatsApp Support",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "When does it run?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "when everything owed is settled",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "When the site team posts a daily log, the work done, headcount and materials appear on this page.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "WHERE IT HAS GONE",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Where the site is",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "WHERE THESE NUMBERS COME FROM",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which build needs you, and why",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which of these are you?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which shop? Bill photo please",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which site is this advance for?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which site was it for?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which site?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which stage is the work at today?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Which way does the plot face (the road side)?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who are you inviting?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who came, what was used, what got done — two minutes a day, and the wages and stock follow from it.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who do you still owe?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who is doing it?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who owes you, who you buy from, who is on site.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Who you build for and buy from",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Width",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Width — rectangular only",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Window area",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Wire per tonne of steel",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Worded by AI from these figures only — a sentence with any other amount is removed.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Work has started — the owner is told the moment you post.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Work is here",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Work starts on site",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "Work weather",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Workers",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Write the owner an update",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Write this off?",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "yesterday",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "You are on {x}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "You can invite the owner and your site team once it exists.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "You join as",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "You marked this done",
+  "origin": "server",
+  "kind": "label"
+ },
+ {
+  "key": "You owe",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "You owe {compact}",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "You're told the moment there's a site update.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "You've hit today's AI limit",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your {area} sq ft plot drawn to scale — setbacks, gate, car park and the building's footprint.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your bills against reference rates",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your builder connects you to your house with an invite link. Open it after you sign up and the project appears here.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your builder has not linked you to a project yet",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your builder has raised changes that need a decision.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your builder posts a short update each day — who was on site, what was done, and photos.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your builder sent you a link on WhatsApp. Paste it below and you're in.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your details and preferences",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "YOUR ESTIMATE AGAINST WHAT IT HAS COST",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your first site",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your margin",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your margin {x}%  ·  {amount}",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your Name",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your other sites are still here — switch the filter above.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "your own records",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your plan",
+  "origin": "app",
+  "kind": "label"
+ },
+ {
+  "key": "Your prices, your margin — then make one tier the site's budget.",
+  "origin": "server",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your rate is kept for this site and used in every re-price. Economy and premium scale from it.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your rates against builders near you and the official price index.",
+  "origin": "app",
+  "kind": "sentence"
+ },
+ {
+  "key": "Your suppliers",
+  "origin": "server",
+  "kind": "label"
+ }
+]

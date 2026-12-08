@@ -53,10 +53,11 @@ async function estimateForRequest(req) {
     const { planBasis } = require("./project_ai")._planInternals;
     const [book, plan] = await Promise.all([bookFor(project.builder_id, { pincode: project.pincode }), planBasis(req).catch(() => null)]);
     const margin = req.body && req.body.margin_pct != null ? Math.max(0, Math.min(40, Number(req.body.margin_pct) || 0)) : 10;
-    const est = estimateFor(project, book, { plan, margin_pct: margin });
+    const overrides = req.body && req.body.overrides;
+    const est = estimateFor(project, book, { plan, margin_pct: margin, overrides });
     const artifact = await AiArtifact.create({
         project_id: project._id, user_id: callerId(req), kind: "cost_estimate",
-        input: { engine: "builder_book", built_up_sqft: est.basis.built_up_sqft, floors: est.basis.floors, from: est.basis.from, plan_id: plan ? plan.id : null, margin_pct: margin },
+        input: { engine: "builder_book", built_up_sqft: est.basis.built_up_sqft, floors: est.basis.floors, from: est.basis.from, plan_id: plan ? plan.id : null, margin_pct: margin, ...(est.overrides ? { overrides: est.overrides } : {}) },
         result: est,
     });
     return { id: artifact._id, est };
