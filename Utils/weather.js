@@ -29,6 +29,7 @@ const WeatherCache = models.weathercache || model("weathercache", new Schema({
 }, { timestamps: true }));
 
 const GEO_V = 4;
+const FORECAST_V = 2;   // bump when the stored shape changes: places refetch at once, not tomorrow
 const DAY = 864e5;
 const owmBase = () => (process.env.OPENWEATHER_URL || "https://api.openweathermap.org").replace(/\/$/, "");
 const gWeatherBase = () => (process.env.GOOGLE_WEATHER_URL || "https://weather.googleapis.com").replace(/\/$/, "");
@@ -265,7 +266,7 @@ async function forecastFor(project, { now = Date.now() } = {}) {
     const place = await placeOf(project);
     if (!place) return null;
     const have = await WeatherCache.findOne({ key: place.key }).lean();
-    if (have && have.forecast && have.forecast.days && have.fetched_at && istDate(new Date(have.fetched_at).getTime()) === istDate(now)) {
+    if (have && have.forecast && have.forecast.days && have.forecast.v === FORECAST_V && have.fetched_at && istDate(new Date(have.fetched_at).getTime()) === istDate(now)) {
         return { place: { name: place.name || have.name || "", state: place.state || "", lat: place.lat, lon: place.lon }, ...have.forecast, slots: have.forecast.hours, source: have.source, fetched_at: have.fetched_at };
     }
     let f;
@@ -280,7 +281,7 @@ async function forecastFor(project, { now = Date.now() } = {}) {
         } else throw e;
     }
     const name = place.name || f.name || "";
-    const forecast = { days: f.days, hours: f.hours };
+    const forecast = { v: FORECAST_V, days: f.days, hours: f.hours };
     await WeatherCache.updateOne({ key: place.key }, { $set: { lat: place.lat, lon: place.lon, name, forecast, source: f.source, fetched_at: new Date(now) } }, { upsert: true });
     return { place: { name, state: place.state || "", lat: place.lat, lon: place.lon }, ...forecast, slots: f.hours, source: f.source, fetched_at: new Date(now) };
 }
