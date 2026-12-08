@@ -96,7 +96,7 @@ router.post("/run/:lang", async (req, res) => {
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;
     (async () => {
-        const BATCH = 12;
+        const BATCH = 20;
         for (let i = 0; i < todo.length; i += BATCH) {
             const out = await pipeline.translateBatch(lang, todo.slice(i, i + BATCH));
             for (const [key, e] of Object.entries(out)) {

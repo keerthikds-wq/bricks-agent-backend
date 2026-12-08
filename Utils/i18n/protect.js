@@ -54,7 +54,8 @@ function fixedParts(s) {
     const parts = [];
     const str = String(s);
     for (const m of str.matchAll(SLOT_RE)) parts.push(m[0]);
-    for (const m of str.matchAll(NUM_RE)) if (/\d/.test(m[0])) parts.push(m[0].replace(/\s/g, ""));
+    // a time may be written the language's way ("2 pm" → "మధ్యాహ్నం 2 గంటలు"): its number must stay
+    for (const m of str.matchAll(NUM_RE)) if (/\d/.test(m[0])) parts.push(/(am|pm)$/i.test(m[0]) ? m[0].replace(/\D/g, "") : m[0].replace(/\s/g, ""));
     for (const m of str.matchAll(KEEP_RE)) parts.push(m[0].toLowerCase());
     return parts.sort();
 }

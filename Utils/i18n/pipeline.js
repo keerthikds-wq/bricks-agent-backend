@@ -58,19 +58,56 @@ async function judge(lang, items) {
     }
 }
 
+/**
+ * The existing AI translating a batch in one call. Measured on the app's own
+ * lines (Dec 2026, /api/i18n/compare/te): Gemma 4 on RapidRouter wrote natural,
+ * correct Telugu for 20/20; Sarvam mayura got 6–7 wrong in meaning ("Owed to
+ * you" → "you are the reason"). So the AI translates and Sarvam checks.
+ */
+async function aiTranslate(lang, lines) {
+    const ai = require("../aiProvider");
+    const r = await ai.chat({
+        messages: [{ role: "user", content:
+            `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
+            `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, the meaning exactly as the English. ` +
+            `Keep construction words builders say in English (slab, cement, steel, BOQ, PPC, OPC, IS, curing, pour, shuttering, plinth, site, WhatsApp, GST, PIN). ` +
+            `Keep every ₹ amount, number and unit exactly, and keep every {slot} in curly braces unchanged — the app fills them in. ` +
+            `A short button label stays short. A line that is a title in capitals stays a short title. ` +
+            `Reply with ONLY a JSON array of ${lines.length} strings, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
+        maxTokens: 4000, temperature: 0.1, tier: "structured", timeoutMs: 180000,
+    });
+    const t = String(r.text || "");
+    const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
+    if (!Array.isArray(arr) || arr.length !== lines.length) throw new Error("the AI returned a different number of lines");
+    return { texts: arr.map((x) => String(x || "").trim()), engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
+}
+
+const engineFor = () => {
+    const ai = require("../aiProvider");
+    return (process.env.I18N_ENGINE || "ai") === "sarvam" || !ai.configured() ? "sarvam" : "ai";
+};
+
 /** Translate and check a batch of master entries [{key, kind}] → entries keyed by English. */
 async function translateBatch(lang, batch) {
     const out = {};
     const done = [];
-    for (const m of batch) {
+    let fromAi = null;
+    if (engineFor() === "ai") {
+        try { fromAi = await aiTranslate(lang, batch.map((m) => m.key)); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
+    }
+    for (const [i, m] of batch.entries()) {
         const kind = m.kind || kindOf(m.key);
         try {
-            const p = protect(m.key);
-            const raw = await sarvam(p.text, "en-IN", CODES[lang]);
-            const text = restore(raw, p.map).trim();
+            let text;
+            if (fromAi && fromAi.texts[i]) text = fromAi.texts[i];
+            else {
+                const p = protect(m.key);
+                text = restore(await sarvam(p.text, "en-IN", CODES[lang]), p.map).trim();
+            }
             const fails = checkTranslation(m.key, text, lang, kind === "fragment" ? "sentence" : kind);
-            const back = await sarvam(text, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "");
-            done.push({ en: m.key, kind, text, back, fails });
+            // a different engine turns it back into English — the judge reads both
+            const back = sarvamReady() ? await sarvam(text, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "") : "";
+            done.push({ en: m.key, kind, text, back, fails, engine: fromAi && fromAi.texts[i] ? fromAi.engine : "sarvam mayura:v1 code-mixed" });
         } catch (e) {
             out[m.key] = { status: "error", error: String(e.message).slice(0, 160) };
         }
@@ -84,7 +121,7 @@ async function translateBatch(lang, batch) {
         const why = b.kind === "fragment" ? ["part of a sentence — check it in its screen"]
             : b.fails.length ? b.fails : !sc ? ["not judged"] : pass ? [] : [`meaning ${sc.meaning}/5, natural ${sc.natural}/5`];
         out[b.en] = {
-            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: "sarvam mayura:v1 code-mixed",
+            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine,
             back: b.back, ...(sc ? { meaning: sc.meaning, natural: sc.natural } : {}),
             ...(sc && sc.fix && sc.fix !== b.text ? { suggestion: sc.fix } : {}),
             ...(why.length ? { why } : {}),

@@ -115,8 +115,16 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
                     : String(j.input).replace(/\b(?!TKZ\d)[A-Za-z']+\b/g, 'పదం');
                 return rs.end(JSON.stringify({ translated_text: out }));
             }
+            const prompt = j.messages[0].content;
+            if (/^Translate each English line/.test(prompt)) {
+                calls.aiTranslate = (calls.aiTranslate || 0) + 1;
+                // the AI translator: plain words become Telugu; slots, figures and site words kept
+                const lines = JSON.parse(prompt.slice(prompt.indexOf('[')));
+                const out = lines.map((l) => l.replace(/\{[a-z_]+\}|₹?\d+%?|\b(?:slab|cement|site|WhatsApp)\b|[A-Za-z']+/g, (w) => (/^[A-Za-z']+$/.test(w) && !/^(slab|cement|site|WhatsApp)$/.test(w) ? 'పదం' : w)));
+                return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out) } }] }));
+            }
             calls.judge++;
-            const items = JSON.parse(j.messages[0].content.slice(j.messages[0].content.indexOf('[')));
+            const items = JSON.parse(prompt.slice(prompt.indexOf('[')));
             const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' } : { meaning: 5, natural: 5, fix: '' }));
             return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(scores) } }] }));
         });
@@ -154,6 +162,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('with the judge\'s better line kept as a suggestion', exp['Heading for a {amount} loss'].suggestion, 'మంచి లైన్');
     check('the slot survives', exp['Heading for a {amount} loss'].text.includes('{amount}'));
     eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
+    check('the AI translated the batch, Sarvam only turned it back', calls.aiTranslate >= 1 && /rapidrouter/.test(exp['Keep the slab wet for 7 days'].engine), JSON.stringify(exp['Keep the slab wet for 7 days']));
     const before = calls.translate;
     const again = await api.post('/api/i18n/run/te');
     eq('a second run has nothing left to do', again.body.data.todo, 0);
