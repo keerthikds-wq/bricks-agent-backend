@@ -91,6 +91,14 @@ function checkTranslation(en, out, lang, kind = "sentence") {
     // a kept word may take an ending: ప్లాస్టర్ → ప్లాస్టరింగ్, సైట్ → సైట్‌లో (the stem without its final ్)
     const lost = missing.filter((x) => !((TRANSLIT[lang] || {})[x] || []).some((t) => o.includes(t) || o.includes(t.replace(/[్್्]$/, ""))));
     if (lost.length) fails.push(`changed or lost: ${[...new Set(lost)].join(", ")}`);
+    // English grammar in Telugu words: the passive (…చేయబడింది) and యొక్క ("of") are how a
+    // translation reads, never how a builder talks — the judge then writes the natural line
+    if (lang === "te") {
+        const eng = [];
+        if (/[ా-ౌ్ఀ-౿]బడ(ింది|ుతుంది|ుతాయి|్డ[ాది]|ాలి|దు|ును|తాయి)/.test(o)) eng.push("passive voice (…బడింది)");
+        if (/యొక్క/.test(o)) eng.push("యొక్క");
+        if (eng.length) fails.push(`reads like English: ${eng.join(", ")}`);
+    }
     // letters of any other non-Latin script (an Arabic word once slipped into a Telugu line)
     if (SCRIPT[lang]) {
         const other = o.replace(SCRIPT[lang], "").match(/[֐-෿฀-࿿Ѐ-ӿ぀-ヿ一-鿿가-힯]/g);

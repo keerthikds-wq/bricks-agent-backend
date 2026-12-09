@@ -136,6 +136,12 @@ router.post("/run/:lang", async (req, res) => {
         for (const r of held) { have.delete(r.key); earlier[r.key] = { text: r.text, why: (r.why || []).join("; "), suggestion: r.suggestion || "" }; }
     }
     const todo = master.filter((m) => !have.has(m.key)).map((m) => (earlier[m.key] ? { ...m, earlier: earlier[m.key] } : m));
+    // a live line that still reads clean stays live if its redo doesn't pass — a redo never takes a good line out of the app
+    const { checkTranslation: chk, kindOf: kindOfLine } = require("../Utils/i18n/protect");
+    const keepLive = new Map();
+    for (const r of await Translation.find({ lang, status: "pass", key: { $in: todo.map((m) => m.key) } }).select("key text").lean()) {
+        if (!chk(r.key, r.text, lang, kindOfLine(r.key)).length) keepLive.set(r.key, r.text);
+    }
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;
     (async () => {
@@ -156,8 +162,13 @@ router.post("/run/:lang", async (req, res) => {
                         await Translation.updateOne({ key, lang }, { $setOnInsert: { key, lang, ...e } }, { upsert: true }).catch(() => {});
                         continue;
                     }
+                    if (e.status !== "pass" && keepLive.has(key)) {
+                        // keep the live line; note the new try for the reader
+                        await Translation.updateOne({ key, lang }, { $set: { suggestion: e.text } }).catch(() => {});
+                        continue;
+                    }
                     // a fresh result replaces the old one whole — no reasons left over from an earlier run
-                    await Translation.updateOne({ key, lang }, { $set: { key, lang, why: [], ...e }, $unset: Object.fromEntries(["suggestion", "meaning", "natural", "error", "back"].filter((f) => !(f in e)).map((f) => [f, 1])) }, { upsert: true }).catch(() => {});
+                    await Translation.updateOne({ key, lang }, { $set: { key, lang, why: [], ...e }, $unset: Object.fromEntries(["suggestion", "meaning", "natural", "error", "back", "en_suggestion", "says"].filter((f) => !(f in e)).map((f) => [f, 1])) }, { upsert: true }).catch(() => {});
                 }
                 state.done += batch.length;
                 i18n.refreshDb(lang);

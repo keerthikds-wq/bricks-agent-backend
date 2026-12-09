@@ -147,11 +147,13 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
                 const out = lines.map((l) => l.replace(/\{[a-z_]+\}|₹?\d+%?|\b(?:slab|cement|site|WhatsApp)\b|[A-Za-z']+/g, (w) => (/^[A-Za-z']+$/.test(w) && !/^(slab|cement|site|WhatsApp)$/.test(w) ? 'పదం' : w)));
                 // the first time, "Owed to you" comes back untranslated — the focused retry must fix it
                 if (lines.includes('Owed to you') && !calls.owedOnce) { calls.owedOnce = true; out[lines.indexOf('Owed to you')] = 'Owed to you'; }
-                return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out) } }] }));
+                // v4 answers {says, te}: what the line tells the builder, then the Telugu
+                return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(out.map((te, i) => ({ says: 'what it tells the builder', te, ...(lines[i] === 'Checklist closed' ? { better_english: 'Checklist done' } : {}) }))) } }] }));
             }
             calls.judge++;
             const items = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n[') + 2));
-            const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' }
+            const scores = items.map((x) => (x.english === 'Checklist closed' ? { meaning: 5, natural: 4, literal: true, fix: '' }
+                : /loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' }
                 : x.english === 'Done already' && x.translation !== 'పూర్తయింది' ? { meaning: 4, natural: 5, fix: 'పూర్తయింది' }
                 : { meaning: 5, natural: 5, fix: '' }));
             return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(scores) } }] }));
@@ -247,6 +249,16 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     const after = (await Translation.findOne({ key: 'Owed to you', lang: 'te' }).lean());
     check('a failed run never overwrites a line already translated', good && after && after.status === good.status && after.text === good.text, JSON.stringify({ good: good && good.status, after: after && after.status }));
     process.env.RAPIDROUTER_URL = savedRouter;
+
+    // meaning first: a line the judge calls word for word is held back even with full meaning
+    const lit = await pipelineMod.translateBatch('te', [{ key: 'Checklist closed', kind: 'label' }]);
+    check('a word-for-word line is held back, even with the meaning right', lit['Checklist closed'].status === 'review' && /word for word/.test((lit['Checklist closed'].why || []).join(' ')), JSON.stringify(lit['Checklist closed']));
+    eq('an unclear English line comes back with a clearer one, for us to fix in the app', lit['Checklist closed'].en_suggestion, 'Checklist done');
+    check('the translator is asked what each line tells the builder first', /"says"/.test(calls.lastTranslatePrompt) && /MEANING FIRST/.test(calls.lastTranslatePrompt));
+    eq('English passive in Telugu is caught', chk('{n} checklist closed', '{n} చెక్‌లిస్ట్ మూసివేయబడింది', 'te', 'label'), ['reads like English: passive voice (…బడింది)']);
+    eq('and యొక్క', chk('Add the site PIN code', 'సైట్ యొక్క PIN కోడ్ జోడించండి', 'te', 'label'), ['reads like English: యొక్క']);
+    eq('the natural line passes', chk('{n} checklist closed', '{n} చెక్‌లిస్ట్ పూర్తయింది', 'te', 'label'), []);
+    eq('బడ్జెట్ is a word, not a passive', chk('Set the budget', 'బడ్జెట్ నిర్ణయించండి', 'te', 'label'), []);
 
     // translation's own paid key: used for translation only, with Gemma turbo; the rest of the app keeps its key
     process.env.I18N_RAPIDROUTER_API_KEY = 'paid-test-only';

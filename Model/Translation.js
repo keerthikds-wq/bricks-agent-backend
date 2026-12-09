@@ -18,6 +18,9 @@ const translationSchema = new Schema(
         meaning: { type: Number },
         natural: { type: Number },
         suggestion: { type: String },
+        // the translator's clearer English for a line whose English is itself unclear — for us to fix in the app
+        en_suggestion: { type: String },
+        says: { type: String },            // what the line tells the builder, as the translator understood it
         why: { type: [String], default: [] },
         error: { type: String },
         v: { type: Number, default: 1 },   // which prompt version wrote it (Utils/i18n/pipeline PROMPT_VERSION)

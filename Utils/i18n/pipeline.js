@@ -40,13 +40,18 @@ async function sarvam(input, source, target, { model = "mayura:v1", mode = "code
 // industry abbreviations, familiar site terms as builders say them, no needless
 // transliteration. v2 had too much English written in Telugu letters (పేమెంట్లు,
 // పీపుల్, పేపర్లు) and a few meanings changed.
-const PROMPT_VERSION = 3;
+// v4 (Dec 2026): meaning first. The user: "some Telugu is a literal conversion of the English
+// wording — convey the clear message, the soul". v3 asked to "translate each line", and the
+// model followed the English words (passive voice, యొక్క, stiff మరియు). Now it first says what
+// the line tells the builder, then says THAT the way a Telugu supervisor would; the judge fails
+// a word-for-word line even when its meaning is right.
+const PROMPT_VERSION = 4;
 
 const STYLE = {
     te: [
         "Write natural, simple Telugu that contractors, house owners and workers across Andhra Pradesh and Telangana all understand — a neutral style, not a regional dialect, not bookish.",
         "Use Telugu words for everyday things: చెల్లింపు(లు) for payment(s), మొత్తం for amount/sum, బకాయి for dues, నమోదు for record, తనిఖీ for check/inspection, కొలతలు for measurements, దశ for stage/step, వ్యక్తులు for people, పత్రాలు for papers/documents, యజమాని for owner, సరఫరాదారు(లు) for supplier(s), కార్మికులు for workers, కూలి for wages, నగదు for cash, అందిన for received, వృథా for wastage, విస్తీర్ణం for area, పరిమాణం for quantity, తేదీ for date.",
-        "Never write English words in Telugu letters when a natural Telugu word exists — no పేమెంట్లు, పీపుల్, పేపర్లు, అమౌంట్, స్టేజ్, చెక్, రికార్డ్.",
+        "Use the word a Telugu builder actually SAYS. Where the everyday spoken word on site is English, write it in Telugu letters — బడ్జెట్, బిల్లు, ఫోటో, అడ్వాన్స్, ఎస్టిమేట్, లేబర్, ప్లాన్, డిజైన్, సైట్, మెటీరియల్, టైల్స్, కాంట్రాక్ట్. Where the everyday word is Telugu, use Telugu — చెల్లింపు, యజమాని, బకాయి, కూలి, హాజరు, ఖర్చు, లాభం. Never English nobody says on site: no పేమెంట్లు, పీపుల్, పేపర్లు, అమౌంట్, స్టేజ్, చెక్, రికార్డ్.",
         "Keep industry abbreviations and names in English letters: BOQ, GSTIN, GST, SBI, IS, EMI, PIN, OTP, PDF, UPI, TMT, PPC, OPC, AI, 3D, WhatsApp, Bricks Agent.",
         "Familiar site terms stay as builders say them, written in Telugu: సైట్, సైట్ ప్లాన్, ఫ్లోర్ ప్లాన్, క్యూరింగ్, సెట్‌బ్యాక్, స్లాబ్, సిమెంట్, స్టీల్, ప్లింత్, కవర్, 3D వ్యూ, బడ్జెట్, బిల్లు.",
         "Speak to the person politely as మీరు. A button or instruction is a short polite command ending in -ండి (\"నమోదు చేయండి\"). Keep buttons short.",
@@ -61,6 +66,10 @@ const STYLE = {
         "\"Waist slab\" is the sloping slab of a staircase: వెయిస్ట్ స్లాబ్ — never \"waste\" (వేస్ట్). \"Sunk\" is the bathroom sunk: సంక్.",
         "\"{cost} against {revenue}\" compares two amounts: \"{revenue}తో పోలిస్తే {cost}\" — never వ్యతిరేకంగా (that means opposing).",
         "Write only Telugu letters, plus the kept English words, numbers and symbols — never a word from any other language or script.",
+        "MEANING FIRST, NEVER WORD FOR WORD. Do not translate the English words. Ask what this line is telling the builder, then say THAT the way a Telugu site supervisor would tell them — change the sentence shape freely, keep only the facts (every number, ₹ amount, {slot} and kept site word).",
+        "No English passive voice: not …చేయబడింది / …జోడించబడింది / …ఇవ్వబడింది / …మూసివేయబడింది. Use the natural form — నమోదైంది, పూర్తయింది, చేరింది, కలుస్తుంది, అందింది — or say who does it.",
+        "Never use యొక్క: \"site's PIN code\" → సైట్ PIN కోడ్, \"average of 3 cubes\" → 3 క్యూబ్‌ల సగటు. Use మరియు only where people really say it — usually a comma, …తో, or ఇంకా reads better. Use ద్వారా only for \"by means of\".",
+        "Examples — literal → right: \"{n} checklist closed\": చెక్‌లిస్ట్ మూసివేయబడింది → {n} చెక్‌లిస్ట్ పూర్తయింది. \"{rounded} recorded\": నమోదు చేయబడింది → {rounded} నమోదైంది. \"Anything you save now is added to it.\": మీరు ఇప్పుడు నమోదు చేసేది దానికి జోడించబడుతుంది → ఇప్పుడు మీరు ఏది నమోదు చేసినా ఇందులో కలుస్తుంది. \"A record of the plot before work, and something for the owner to see.\": ప్లాట్‌ యొక్క నమోదు, యజమానికి చూపించడానికి ఒకటి → పని మొదలయ్యే ముందు ప్లాట్ ఎలా ఉందో గుర్తుగా ఉంటుంది — యజమానికీ చూపించవచ్చు.",
     ],
 };
 
@@ -114,15 +123,21 @@ async function aiTranslate(lang, items, { model } = {}) {
             `Write in ${NAMES[lang]} SCRIPT (${SCRIPT_NAME[lang]}) — never ${NAMES[lang]} typed in English letters, and never leave a line in English. ` +
             `For example "{n} photos" → "${EXAMPLE[lang]}". Keep every ₹ amount, number and unit exactly, and every {slot} in curly braces unchanged.\n` +
             `Rules:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
-            `Each item has the English "text", the "screen" it is on, what it is "shown_as", and what fills each slot. Translate only "text".\n` +
+            `Each item has the English "text", the "screen" it is on, what it is "shown_as", and what fills each slot. Write only "text" in ${NAMES[lang]}.\n` +
+            `For each item, first write "says": in a few plain English words, what this line tells the builder on that screen (its purpose, not its words). Then write "te": how a ${NAMES[lang]}-speaking site supervisor would say exactly that — from "says", not from the English sentence.\n` +
+            `If the English itself is unclear, vague or awkward for a builder (the screen would be hard to follow in any language), also give "better_english": a clearer English line with the same facts and the same {slots}; otherwise leave it out.\n` +
             (second ? `Some items carry an "earlier_try" that a reviewer marked down, the reason, and the reviewer's suggestion. Write a better line: fix what was wrong, use the suggestion only where it is right and follows the rules, and keep the meaning of the English exactly.\n` : "") +
-            `Reply with ONLY a JSON array of ${lines.length} strings, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
-        maxTokens: 4000, temperature: 0.1, tier: "structured", timeoutMs: 180000,
+            `Reply with ONLY a JSON array of ${lines.length} objects {"says":"…","te":"…","better_english":"…" (only when needed)}, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
+        maxTokens: 6000, temperature: 0.2, tier: "structured", timeoutMs: 180000,
     });
     const t = String(r.text || "");
     const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
     if (!Array.isArray(arr) || arr.length !== lines.length) throw new Error("the AI returned a different number of lines");
-    return { texts: arr.map((x) => String(x || "").trim()), engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
+    // {says, te} per line (v4); a plain string is accepted too
+    const texts = arr.map((x) => String((x && typeof x === "object" ? x.te : x) || "").trim());
+    const says = arr.map((x) => (x && typeof x === "object" ? String(x.says || "") : ""));
+    const enFix = arr.map((x) => (x && typeof x === "object" && x.better_english ? String(x.better_english).trim() : ""));
+    return { texts, says, enFix, engine: `${r.provider || "ai"} ${r.model || ""}`.trim() };
 }
 
 /** Scores [{en, item, text, back}] → [{meaning, natural, fix} | null], reading each line on its screen. */
@@ -146,10 +161,11 @@ async function judge(lang, items, depth = 0) {
         `You check ${NAMES[lang]} translations for a mobile app used by small building contractors in India, as a strict native-speaking proofreader. ` +
         `For each item you get the English, the screen it is on, what it is shown as, the translation, and the translation turned back into English by a different engine. ` +
         `Score 1-5: "meaning" (5 = on that screen it says exactly what the English says — nothing lost, nothing added, right speaker, right sense of an ambiguous word) and ` +
-        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it). Industry abbreviations kept in English letters and familiar site terms written in Telugu are CORRECT; needless English in Telugu letters (పేమెంట్లు, పీపుల్) is a fault in "natural". ` +
+        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it). Industry abbreviations kept in English letters, and English words builders really say on site written in Telugu letters (బడ్జెట్, బిల్లు, సైట్, అడ్వాన్స్), are CORRECT; English nobody says on site (పేమెంట్లు, పీపుల్, పేపర్లు) is a fault in "natural". ` +
+        `Also "literal": true if it reads like the English words put into ${NAMES[lang]} — English sentence order, English passive voice (…చేయబడింది), యొక్క, a stiff మరియు, or a phrase no ${NAMES[lang]} speaker would use — even when the meaning is right. A literal line can't score above 3 on "natural". ` +
         `The house rules the translator followed:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
-        `If either score is below 5, give "fix": the right ${NAMES[lang]} line keeping every number, ₹ amount, {slot} and English site word exactly; else "". ` +
-        `Reply ONLY with a JSON array of {"meaning":n,"natural":n,"fix":"..."} in the same order.\n\n` +
+        `If either score is below 5 or it is literal, give "fix": the line as a ${NAMES[lang]} builder would say it — its meaning, not its English words — keeping every number, ₹ amount, {slot} and English site word exactly; else "". ` +
+        `Reply ONLY with a JSON array of {"meaning":n,"natural":n,"literal":true|false,"fix":"..."} in the same order.\n\n` +
         JSON.stringify(items.map((x) => ({
             english: x.en,
             screen: x.item && x.item.where ? x.item.where.join(" / ") : undefined,
@@ -219,23 +235,27 @@ async function translateBatch(lang, batch, depth = 0) {
             const fails = checkTranslation(m.key, text, lang, kind === "fragment" ? "sentence" : kind);
             // a different engine turns it back into English — the judge reads both
             const back = sarvamReady() ? await sarvam(text, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "") : "";
-            done.push({ en: m.key, item: m, kind, text, back, fails, engine: fromAi && fromAi.texts[i] ? fromAi.engine : "sarvam mayura:v1 code-mixed" });
+            done.push({ en: m.key, item: m, kind, text, back, fails, engine: fromAi && fromAi.texts[i] ? fromAi.engine : "sarvam mayura:v1 code-mixed",
+                says: fromAi && fromAi.says ? fromAi.says[i] : "", enFix: fromAi && fromAi.enFix && fromAi.enFix[i] !== m.key ? fromAi.enFix[i] : "" });
         } catch (e) {
             out[m.key] = { status: "error", error: String(e.message).slice(0, 160) };
         }
     };
     for (let k = 0; k < batch.length; k += 5) await Promise.all(batch.slice(k, k + 5).map((m, j) => one(m, k + j)));
-    const toJudge = done.filter((b) => !b.fails.length);
+    // "reads like English" is a soft fail: the judge still sees the line, so its natural fix can replace it
+    const soft = (f) => /^reads like English/.test(f);
+    const hard = (fails) => fails.filter((f) => !soft(f));
+    const toJudge = done.filter((b) => !hard(b.fails).length);
     const scores = await judge(lang, toJudge);
     toJudge.forEach((b, i) => { b.sc = scores[i]; });
 
     // one self-correction round: where the judge marked a line down and wrote a better one, that
     // line goes through the same checks, Sarvam's read-back and a fresh judgement — and replaces
     // the first only if it now scores full meaning
-    const good = (sc) => sc && sc.meaning >= 5 && sc.natural >= 4;
+    const good = (sc) => sc && sc.meaning >= 5 && sc.natural >= 4 && !sc.literal;
     const second = [];
     for (const b of toJudge) {
-        if (b.kind === "fragment" || good(b.sc) || !b.sc || !b.sc.fix || b.sc.fix === b.text) continue;
+        if (b.kind === "fragment" || (good(b.sc) && !b.fails.length) || !b.sc || !b.sc.fix || b.sc.fix === b.text) continue;
         const fails = checkTranslation(b.en, b.sc.fix, lang, b.kind);
         if (fails.length) continue;
         const back = sarvamReady() ? await sarvam(b.sc.fix, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "") : "";
@@ -244,21 +264,23 @@ async function translateBatch(lang, batch, depth = 0) {
     if (second.length) {
         const again = await judge(lang, second);
         second.forEach((s, i) => {
-            if (good(again[i])) Object.assign(s.first, { text: s.text, back: s.back, sc: { ...again[i], fix: "" }, corrected: true });
+            if (good(again[i])) Object.assign(s.first, { text: s.text, back: s.back, sc: { ...again[i], fix: "" }, corrected: true, fails: [] });
         });
     }
 
     for (const b of done) {
-        const sc = b.fails.length ? null : b.sc;
-        // for 99%: the meaning must be exactly right, and it must read the way a builder talks
-        const pass = b.kind !== "fragment" && !b.fails.length && sc && sc.meaning >= 5 && sc.natural >= 4;
+        const sc = hard(b.fails).length ? null : b.sc;
+        // for 99%: the meaning must be exactly right, and it must read the way a builder talks — not word for word
+        const pass = b.kind !== "fragment" && !b.fails.length && good(sc);
         const why = b.kind === "fragment" ? ["part of a sentence — check it in its screen"]
-            : b.fails.length ? b.fails : !sc ? ["not judged"] : pass ? [] : [`meaning ${sc.meaning}/5, natural ${sc.natural}/5`];
+            : b.fails.length ? b.fails : !sc ? ["not judged"] : pass ? [] : [`meaning ${sc.meaning}/5, natural ${sc.natural}/5${sc.literal ? ", word for word" : ""}`];
         out[b.en] = {
             text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine + (b.corrected ? " · judge's correction" : ""), v: PROMPT_VERSION,
             back: b.back, ...(sc ? { meaning: sc.meaning, natural: sc.natural } : {}),
             ...(sc && sc.fix && sc.fix !== b.text ? { suggestion: sc.fix } : {}),
             ...(why.length ? { why } : {}),
+            ...(b.says ? { says: b.says } : {}),
+            ...(b.enFix ? { en_suggestion: b.enFix } : {}),
         };
     }
     return out;
