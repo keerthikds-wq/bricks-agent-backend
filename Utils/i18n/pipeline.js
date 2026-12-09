@@ -74,7 +74,7 @@ async function gemma(opts) {
 }
 
 /** The existing AI translating a batch of master entries in one call, with each line's screen and slots. */
-async function aiTranslate(lang, items) {
+async function aiTranslate(lang, items, { model } = {}) {
     const ai = require("../aiProvider");
     const lines = items.map((m) => {
         const o = { text: m.key };
@@ -84,6 +84,7 @@ async function aiTranslate(lang, items) {
         return o;
     });
     const r = await gemma({
+        model,
         messages: [{ role: "user", content:
             `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
             `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, with exactly the meaning of the English — nothing added, nothing lost. ` +
@@ -301,4 +302,24 @@ async function compareEngines(lang) {
     return { lang, samples: SAMPLES, columns: cols, at: new Date() };
 }
 
-module.exports = { PROMPT_VERSION, CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };
+// candidate models to compare for translation quality and cost — a fixed list, so the job can't spend on anything else
+const CANDIDATES = [
+    "google/gemma-4-31b-it:free", "google/gemma-4-31b-it-turbo", "sarvam/sarvam-105b",
+    "anthropic/claude-haiku-5-5", "openai/gpt-5-nano", "google/gemini-3.1-flash-lite", "google/gemini-3-flash-preview",
+];
+
+/** The sample lines, with the house style and each line's screen, through each candidate model. */
+async function compareModels(lang, models) {
+    const master = new Map(require("./index").readJson("strings.json", []).map((m) => [m.key, m]));
+    const items = SAMPLES.map((s) => master.get(s) || { key: s });
+    const cols = [];
+    for (const model of models.filter((m) => CANDIDATES.includes(m))) {
+        const t0 = Date.now();
+        let out;
+        try { out = (await aiTranslate(lang, items, { model })).texts; } catch (e) { out = SAMPLES.map(() => "⚠ " + String(e.message).slice(0, 90)); }
+        cols.push({ name: model, ms: Date.now() - t0, out, checks: out.map((o, i) => (/^⚠/.test(o) ? ["failed"] : checkTranslation(SAMPLES[i], o, lang, kindOf(SAMPLES[i])))) });
+    }
+    return { lang, samples: SAMPLES, columns: cols, at: new Date() };
+}
+
+module.exports = { compareModels, CANDIDATES, PROMPT_VERSION, CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };

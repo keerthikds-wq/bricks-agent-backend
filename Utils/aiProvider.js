@@ -127,8 +127,9 @@ function textOnly(messages) {
         : m);
 }
 
-async function callRouter({ messages, maxTokens, temperature, json, timeoutMs }) {
-    const models = [...new Set([ROUTER_MODEL(), ROUTER_BACKUP()])];
+async function callRouter({ messages, maxTokens, temperature, json, timeoutMs, model: only }) {
+    // a caller may name one model (the translation engine comparison); otherwise the configured one and its backup
+    const models = only ? [only] : [...new Set([ROUTER_MODEL(), ROUTER_BACKUP()])];
     let lastErr;
     for (const model of models) {
         try {
@@ -217,7 +218,7 @@ async function callGroq(opts) {
  * @param {boolean} o.vision       messages carry images: RapidRouter only
  * @returns {{ text, finishReason, provider, model }}
  */
-async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = false, tier = "fast", vision = false, timeoutMs, only } = {}) {
+async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = false, tier = "fast", vision = false, timeoutMs, only, model } = {}) {
     let providers = order();
     // a caller that must use one provider and no other (translation: Gemma on RapidRouter only)
     if (only) providers = providers.filter((p) => p === only);
@@ -227,7 +228,7 @@ async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = fals
             ? "Reading photos needs RAPIDROUTER_API_KEY on the server."
             : "AI is not configured on the server (set RAPIDROUTER_API_KEY or GROQ_API_KEY).", 503, "not_configured");
     }
-    const opts = { messages, maxTokens, temperature, json, tier, timeoutMs };
+    const opts = { messages, maxTokens, temperature, json, tier, timeoutMs, model };
     let lastErr;
     for (const p of providers) {
         try {

@@ -83,6 +83,24 @@ td:first-child{color:#5a4c45;width:20%}.f{color:#c0462f;font-size:12px;display:b
     return res.type("html").send(html + "</table>");
 });
 
+// POST /compare-models/:lang { models: [...] } — the sample lines through candidate models (a fixed list); GET for the result
+router.post("/compare-models/:lang", (req, res) => {
+    const lang = String(req.params.lang);
+    if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
+    const want = (Array.isArray(req.body && req.body.models) ? req.body.models : pipeline.CANDIDATES).filter((m) => pipeline.CANDIDATES.includes(m));
+    const j = jobs.models = jobs.models || {};
+    if (j[lang] && j[lang].running) return res.json({ success: true, data: { running: true } });
+    j[lang] = { running: true, started: new Date(), models: want };
+    pipeline.compareModels(lang, want)
+        .then((result) => { j[lang] = { running: false, result }; })
+        .catch((e) => { j[lang] = { running: false, error: String(e.message).slice(0, 200) }; });
+    return res.status(202).json({ success: true, data: { running: true, models: want } });
+});
+router.get("/compare-models/:lang", (req, res) => {
+    const j = (jobs.models || {})[String(req.params.lang)] || {};
+    return res.json({ success: true, data: { running: Boolean(j.running), error: j.error || null, result: j.result || null } });
+});
+
 router.post("/run/:lang", async (req, res) => {
     const lang = String(req.params.lang);
     if (!okLang(lang)) return res.status(404).json({ success: false, message: "Unknown language" });
