@@ -19,7 +19,7 @@ const KEEP = [
     "site plan", "floor plan", "site", "Vastu", "app",
 ].sort((a, b) => b.length - a.length);
 // names and acronyms — matched with their exact capitals, so "is" is never "IS"
-const KEEP_EXACT = ["Bricks Agent", "BricksAgent", "WhatsApp", "BOQ", "RCC", "PCC", "PPC", "OPC", "TMT", "GST", "UPI", "PIN", "BHK", "PDF", "OTP", "SMS", "3D"];
+const KEEP_EXACT = ["Bricks Agent", "BricksAgent", "WhatsApp", "BOQ", "RCC", "PCC", "PPC", "OPC", "TMT", "GSTIN", "GST", "UPI", "PIN", "BHK", "PDF", "OTP", "SMS", "3D", "SBI", "IFSC", "EMI", "PAN"];
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const KEEP_RE = new RegExp(
@@ -55,7 +55,7 @@ const TRANSLIT = {
     te: {
         site: ["సైట్"], "site plan": ["సైట్ ప్లాన్"], "floor plan": ["ఫ్లోర్ ప్లాన్"], slab: ["స్లాబ్"], cement: ["సిమెంట్"], steel: ["స్టీల్"],
         curing: ["క్యూరింగ్"], plinth: ["ప్లింత్", "ప్లింట్"], footing: ["ఫుటింగ్"], column: ["కాలమ్", "కాలం"], beam: ["బీమ్"], lintel: ["లింటెల్"],
-        tiles: ["టైల్స్"], plywood: ["ప్లైవుడ్"], granite: ["గ్రానైట్"], marble: ["మార్బుల్"], aggregate: ["అగ్రిగేట్", "కంకర"],
+        tiles: ["టైల్స్"], plywood: ["ప్లైవుడ్"], granite: ["గ్రానైట్"], marble: ["మార్బుల్"], aggregate: ["అగ్రిగేట్", "కంకర", "మెటల్", "జెల్లీ"],
         plaster: ["ప్లాస్టర్"], plastering: ["ప్లాస్టరింగ్"], putty: ["పుట్టీ"], shuttering: ["షట్టరింగ్"], centering: ["సెంట్రింగ్", "సెంటరింగ్"],
         parapet: ["పారాపెట్"], sump: ["సంప్"], chajja: ["చజ్జా"], app: ["యాప్"], vastu: ["వాస్తు"], "cube test": ["క్యూబ్ టెస్ట్"],
         "cover blocks": ["కవర్ బ్లాక్స్", "కవర్ బ్లాక్‌లు"], "cover block": ["కవర్ బ్లాక్"], "m-sand": ["ఎం-సాండ్", "ఎం సాండ్"],
@@ -68,9 +68,11 @@ const GLOSSARY_EN = ["supplier", "suppliers", "site", "sites", "quote", "quotes"
 function fixedParts(s) {
     const parts = [];
     const str = String(s);
-    for (const m of str.matchAll(SLOT_RE)) parts.push(m[0]);
-    // a time may be written the language's way ("2 pm" → "మధ్యాహ్నం 2 గంటలు"): its number must stay
-    for (const m of str.matchAll(NUM_RE)) if (/\d/.test(m[0])) parts.push(/(am|pm)$/i.test(m[0]) ? m[0].replace(/\D/g, "") : m[0].replace(/\s/g, ""));
+    // a slot glued to a word is an English plural ending ("item{x}" → items): Telugu doesn't need it
+    for (const m of str.matchAll(SLOT_RE)) if (!/[A-Za-z]$/.test(str.slice(0, m.index))) parts.push(m[0]);
+    // a time may be written the language's way ("2 pm" → "మధ్యాహ్నం 2 గంటలు"), and a unit that is a
+    // word ("20 bags" → "20 బస్తాలు") is translated: their number must stay
+    for (const m of str.matchAll(NUM_RE)) if (/\d/.test(m[0])) parts.push(/(am|pm|bags?|tonnes?)$/i.test(m[0]) ? m[0].replace(/[^\d.,]/g, "") : m[0].replace(/\s/g, ""));
     for (const m of str.matchAll(KEEP_RE)) parts.push(m[0].toLowerCase());
     return parts.sort();
 }
@@ -86,8 +88,14 @@ function checkTranslation(en, out, lang, kind = "sentence") {
     if (/TKZ\s?\d/.test(o)) fails.push("token left in the text");
     const a = fixedParts(en), b = fixedParts(o);
     const missing = a.filter((x) => { const i = b.indexOf(x); if (i < 0) return true; b.splice(i, 1); return false; });
-    const lost = missing.filter((x) => !((TRANSLIT[lang] || {})[x] || []).some((t) => o.includes(t)));
+    // a kept word may take an ending: ప్లాస్టర్ → ప్లాస్టరింగ్, సైట్ → సైట్‌లో (the stem without its final ్)
+    const lost = missing.filter((x) => !((TRANSLIT[lang] || {})[x] || []).some((t) => o.includes(t) || o.includes(t.replace(/[్್्]$/, ""))));
     if (lost.length) fails.push(`changed or lost: ${[...new Set(lost)].join(", ")}`);
+    // letters of any other non-Latin script (an Arabic word once slipped into a Telugu line)
+    if (SCRIPT[lang]) {
+        const other = o.replace(SCRIPT[lang], "").match(/[֐-෿฀-࿿Ѐ-ӿ぀-ヿ一-鿿가-힯]/g);
+        if (other) fails.push(`letters from another script: ${[...new Set(other)].slice(0, 5).join("")}`);
+    }
 
     // the words that should have been translated, without the kept ones
     const rest = String(en).replace(SLOT_RE, " ").replace(NUM_RE, " ").replace(KEEP_RE, " ").replace(/[^A-Za-z]+/g, " ").trim();

@@ -57,6 +57,10 @@ const STYLE = {
         "Keep the meaning exactly — nothing added, nothing dropped, nothing changed. A line break (\\n) stays in the same place. A title in capitals stays a short title.",
         "Weather lines are forecasts and instructions about coming days and hours — never past tense. \"Very heavy rain Thu 11 – Fri 12. No pours on those days\" means rain is expected, so don't pour then; never \"rain fell\" or \"pours were not done\".",
         "On a site checklist \"plumb\" means vertical alignment (నిలువు అమరిక), not plumbing; \"cover\" is the concrete cover over the steel (కవర్).",
+        "On site \"pour\" always means pouring concrete: write కాంక్రీట్ పోయడం / కాంక్రీట్ పోయండి, never a bare పోయండి.",
+        "\"Waist slab\" is the sloping slab of a staircase: వెయిస్ట్ స్లాబ్ — never \"waste\" (వేస్ట్). \"Sunk\" is the bathroom sunk: సంక్.",
+        "\"{cost} against {revenue}\" compares two amounts: \"{revenue}తో పోలిస్తే {cost}\" — never వ్యతిరేకంగా (that means opposing).",
+        "Write only Telugu letters, plus the kept English words, numbers and symbols — never a word from any other language or script.",
     ],
 };
 
@@ -97,8 +101,11 @@ async function aiTranslate(lang, items, { model } = {}) {
         if (m.where && m.where.length) o.screen = m.where.join(" / ");
         if (m.as && m.as.length) o.shown_as = m.as.join(" / ");
         if (m.slots) o.slots = m.slots;
+        // a second try at a line the judge marked down: what it was, and why
+        if (m.earlier) Object.assign(o, { earlier_try: m.earlier.text, marked_down_for: m.earlier.why, judge_suggestion: m.earlier.suggestion });
         return o;
     });
+    const second = lines.some((o) => o.earlier_try);
     const r = await gemma({
         model,
         messages: [{ role: "user", content:
@@ -108,6 +115,7 @@ async function aiTranslate(lang, items, { model } = {}) {
             `For example "{n} photos" → "${EXAMPLE[lang]}". Keep every ₹ amount, number and unit exactly, and every {slot} in curly braces unchanged.\n` +
             `Rules:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
             `Each item has the English "text", the "screen" it is on, what it is "shown_as", and what fills each slot. Translate only "text".\n` +
+            (second ? `Some items carry an "earlier_try" that a reviewer marked down, the reason, and the reviewer's suggestion. Write a better line: fix what was wrong, use the suggestion only where it is right and follows the rules, and keep the meaning of the English exactly.\n` : "") +
             `Reply with ONLY a JSON array of ${lines.length} strings, same order.\n\n${JSON.stringify(lines, null, 1)}` }],
         maxTokens: 4000, temperature: 0.1, tier: "structured", timeoutMs: 180000,
     });

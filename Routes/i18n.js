@@ -121,7 +121,13 @@ router.post("/run/:lang", async (req, res) => {
         const old = await Translation.find({ lang, $or: [{ v: { $lt: pipeline.PROMPT_VERSION } }, { v: { $exists: false } }, { engine: { $not: /^rapidrouter/ } }] }).select("key").lean();
         for (const r of old) have.delete(r.key);
     }
-    const todo = master.filter((m) => !have.has(m.key));
+    // ?review=1: one more try at every line held for review, telling the translator what it wrote and why it was marked down
+    const earlier = {};
+    if (req.query.review) {
+        const held = await Translation.find({ lang, status: "review", kind: { $ne: "fragment" } }).select("key text why suggestion").lean();
+        for (const r of held) { have.delete(r.key); earlier[r.key] = { text: r.text, why: (r.why || []).join("; "), suggestion: r.suggestion || "" }; }
+    }
+    const todo = master.filter((m) => !have.has(m.key)).map((m) => (earlier[m.key] ? { ...m, earlier: earlier[m.key] } : m));
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;
     (async () => {

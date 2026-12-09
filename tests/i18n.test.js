@@ -208,6 +208,17 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('lines under review do not', !('Heading for a {amount} loss' in pack));
     check('the reader\'s file still wins', pack['Add supplier'] === 'సప్లయర్ ని చేర్చండి');
 
+    // ?review=1: the held lines get one more try, with what was written and why it was marked down
+    const rv = await api.post('/api/i18n/run/te?review=1');
+    eq('a review pass takes only the held lines (not the fragment)', rv.body.data.todo, 1);
+    for (let i = 0; i < 60; i++) { const pr = (await api.get('/api/i18n/run/te')).body.data; if (pr.job && !pr.job.running) break; await new Promise((r) => setTimeout(r, 200)); }
+    check('and tells the translator its earlier try, the reason and the suggestion', /"earlier_try"/.test(calls.lastTranslatePrompt) && /marked_down_for/.test(calls.lastTranslatePrompt) && /మంచి లైన్/.test(calls.lastTranslatePrompt), (calls.lastTranslatePrompt || '').slice(-400));
+    const { checkTranslation: chk } = require(path.join(REPO, 'Utils/i18n/protect'));
+    eq('a word from another script fails', chk('cost {cost} against {revenue}', 'ఖర్చు {cost} مقابل {revenue}', 'te').some((f) => /another script/.test(f)), true);
+    eq('a kept word with a Telugu ending passes', chk('Best days to plaster: {days}', 'ప్లాస్టరింగ్ చేయడానికి మంచి రోజులు: {days}', 'te'), []);
+    eq('a unit that is a word may be translated, the number may not', [chk('20 bags', '20 బస్తాలు', 'te', 'label').length, chk('20 bags', '2 బస్తాలు', 'te', 'label').length], [0, 1]);
+    eq('acronyms the builder uses stay as they are', chk('GSTIN {gstin}', 'GSTIN {gstin}', 'te', 'label'), []);
+
     const cmp = await api.post('/api/i18n/compare/te');
     eq('the comparison starts', cmp.status, 202);
     let c;
