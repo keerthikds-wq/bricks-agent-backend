@@ -123,7 +123,15 @@ router.post("/run/:lang", async (req, res) => {
                 i18n.refreshDb(lang);
             }
         };
-        await Promise.all([worker(), worker(), worker()]);
+        // a free Render instance sleeps after 15 minutes with no visits, which kills the job —
+        // so while it runs, it visits itself
+        const self = process.env.RENDER_EXTERNAL_URL;
+        const awake = self ? setInterval(() => { fetch(`${self}/api/i18n/status`).catch(() => {}); }, 4 * 60 * 1000) : null;
+        try {
+            await Promise.all([worker(), worker(), worker()]);
+        } finally {
+            if (awake) clearInterval(awake);
+        }
         state.running = false;
         state.finished = new Date();
     })().catch((e) => { state.running = false; state.error = String(e.message).slice(0, 200); });

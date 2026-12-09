@@ -130,7 +130,9 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
             }
             calls.judge++;
             const items = JSON.parse(prompt.slice(prompt.lastIndexOf('\n\n[') + 2));
-            const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' } : { meaning: 5, natural: 5, fix: '' }));
+            const scores = items.map((x) => (/loss/.test(x.english) ? { meaning: 3, natural: 4, fix: 'మంచి లైన్' }
+                : x.english === 'Done already' && x.translation !== 'పూర్తయింది' ? { meaning: 4, natural: 5, fix: 'పూర్తయింది' }
+                : { meaning: 5, natural: 5, fix: '' }));
             return rs.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(scores) } }] }));
         });
     });
@@ -153,10 +155,11 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
         { key: 'Heading for a {amount} loss', kind: 'sentence' },
         { key: ' towards ', kind: 'fragment' },
         { key: 'Owed to you', kind: 'label' },
+        { key: 'Done already', kind: 'label' },
     ]));
     const started = await api.post('/api/i18n/run/te');
     eq('the job starts', started.status, 202);
-    eq('with the lines not yet stored', started.body.data.todo, 4);
+    eq('with the lines not yet stored', started.body.data.todo, 5);
     let prog;
     for (let i = 0; i < 60; i++) { prog = (await api.get('/api/i18n/run/te')).body.data; if (prog.job && !prog.job.running) break; await new Promise((r) => setTimeout(r, 250)); }
     check('the job finishes', prog.job && !prog.job.running, JSON.stringify(prog));
@@ -167,6 +170,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('with the judge\'s better line kept as a suggestion', exp['Heading for a {amount} loss'].suggestion, 'మంచి లైన్');
     check('the slot survives', exp['Heading for a {amount} loss'].text.includes('{amount}'));
     check('a line first returned in English is retried and passes', calls.owedOnce && exp['Owed to you'].status === 'pass' && /[ఀ-౿]/.test(exp['Owed to you'].text), JSON.stringify(exp['Owed to you']));
+    check('the judge’s own fix, re-checked and re-judged at 5/5, replaces a marked-down line', exp['Done already'].status === 'pass' && exp['Done already'].text === 'పూర్తయింది' && /correction/.test(exp['Done already'].engine), JSON.stringify(exp['Done already']));
     eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
     check('the AI translated the batch, Sarvam only turned it back', calls.aiTranslate >= 1 && /rapidrouter/.test(exp['Keep the slab wet for 7 days'].engine), JSON.stringify(exp['Keep the slab wet for 7 days']));
     check('the translator is told each line screen and slots', /"screen"/.test(calls.lastTranslatePrompt || '') && /Glossary/.test(calls.lastTranslatePrompt || ''));

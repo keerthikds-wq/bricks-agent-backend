@@ -159,14 +159,35 @@ async function translateBatch(lang, batch) {
     for (let k = 0; k < batch.length; k += 5) await Promise.all(batch.slice(k, k + 5).map((m, j) => one(m, k + j)));
     const toJudge = done.filter((b) => !b.fails.length);
     const scores = await judge(lang, toJudge);
+    toJudge.forEach((b, i) => { b.sc = scores[i]; });
+
+    // one self-correction round: where the judge marked a line down and wrote a better one, that
+    // line goes through the same checks, Sarvam's read-back and a fresh judgement — and replaces
+    // the first only if it now scores full meaning
+    const good = (sc) => sc && sc.meaning >= 5 && sc.natural >= 4;
+    const second = [];
+    for (const b of toJudge) {
+        if (b.kind === "fragment" || good(b.sc) || !b.sc || !b.sc.fix || b.sc.fix === b.text) continue;
+        const fails = checkTranslation(b.en, b.sc.fix, lang, b.kind);
+        if (fails.length) continue;
+        const back = sarvamReady() ? await sarvam(b.sc.fix, CODES[lang], "en-IN", { mode: "formal" }).catch(() => "") : "";
+        second.push({ ...b, text: b.sc.fix, back, first: b });
+    }
+    if (second.length) {
+        const again = await judge(lang, second);
+        second.forEach((s, i) => {
+            if (good(again[i])) Object.assign(s.first, { text: s.text, back: s.back, sc: { ...again[i], fix: "" }, corrected: true });
+        });
+    }
+
     for (const b of done) {
-        const sc = b.fails.length ? null : scores[toJudge.indexOf(b)];
+        const sc = b.fails.length ? null : b.sc;
         // for 99%: the meaning must be exactly right, and it must read the way a builder talks
         const pass = b.kind !== "fragment" && !b.fails.length && sc && sc.meaning >= 5 && sc.natural >= 4;
         const why = b.kind === "fragment" ? ["part of a sentence — check it in its screen"]
             : b.fails.length ? b.fails : !sc ? ["not judged"] : pass ? [] : [`meaning ${sc.meaning}/5, natural ${sc.natural}/5`];
         out[b.en] = {
-            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine, v: PROMPT_VERSION,
+            text: b.text, status: pass ? "pass" : "review", kind: b.kind, engine: b.engine + (b.corrected ? " · judge's correction" : ""), v: PROMPT_VERSION,
             back: b.back, ...(sc ? { meaning: sc.meaning, natural: sc.natural } : {}),
             ...(sc && sc.fix && sc.fix !== b.text ? { suggestion: sc.fix } : {}),
             ...(why.length ? { why } : {}),
