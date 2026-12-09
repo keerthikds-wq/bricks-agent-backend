@@ -166,7 +166,7 @@ async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHan
     const day = (d) => { const x = new Date(new Date(d).getTime() + 5.5 * 3600e3); return `${x.getUTCDate()} ${T(MON[x.getUTCMonth()])}`; };
     const insights = [];
     const short = W.find((w) => w.closing_paise < 0);
-    if (short) insights.push({ kind: "short", week: short.week, text: cashInHand ? T("Counting likely wages and stage payments, the week of {date} ends about {amount} down.", { date: day(short.from), amount: rs(-short.closing_paise) }) : T("Counting likely wages and stage payments, the week of {date} ends about {amount} down (before the cash you already have).", { date: day(short.from), amount: rs(-short.closing_paise) }) });
+    if (short) insights.push({ kind: "short", week: short.week, text: cashInHand ? T("Counting likely wages and stage payments, the week of {date} ends about {amount} short.", { date: day(short.from), amount: rs(-short.closing_paise) }) : T("Counting likely wages and stage payments, the week of {date} ends about {amount} short (before the cash you already have).", { date: day(short.from), amount: rs(-short.closing_paise) }) });
     const lateIn = overdue.in.reduce((t, x) => t + x.amount_paise, 0);
     if (lateIn) insights.push({ kind: "chase", text: T("{amount} is overdue from owners — {list}.", { amount: rs(lateIn), list: overdue.in.slice(0, 3).map((x) => `${x.what}${x.site ? ` (${x.site})` : ""}`).join(", ") }) });
     const lever = W.flatMap((w) => w.in).filter((x) => x.sure === "if work keeps pace").sort((a, c) => c.amount_paise - a.amount_paise)[0];

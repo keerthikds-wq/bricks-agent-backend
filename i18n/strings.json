@@ -1,21 +1,5 @@
 [
  {
-  "key": "   ·   Hardest: ",
-  "origin": "app",
-  "kind": "fragment",
-  "where": [
-   "Finance › finance page"
-  ]
- },
- {
-  "key": " (PPC/PSC: allow longer)",
-  "origin": "app",
-  "kind": "fragment",
-  "where": [
-   "Inspections › site checks page"
-  ]
- },
- {
   "key": "· {done} of {total} courses laid",
   "origin": "app",
   "kind": "sentence",
@@ -215,6 +199,21 @@
   ],
   "slots": {
    "builderName": "builderName"
+  }
+ },
+ {
+  "key": "{client} owns {site}. Record it there instead?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › add entry sheet"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "client": "_ownerElsewhere!.site.clientName",
+   "site": "_ownerElsewhere!.site.name"
   }
  },
  {
@@ -548,12 +547,12 @@
   }
  },
  {
-  "key": "{n} checklist closed",
+  "key": "{n} checklist finished",
   "origin": "server",
   "kind": "label"
  },
  {
-  "key": "{n} checklists closed",
+  "key": "{n} checklists finished",
   "origin": "server",
   "kind": "label"
  },
@@ -619,12 +618,12 @@
   "kind": "label"
  },
  {
-  "key": "{n} price back",
+  "key": "{n} price received",
   "origin": "server",
   "kind": "label"
  },
  {
-  "key": "{n} prices back",
+  "key": "{n} prices received",
   "origin": "server",
   "kind": "label"
  },
@@ -964,7 +963,7 @@
   }
  },
  {
-  "key": "{skippedCount} set aside",
+  "key": "{skippedCount} not needed",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -978,7 +977,7 @@
   }
  },
  {
-  "key": "{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue}",
+  "key": "{spent} spent at {progress}% done — at this pace the site will cost {cost} for an income of {revenue}",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -986,7 +985,7 @@
   ]
  },
  {
-  "key": "{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue} (before GST)",
+  "key": "{spent} spent at {progress}% done — at this pace the site will cost {cost} for an income of {revenue} (before GST)",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -1475,7 +1474,7 @@
   }
  },
  {
-  "key": "{x} is now the site's budget — spend is checked against it as the work goes.",
+  "key": "{x} is now the site's budget — spending is checked against it as work goes on.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -1547,7 +1546,7 @@
   }
  },
  {
-  "key": "₹{amount} less than the dearest quote.",
+  "key": "₹{amount} less than the highest quote.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -1710,7 +1709,7 @@
   ]
  },
  {
-  "key": "A fresh site — start with the basics. Set aside anything this site doesn't need.",
+  "key": "A new site — start with the basics, and skip anything this site doesn't need.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -1756,7 +1755,7 @@
   ]
  },
  {
-  "key": "A record of the plot before work, and something for the owner to see.",
+  "key": "A record of the plot before work starts — and the owner can see it too.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -1783,6 +1782,14 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "about 1.5 kg per m² at 3 mm",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "calc › calculators › masonry"
   ]
  },
  {
@@ -1855,22 +1862,22 @@
   ]
  },
  {
-  "key": "Add a note (optional)",
+  "key": "Add a concrete pour to start curing",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
-   "Owner › owner decisions"
+   "Inspections › site checks page"
   ],
   "as": [
    "text on screen"
   ]
  },
  {
-  "key": "Add a pour to cure",
+  "key": "Add a note (optional)",
   "origin": "app",
-  "kind": "sentence",
+  "kind": "label",
   "where": [
-   "Inspections › site checks page"
+   "Owner › owner decisions"
   ],
   "as": [
    "text on screen"
@@ -2100,22 +2107,22 @@
   ]
  },
  {
-  "key": "Add to roster",
+  "key": "Add to the site",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Attendance › attendance page"
+   "BottomBar › create sheet"
   ],
   "as": [
    "text on screen"
   ]
  },
  {
-  "key": "Add to the site",
+  "key": "Add to the worker list",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
-   "BottomBar › create sheet"
+   "Attendance › attendance page"
   ],
   "as": [
    "text on screen"
@@ -2184,7 +2191,7 @@
   ]
  },
  {
-  "key": "Added on top of cost and contingency. 0 to 40%.",
+  "key": "Added on top of cost and contingency, from 0 to 40%.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -2192,9 +2199,9 @@
   ]
  },
  {
-  "key": "Added to the roster",
+  "key": "Added to the worker list",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
    "Attendance › attendance page"
   ],
@@ -2233,6 +2240,17 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "AFTER THAT",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "workflow card"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -2356,6 +2374,18 @@
   ]
  },
  {
+  "key": "All settled",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Finance › finance page",
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "all time",
   "origin": "app",
   "kind": "label",
@@ -2430,7 +2460,7 @@
   ]
  },
  {
-  "key": "Answered from your own project and ledger data",
+  "key": "Answered only from your own project records and accounts",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -2485,22 +2515,22 @@
   ]
  },
  {
-  "key": "Anything here flags the update as a delay so the builder sees it immediately.",
+  "key": "Anything you save now is added to it.",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › daily log page"
+   "Projects › catch up page"
   ],
   "as": [
    "text on screen"
   ]
  },
  {
-  "key": "Anything you save now is added to it.",
+  "key": "Anything you write here marks the update as a delay, so the builder sees it straight away.",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › catch up page"
+   "Projects › daily log page"
   ],
   "as": [
    "text on screen"
@@ -2518,14 +2548,6 @@
   ]
  },
  {
-  "key": "approx 1.5 kg per m² at 3 mm",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "calc › calculators › masonry"
-  ]
- },
- {
   "key": "Apr",
   "origin": "server",
   "kind": "label",
@@ -2536,7 +2558,7 @@
   ]
  },
  {
-  "key": "Are you sure you want to logout?",
+  "key": "Are you sure you want to log out?",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -2588,6 +2610,17 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Area you serve (km)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Profile › builder profile"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -2705,7 +2738,7 @@
   ]
  },
  {
-  "key": "at {x}% — confirm against the BBS",
+  "key": "at {x}% — check it against the BBS",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -2721,17 +2754,6 @@
   "kind": "sentence",
   "where": [
    "calc › calculators › steel finishing"
-  ]
- },
- {
-  "key": "At the top of every receipt and stage letter.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "SiteMoney › payment plan page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -2802,7 +2824,7 @@
   ]
  },
  {
-  "key": "bal {x}",
+  "key": "balance {x}",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -2975,12 +2997,15 @@
   ]
  },
  {
-  "key": "Best month: ",
+  "key": "Best month: {x}",
   "origin": "app",
-  "kind": "fragment",
+  "kind": "label",
   "where": [
    "Finance › finance page"
-  ]
+  ],
+  "slots": {
+   "x": "slotMark"
+  }
  },
  {
   "key": "Best time {time}",
@@ -3100,7 +3125,7 @@
   ]
  },
  {
-  "key": "Brass, guntha, cent and the rest",
+  "key": "Brass, guntha, cent and more",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -3190,6 +3215,14 @@
   ]
  },
  {
+  "key": "Brickwork — keep covers ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Brickwork early — hot",
   "origin": "server",
   "kind": "label",
@@ -3199,14 +3232,6 @@
  },
  {
   "key": "Brickwork only {window}",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
-  "key": "Brickwork, covers ready",
   "origin": "server",
   "kind": "label",
   "where": [
@@ -3295,17 +3320,6 @@
   ]
  },
  {
-  "key": "Build with everyone\non the same page",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Authentication › auth flow"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Build with nothing hidden",
   "origin": "app",
   "kind": "label",
@@ -3374,17 +3388,6 @@
   ]
  },
  {
-  "key": "Built-up area in, a priced material list out",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Tools › tools page"
-  ],
-  "as": [
-   "line under a title"
-  ]
- },
- {
   "key": "Business name (optional)",
   "origin": "app",
   "kind": "label",
@@ -3440,13 +3443,21 @@
   ]
  },
  {
+  "key": "Can come off now",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ]
+ },
+ {
   "key": "Cancel",
   "origin": "app",
   "kind": "label",
   "where": [
+   "BottomBar › bottom nav bar",
    "Money › add entry sheet",
-   "Owner › owner decisions",
-   "Vendor › vendor roster page"
+   "Owner › owner decisions"
   ],
   "as": [
    "text on screen",
@@ -3462,6 +3473,28 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Cash given to the supervisor, and every spend with its bill",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Tools › tools page"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
+  "key": "Cash in hand, as per the book",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › cash page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -3561,7 +3594,7 @@
   ]
  },
  {
-  "key": "Cement, steel and sand in, used, moved — and checked",
+  "key": "Cement, steel and sand received, used and moved — all checked",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -3639,17 +3672,6 @@
   ]
  },
  {
-  "key": "CHECK THE INPUTS",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Calculators › calculator screen"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Check these numbers",
   "origin": "app",
   "kind": "label",
@@ -3666,6 +3688,17 @@
   "kind": "label",
   "where": [
    "Projects › catch up page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "CHECK WHAT YOU ENTERED",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Calculators › calculator screen"
   ],
   "as": [
    "text on screen"
@@ -3793,22 +3826,6 @@
   ]
  },
  {
-  "key": "Close the IS checklist for the stage you're on — cover, plumb, curing — before the next pour.",
-  "origin": "server",
-  "kind": "sentence",
-  "where": [
-   "project workflow"
-  ]
- },
- {
-  "key": "Close this stage's checklist",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "project workflow"
-  ]
- },
- {
   "key": "Closed",
   "origin": "app",
   "kind": "label",
@@ -3856,7 +3873,7 @@
   }
  },
  {
-  "key": "Company / Firm Name",
+  "key": "Company or firm name",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -3896,14 +3913,6 @@
    "n": "i['n']",
    "x": "i['source'] == 'your bills' ? 'of your bills' : 'of your oth"
   }
- },
- {
-  "key": "computed from this size and joint, not assumed",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "calc › calculators › masonry"
-  ]
  },
  {
   "key": "Concrete",
@@ -4274,7 +4283,7 @@
   ]
  },
  {
-  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} down (before the cash you already have).",
+  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} short (before the cash you already have).",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -4286,7 +4295,7 @@
   }
  },
  {
-  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} down.",
+  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} short.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -4497,6 +4506,17 @@
   ]
  },
  {
+  "key": "Daily logs can't work out the labour cost of a trade with no rate. The log will tell you which trade needs one.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › wage rates page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Daily site log",
   "origin": "server",
   "kind": "label",
@@ -4638,7 +4658,7 @@
   ]
  },
  {
-  "key": "Dig, keep the pump ready",
+  "key": "Dig — keep the pump ready",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -4724,7 +4744,7 @@
   ]
  },
  {
-  "key": "Done before the site came onto Bricks Agent",
+  "key": "Done before this site was added to Bricks Agent",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -4828,7 +4848,7 @@
   ]
  },
  {
-  "key": "Dry volume — order this",
+  "key": "Dry volume — order this much",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -4911,7 +4931,7 @@
   ]
  },
  {
-  "key": "Each stage is asked for when its phase is marked complete. Raised and paid stages are not changed here.",
+  "key": "Each stage payment is requested when its phase is marked complete. Stages already requested or paid don't change here.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -4957,7 +4977,7 @@
   ]
  },
  {
-  "key": "Edit Profile",
+  "key": "Edit profile",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -5031,6 +5051,17 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Enter the built-up area and get a priced material list",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Tools › tools page"
+  ],
+  "as": [
+   "line under a title"
   ]
  },
  {
@@ -5119,6 +5150,17 @@
   ]
  },
  {
+  "key": "ESTIMATE VS ACTUAL COST",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "site profit"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Every quality check, curing day and cube test on your house",
   "origin": "app",
   "kind": "sentence",
@@ -5168,6 +5210,17 @@
   ]
  },
  {
+  "key": "Everyone on your build,\nin one place",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Authentication › auth flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Everything here is recorded against a site — start with your first one.",
   "origin": "app",
   "kind": "sentence",
@@ -5209,7 +5262,7 @@
   ]
  },
  {
-  "key": "Exit App?",
+  "key": "Exit the app?",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -5252,7 +5305,7 @@
   ]
  },
  {
-  "key": "Experience (yrs)",
+  "key": "Experience (years)",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -5351,6 +5404,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Finish the IS checklist for this stage — cover, plumb, curing — before the next pour.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "project workflow"
+  ]
+ },
+ {
+  "key": "Finish this stage's checklist",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "project workflow"
   ]
  },
  {
@@ -5482,14 +5551,14 @@
   }
  },
  {
-  "key": "For a site, money, suppliers and calculators.",
+  "key": "For mestris and gangs paid by the square foot. Each measurement adds to what they have earned; pay them through Settle the week, like everyone else.",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Tools › tools page"
+   "SiteMoney › labour pay page"
   ],
   "as": [
-   "line under a title"
+   "text on screen"
   ]
  },
  {
@@ -5524,17 +5593,6 @@
   ],
   "as": [
    "title"
-  ]
- },
- {
-  "key": "Four photos per update",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › project detail"
-  ],
-  "as": [
-   "short message after an action"
   ]
  },
  {
@@ -5628,7 +5686,7 @@
   ]
  },
  {
-  "key": "Full Name",
+  "key": "Full name",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -5689,20 +5747,6 @@
   "as": [
    "label or button"
   ]
- },
- {
-  "key": "Generated {x}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › progress report page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "x": "_relative(_generatedAt!)"
-  }
  },
  {
   "key": "Get another quote — the going rate is {rate}.",
@@ -5868,9 +5912,9 @@
   ]
  },
  {
-  "key": "grains between regenerations",
+  "key": "grains to remove between two regenerations",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
    "calc › calculators › steel finishing"
   ]
@@ -5942,6 +5986,17 @@
   }
  },
  {
+  "key": "Hardest month: {x}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Finance › finance page"
+  ],
+  "slots": {
+   "x": "slotMark"
+  }
+ },
+ {
   "key": "Have a PDF? Open it on your phone and add a screenshot of each page for now.",
   "origin": "app",
   "kind": "sentence",
@@ -5950,14 +6005,6 @@
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "Heat for the team",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
   ]
  },
  {
@@ -6114,6 +6161,17 @@
   ]
  },
  {
+  "key": "HOW IT IS WORKED OUT",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Calculators › calculator screen"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "How much?",
   "origin": "app",
   "kind": "sentence",
@@ -6180,7 +6238,7 @@
   ]
  },
  {
-  "key": "If they already use Bricks Agent we link them straight away. If not, the project waits for them until they sign up.",
+  "key": "If they already use Bricks Agent, we link them straight away. If not, the project will be waiting for them when they sign up.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -6207,32 +6265,6 @@
   ],
   "as": [
    "label or button"
-  ]
- },
- {
-  "key": "in {x} · used {x2}",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "SiteMoney › site stock page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "x": "_num((s['received'] as num? ?? 0) + (s['moved_in'] as num? ?",
-   "x2": "_num(s['used'])"
-  }
- },
- {
-  "key": "In hand by the book",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "SiteMoney › cash page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -6263,17 +6295,6 @@
   "kind": "label",
   "where": [
    "workWeather"
-  ]
- },
- {
-  "key": "Inputs",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Calculators › share card"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -6419,7 +6440,7 @@
   ]
  },
  {
-  "key": "It is correct",
+  "key": "It's correct",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -6430,7 +6451,7 @@
   ]
  },
  {
-  "key": "Its money and the owner's dues it raised are removed. Stages and papers stay.",
+  "key": "Its money entries and the owner's dues it added are removed. Stages and papers stay.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -6625,17 +6646,6 @@
   ]
  },
  {
-  "key": "Know which site needs you",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Onboarding › onboarding wizard"
-  ],
-  "as": [
-   "title"
-  ]
- },
- {
   "key": "Labour",
   "origin": "both",
   "kind": "label",
@@ -6697,7 +6707,7 @@
   ]
  },
  {
-  "key": "Labour, material and work done — wages and stock follow from it.",
+  "key": "Labour, material and work done — wages and stock are worked out from it.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -6738,17 +6748,6 @@
   ]
  },
  {
-  "key": "Lands here as you type",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Calculators › calculator screen"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Language · భాష",
   "origin": "app",
   "kind": "label",
@@ -6757,6 +6756,17 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Largest project (₹)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Profile › builder profile"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -6891,7 +6901,7 @@
   ]
  },
  {
-  "key": "License Number (optional)",
+  "key": "Licence number (optional)",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -6907,17 +6917,6 @@
   "kind": "sentence",
   "where": [
    "officialAlerts"
-  ]
- },
- {
-  "key": "Likely",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "BottomBar › create sheet"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -7011,24 +7010,15 @@
   ]
  },
  {
-  "key": "Log Out",
+  "key": "Log out",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Profile › builder profile"
-  ],
-  "as": [
-   "title"
-  ]
- },
- {
-  "key": "Logout",
-  "origin": "app",
-  "kind": "label",
-  "where": [
+   "Profile › builder profile",
    "logout dialogue"
   ],
   "as": [
+   "title",
    "text on screen"
   ]
  },
@@ -7056,6 +7046,20 @@
    "officialAlerts",
    "workWeather"
   ]
+ },
+ {
+  "key": "Made {x}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › progress report page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "x": "_relative(_generatedAt!)"
+  }
  },
  {
   "key": "Make report",
@@ -7233,17 +7237,6 @@
   ]
  },
  {
-  "key": "Max Project (Rs)",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Profile › builder profile"
-  ],
-  "as": [
-   "label of an input box"
-  ]
- },
- {
   "key": "May",
   "origin": "server",
   "kind": "label",
@@ -7276,44 +7269,11 @@
   ]
  },
  {
-  "key": "Mestris and gangs paid by the square foot. Each measurement adds to what they have earned; pay them from Settle week like anyone else.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "SiteMoney › labour pay page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "Milestones track the dated deliverables.",
+  "key": "Milestones are this project's dated targets.",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "Projects › project detail"
-  ]
- },
- {
-  "key": "Min Project (Rs)",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Profile › builder profile"
-  ],
-  "as": [
-   "label of an input box"
-  ]
- },
- {
-  "key": "Minus sign if it saves money",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › project detail"
-  ],
-  "as": [
-   "hint inside an input box"
   ]
  },
  {
@@ -7453,6 +7413,17 @@
   "where": [
    "officialAlerts",
    "workWeather"
+  ]
+ },
+ {
+  "key": "Move it",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › add entry sheet"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -7769,7 +7740,7 @@
   ]
  },
  {
-  "key": "No contract value yet — accept a quotation or make an estimate the budget to see the margin.",
+  "key": "No contract value yet — accept a quotation, or set an estimate as the budget, to see the margin.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -7858,7 +7829,7 @@
   ]
  },
  {
-  "key": "No one on the roster yet",
+  "key": "No one on the worker list yet",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -8072,12 +8043,23 @@
   ]
  },
  {
-  "key": "Nobody has logged from this site in a week — check in",
+  "key": "Nobody has posted from this site in a week — check on it",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "intelligence"
   ]
+ },
+ {
+  "key": "Not before {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ],
+  "slots": {
+   "date": "DateFormat('d MMM"
+  }
  },
  {
   "key": "Not inspected yet. This is what your builder will check at this stage.",
@@ -8091,7 +8073,7 @@
   ]
  },
  {
-  "key": "Not marked",
+  "key": "Not marked yet",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -8111,6 +8093,14 @@
  },
  {
   "key": "Not needed for this site",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "workflow card"
+  ]
+ },
+ {
+  "key": "Not needed for this site — tap to bring it back",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -8176,7 +8166,7 @@
   }
  },
  {
-  "key": "Nothing needs you right now",
+  "key": "Nothing needs your attention right now",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -8187,23 +8177,11 @@
   ]
  },
  {
-  "key": "Nothing needs you this morning",
+  "key": "Nothing needs your attention this morning",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "today brief"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "Nothing open",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Finance › finance page",
-   "Money › ledger page"
   ],
   "as": [
    "text on screen"
@@ -8837,14 +8815,6 @@
   ]
  },
  {
-  "key": "Out of the trench",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
   "key": "Outside walls {x} sq ft · inside {x2} sq ft, doors and windows taken off",
   "origin": "app",
   "kind": "sentence",
@@ -8860,7 +8830,7 @@
   }
  },
  {
-  "key": "Overdue work, unpaid bills, silent sites and waiting approvals all show up here.",
+  "key": "Overdue work, unpaid bills, sites with no updates and pending approvals all show up here.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -8997,17 +8967,6 @@
   }
  },
  {
-  "key": "Paid and owed, across every build.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Finance › finance page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Paid in stages",
   "origin": "app",
   "kind": "label",
@@ -9032,6 +8991,14 @@
   "kind": "label",
   "where": [
    "prices"
+  ]
+ },
+ {
+  "key": "Paint — watch the sky",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -9060,14 +9027,6 @@
  },
  {
   "key": "Paint may dry slowly",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
-  "key": "Paint, watch the sky",
   "origin": "server",
   "kind": "label",
   "where": [
@@ -9108,7 +9067,7 @@
   ]
  },
  {
-  "key": "Past logs keep the rate they were priced at — only logs from today onward use the new figure.",
+  "key": "Past logs keep their old rate — only logs from today use the new rate.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -9209,7 +9168,7 @@
   }
  },
  {
-  "key": "per day, dearest first",
+  "key": "per day, highest first",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -9366,7 +9325,7 @@
   ]
  },
  {
-  "key": "Planning is in motion. You'll be told at every milestone.",
+  "key": "Planning has started. You'll be told at every milestone.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -9415,6 +9374,14 @@
   ]
  },
  {
+  "key": "Plastering — keep covers ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Plastering early — hot",
   "origin": "server",
   "kind": "label",
@@ -9424,14 +9391,6 @@
  },
  {
   "key": "Plastering only {window}",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
-  "key": "Plastering, covers ready",
   "origin": "server",
   "kind": "label",
   "where": [
@@ -9555,6 +9514,22 @@
   ]
  },
  {
+  "key": "Pour — keep covers ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour — watch the wind",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Pour early — hot",
   "origin": "server",
   "kind": "label",
@@ -9596,22 +9571,6 @@
   ]
  },
  {
-  "key": "Pour, keep covers ready",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
-  "key": "Pour, watch the wind",
-  "origin": "server",
-  "kind": "label",
-  "where": [
-   "workWeather"
-  ]
- },
- {
   "key": "Preliminary",
   "origin": "app",
   "kind": "label",
@@ -9639,6 +9598,17 @@
   ],
   "as": [
    "tooltip"
+  ]
+ },
+ {
+  "key": "Price requests go to them on WhatsApp. They don't need the app.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "People › people page"
+  ],
+  "as": [
+   "line under a title"
   ]
  },
  {
@@ -9732,11 +9702,22 @@
   ]
  },
  {
-  "key": "Profile updated!",
+  "key": "Profile updated",
   "origin": "app",
-  "kind": "sentence",
+  "kind": "label",
   "where": [
    "Profile › builder profile"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Profit on this site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "site profit"
   ],
   "as": [
    "text on screen"
@@ -9822,7 +9803,7 @@
   ]
  },
  {
-  "key": "Project Types",
+  "key": "Project types",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -9855,14 +9836,14 @@
   ]
  },
  {
-  "key": "Pulls your site updates, milestones and payments into a clear written summary you can send in one tap.",
+  "key": "Put a minus sign if it saves money",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › ai › progress report page"
+   "Projects › project detail"
   ],
   "as": [
-   "text on screen"
+   "hint inside an input box"
   ]
  },
  {
@@ -9918,7 +9899,7 @@
   ]
  },
  {
-  "key": "Quotes appear here as sellers send them. Pull down to check.",
+  "key": "Quotes appear here as sellers send them. Pull down to refresh.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -10156,6 +10137,21 @@
   ],
   "slots": {
    "x": "d['receipt_no'] ?? ''"
+  }
+ },
+ {
+  "key": "received {x} · used {x2}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "x": "_num((s['received'] as num? ?? 0) + (s['moved_in'] as num? ?",
+   "x2": "_num(s['used'])"
   }
  },
  {
@@ -10411,17 +10407,6 @@
   ]
  },
  {
-  "key": "Requests for prices go to them on WhatsApp. They never need the app.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "People › people page"
-  ],
-  "as": [
-   "line under a title"
-  ]
- },
- {
   "key": "Reschedule or close out the overdue milestones",
   "origin": "server",
   "kind": "sentence",
@@ -10518,7 +10503,7 @@
   ]
  },
  {
-  "key": "Road on the north, slopes to the back, water logs in rain…",
+  "key": "Road on the north, slopes towards the back, water collects when it rains…",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -10608,6 +10593,17 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Rotate",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -10742,7 +10738,7 @@
   ]
  },
  {
-  "key": "Saved as \"before Bricks Agent\": counted in every balance, kept out of the monthly charts. You can undo it as a whole.",
+  "key": "Saved as \"before Bricks Agent\": counted in every balance, kept out of the monthly charts. You can undo it all at once.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -10758,6 +10754,17 @@
   "kind": "label",
   "where": [
    "Calculators › calculators home"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Say today's work",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "BottomBar › create sheet"
   ],
   "as": [
    "text on screen"
@@ -10805,17 +10812,6 @@
   ],
   "as": [
    "hint inside an input box"
-  ]
- },
- {
-  "key": "Screenshot this and send it over.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "main"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -10888,22 +10884,22 @@
   ]
  },
  {
+  "key": "See which site needs your attention",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Onboarding › onboarding wizard"
+  ],
+  "as": [
+   "title"
+  ]
+ },
+ {
   "key": "Selected",
   "origin": "app",
   "kind": "label",
   "where": [
    "site context"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "SELLERS WILL READ",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "RFQ › create rfq"
   ],
   "as": [
    "text on screen"
@@ -10944,6 +10940,17 @@
   "kind": "label",
   "where": [
    "today"
+  ]
+ },
+ {
+  "key": "Send request",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Admin Support › admin support"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -11009,30 +11016,11 @@
   ]
  },
  {
-  "key": "Service Radius (km)",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Profile › builder profile"
-  ],
-  "as": [
-   "label of an input box"
-  ]
- },
- {
   "key": "Set a budget so overruns can be caught early",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "intelligence"
-  ]
- },
- {
-  "key": "Set aside for this site — tap to bring it back",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "workflow card"
   ]
  },
  {
@@ -11085,7 +11073,7 @@
   ]
  },
  {
-  "key": "Settle week",
+  "key": "Settle the week",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -11187,6 +11175,17 @@
   "kind": "sentence",
   "where": [
    "siteWeather"
+  ]
+ },
+ {
+  "key": "Shown at the top of every receipt and stage letter.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › payment plan page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -11308,28 +11307,6 @@
   ]
  },
  {
-  "key": "Site journey",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "workflow card"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "SITE JOURNEY",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "workflow card"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Site name",
   "origin": "app",
   "kind": "label",
@@ -11417,6 +11394,28 @@
   ]
  },
  {
+  "key": "Site steps",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "workflow card"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "SITE STEPS",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "workflow card"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Site stock",
   "origin": "app",
   "kind": "label",
@@ -11500,14 +11499,14 @@
   ]
  },
  {
-  "key": "So the app stops asking for them.",
+  "key": "Smallest project (₹)",
   "origin": "app",
-  "kind": "sentence",
+  "kind": "label",
   "where": [
-   "Projects › catch up page"
+   "Profile › builder profile"
   ],
   "as": [
-   "text on screen"
+   "label of an input box"
   ]
  },
  {
@@ -11516,17 +11515,6 @@
   "kind": "sentence",
   "where": [
    "project workflow"
-  ]
- },
- {
-  "key": "Speak the day",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "BottomBar › create sheet"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -11541,7 +11529,7 @@
   ]
  },
  {
-  "key": "Spent {amount} more than received, and owe more than is owed",
+  "key": "Spent {amount} more than received, and you owe more than you are owed",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -11763,7 +11751,7 @@
   ]
  },
  {
-  "key": "Start a site first — then speak the day into it.",
+  "key": "Start a site first — then say today's work into it.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -11868,14 +11856,11 @@
   }
  },
  {
-  "key": "Stay",
-  "origin": "app",
-  "kind": "label",
+  "key": "Stay out of the trench",
+  "origin": "server",
+  "kind": "sentence",
   "where": [
-   "BottomBar › bottom nav bar"
-  ],
-  "as": [
-   "text on screen"
+   "workWeather"
   ]
  },
  {
@@ -12136,17 +12121,6 @@
   }
  },
  {
-  "key": "Submit Support Request",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Admin Support › admin support"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Subscription and billing",
   "origin": "app",
   "kind": "label",
@@ -12155,6 +12129,17 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Suggested",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "BottomBar › create sheet"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -12239,17 +12224,6 @@
   ]
  },
  {
-  "key": "Switch",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Money › add entry sheet"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Table shows the latest 6 months; the bars show all {length}.",
   "origin": "app",
   "kind": "sentence",
@@ -12277,11 +12251,34 @@
   ]
  },
  {
+  "key": "Take a screenshot and send it to us.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "main"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Take the site photos",
   "origin": "server",
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Take two minutes to set up, and the app will tell you each morning what needs your attention.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page",
+   "Onboarding › onboarding wizard"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -12307,7 +12304,7 @@
   ]
  },
  {
-  "key": "Team Size",
+  "key": "Team size",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -12340,6 +12337,17 @@
   ]
  },
  {
+  "key": "The answer appears here as you type",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Calculators › calculator screen"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "The app works out the curing days and shuttering times (IS 456).",
   "origin": "app",
   "kind": "sentence",
@@ -12359,7 +12367,7 @@
   ]
  },
  {
-  "key": "The book says {x}. Count what is actually in hand.",
+  "key": "The book says {x}. Count the cash actually in hand.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -12422,17 +12430,6 @@
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "The money picture",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "title"
   ]
  },
  {
@@ -12523,7 +12520,7 @@
   ]
  },
  {
-  "key": "the site cost {cost} against {revenue}",
+  "key": "the site cost {cost} for an income of {revenue}",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -12531,22 +12528,11 @@
   ]
  },
  {
-  "key": "the site cost {cost} against {revenue} (before GST)",
+  "key": "the site cost {cost} for an income of {revenue} (before GST)",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "profit"
-  ]
- },
- {
-  "key": "The supervisor's float, every spend with its bill",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Tools › tools page"
-  ],
-  "as": [
-   "line under a title"
   ]
  },
  {
@@ -12572,44 +12558,11 @@
   ]
  },
  {
-  "key": "THE WORKING",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Calculators › calculator screen"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "THEN",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "workflow card"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "These are AI estimates, not a substitute for a quantity surveyor or an architect. Check anything you are about to spend money on.",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "Projects › ai › ai hub page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "They come off your supplier list. Prices they quoted stay on your requests.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "People › people page"
   ],
   "as": [
    "text on screen"
@@ -12643,6 +12596,17 @@
   "kind": "sentence",
   "where": [
    "Vendor › vendor roster page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "They will be removed from your supplier list. Prices they already quoted stay on your requests.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "People › people page"
   ],
   "as": [
    "text on screen"
@@ -12754,6 +12718,17 @@
   ]
  },
  {
+  "key": "Tick them so the app stops asking for them.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › catch up page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Tick what is right",
   "origin": "app",
   "kind": "label",
@@ -12771,14 +12746,6 @@
   "where": [
    "officialAlerts",
    "siteWeather",
-   "workWeather"
-  ]
- },
- {
-  "key": "Tile — heat for the team",
-  "origin": "server",
-  "kind": "sentence",
-  "where": [
    "workWeather"
   ]
  },
@@ -12835,6 +12802,14 @@
   "key": "tiling",
   "origin": "server",
   "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Tiling — protect the team from the heat",
+  "origin": "server",
+  "kind": "sentence",
   "where": [
    "workWeather"
   ]
@@ -12949,7 +12924,7 @@
   ]
  },
  {
-  "key": "Too early to project at {progress}% done — make an estimate the budget to track the margin from day one.",
+  "key": "Too early to tell at {progress}% done — set an estimate as the budget to track the margin from day one.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -12965,6 +12940,14 @@
   ]
  },
  {
+  "key": "Too hot for the team",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Tools",
   "origin": "app",
   "kind": "label",
@@ -12975,6 +12958,17 @@
   "as": [
    "label or button",
    "title"
+  ]
+ },
+ {
+  "key": "Tools for your sites, money, suppliers and calculations.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Tools › tools page"
+  ],
+  "as": [
+   "line under a title"
   ]
  },
  {
@@ -13000,9 +12994,9 @@
   ]
  },
  {
-  "key": "top line = {x}",
+  "key": "Top of the chart: {x}",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
    "Finance › finance page"
   ],
@@ -13107,17 +13101,6 @@
   ]
  },
  {
-  "key": "Turn",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › ai tool page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Turn on location to use where you are standing",
   "origin": "app",
   "kind": "sentence",
@@ -13129,22 +13112,11 @@
   ]
  },
  {
-  "key": "Two minutes of setup, and the app can start telling you what needs you each morning.",
+  "key": "Turns your site updates, milestones and payments into a clear written report you can send in one tap.",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Onboarding › onboarding wizard"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "Two minutes, and the app can start telling you what needs you each morning.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
+   "Projects › ai › progress report page"
   ],
   "as": [
    "text on screen"
@@ -13236,17 +13208,6 @@
   ]
  },
  {
-  "key": "Until a trade has a rate, daily logs cannot price its labour. The log will tell you which trade is missing one.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Money › wage rates page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Up to {max_projects} active projects",
   "origin": "app",
   "kind": "sentence",
@@ -13259,6 +13220,17 @@
   "slots": {
    "max_projects": "p['max_projects']"
   }
+ },
+ {
+  "key": "Up to four photos per update",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "short message after an action"
+  ]
  },
  {
   "key": "Update failed. Please try again.",
@@ -13305,9 +13277,17 @@
   ]
  },
  {
-  "key": "Use the book's numbers",
+  "key": "Use the dots on a step to mark it done or not needed",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
+  "where": [
+   "workflow card"
+  ]
+ },
+ {
+  "key": "Use the rates from your bills",
+  "origin": "app",
+  "kind": "sentence",
   "where": [
    "Projects › ai › estimate page"
   ],
@@ -13316,11 +13296,11 @@
   ]
  },
  {
-  "key": "use the dots on a step to set it aside or mark it done",
+  "key": "Use this in the Mortar calculator to get cement and sand",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "workflow card"
+   "calc › calculators › masonry"
   ]
  },
  {
@@ -13332,14 +13312,6 @@
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "use this with the Mortar calculator for cement and sand",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "calc › calculators › masonry"
   ]
  },
  {
@@ -13766,14 +13738,6 @@
   ]
  },
  {
-  "key": "What labour costs you per sq ft built — contract or wages together.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › ai › estimate page"
-  ]
- },
- {
   "key": "What needs approving?",
   "origin": "app",
   "kind": "sentence",
@@ -13785,22 +13749,22 @@
   ]
  },
  {
-  "key": "What should I buy now?",
+  "key": "WHAT SELLERS WILL SEE",
   "origin": "app",
-  "kind": "sentence",
+  "kind": "label",
   "where": [
-   "prices view"
+   "RFQ › create rfq"
   ],
   "as": [
    "text on screen"
   ]
  },
  {
-  "key": "What this site is making",
+  "key": "What should I buy now?",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "site profit"
+   "prices view"
   ],
   "as": [
    "text on screen"
@@ -13868,6 +13832,28 @@
   "kind": "label",
   "where": [
    "RFQ › rfq detail"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "What you entered",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Calculators › share card"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "What you have paid and what is owed, across all your sites.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Finance › finance page"
   ],
   "as": [
    "text on screen"
@@ -13952,7 +13938,7 @@
   ]
  },
  {
-  "key": "WHERE IT HAS GONE",
+  "key": "WHERE THE MONEY WENT",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -13985,14 +13971,6 @@
   ]
  },
  {
-  "key": "Which build needs you, and why",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
-  ]
- },
- {
   "key": "Which of these are you?",
   "origin": "app",
   "kind": "sentence",
@@ -14004,7 +13982,7 @@
   ]
  },
  {
-  "key": "Which shop? Bill photo please",
+  "key": "Which shop? Add a photo of the bill",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -14023,6 +14001,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Which site needs your attention, and why",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -14081,7 +14067,7 @@
   ]
  },
  {
-  "key": "Who came, what was used, what got done — two minutes a day, and the wages and stock follow from it.",
+  "key": "Who came, what was used, what got done — two minutes a day, and wages and stock are worked out from it.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -14200,6 +14186,14 @@
   ]
  },
  {
+  "key": "With PPC or PSC cement, wait longer.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Inspections › site checks page"
+  ]
+ },
+ {
   "key": "Worded by AI from these figures only — a sentence with any other amount is removed.",
   "origin": "app",
   "kind": "sentence",
@@ -14228,9 +14222,9 @@
   ]
  },
  {
-  "key": "Work is here",
+  "key": "Work is at this stage",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
    "Projects › catch up page"
   ],
@@ -14267,6 +14261,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "worked out from this size and joint, not assumed",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "calc › calculators › masonry"
   ]
  },
  {
@@ -14402,7 +14404,7 @@
   }
  },
  {
-  "key": "You pay {rate}/{unit} — {pct}% under {near}. Your supplier is doing well.",
+  "key": "You pay {rate}/{unit} — {pct}% under {near}. You're getting a good price.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -14462,14 +14464,6 @@
   "slots": {
    "area": "sqft(area)"
   }
- },
- {
-  "key": "Your bills against reference rates",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "More › more page"
-  ]
  },
  {
   "key": "Your builder connects you to your house with an invite link. Open it after you sign up and the project appears here.",
@@ -14535,18 +14529,7 @@
   ]
  },
  {
-  "key": "YOUR ESTIMATE AGAINST WHAT IT HAS COST",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "site profit"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "your estimate puts the cost at {cost} against {revenue}",
+  "key": "your estimate puts the cost at {cost} for an income of {revenue}",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -14554,7 +14537,7 @@
   ]
  },
  {
-  "key": "your estimate puts the cost at {cost} against {revenue} (before GST)",
+  "key": "your estimate puts the cost at {cost} for an income of {revenue} (before GST)",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -14570,6 +14553,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Your labour cost per sq ft built — contract and wages together.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
@@ -14599,25 +14590,27 @@
   }
  },
  {
+  "key": "Your money across all sites",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "title"
+  ]
+ },
+ {
   "key": "Your name",
   "origin": "app",
   "kind": "label",
   "where": [
    "Authentication › auth flow",
-   "Authentication › password auth page"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
-  "key": "Your Name",
-  "origin": "app",
-  "kind": "label",
-  "where": [
+   "Authentication › password auth page",
    "Profile › builder profile"
   ],
   "as": [
+   "label or button",
    "label of an input box"
   ]
  },
@@ -14663,7 +14656,7 @@
   ]
  },
  {
-  "key": "Your prices, your margin — then make one tier the site's budget.",
+  "key": "Your prices, your margin — then set one option as the site's budget.",
   "origin": "server",
   "kind": "sentence",
   "where": [
@@ -14671,7 +14664,7 @@
   ]
  },
  {
-  "key": "Your rate is kept for this site and used in every re-price. Economy and premium scale from it.",
+  "key": "Your rate is kept for this site and used every time you re-price. Economy and premium are worked out from it.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -14679,7 +14672,7 @@
   ]
  },
  {
-  "key": "Your rates against builders near you and the official price index.",
+  "key": "Your rates compared with builders near you and the official price index.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -14690,7 +14683,15 @@
   ]
  },
  {
-  "key": "Your sites cost {amount} a sq ft, all in.",
+  "key": "Your rates compared with market rates",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "More › more page"
+  ]
+ },
+ {
+  "key": "Your sites cost {amount} a sq ft, everything included.",
   "origin": "server",
   "kind": "sentence",
   "where": [

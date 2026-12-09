@@ -145,7 +145,7 @@ async function healthFor(project, { builder = true, lang = "en" } = {}) {
     } else {
         const net = received - paid;
         dims.cash = net < 0 && payable > receivable
-            ? { state: BAD, reason: T("Spent {amount} more than received, and owe more than is owed", { amount: rs(-net) }) }
+            ? { state: BAD, reason: T("Spent {amount} more than received, and you owe more than you are owed", { amount: rs(-net) }) }
             : receivable > 0 && receivable > received
                 ? { state: WARN, reason: T("{amount} outstanding from the client", { amount: rs(receivable) }) }
                 : { state: GOOD, reason: T("{amount} net position", { amount: rs(net) }) };
@@ -197,7 +197,7 @@ const ACTIONS = {
     },
     labour: {
         [WARN]: L("Ask the site team to post daily logs"),
-        [UNKNOWN]: L("Nobody has logged from this site in a week — check in"),
+        [UNKNOWN]: L("Nobody has posted from this site in a week — check on it"),
     },
     cash: {
         [BAD]: L("Collect outstanding payments before settling more bills"),

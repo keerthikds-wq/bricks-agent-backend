@@ -29,9 +29,9 @@ const { t: tr, L } = require("./i18n");
 const ACTIVITIES = {
     concrete:  { verb: "pour", noun: "pour", go: L("Good to pour"), only: L("Pour only {window}"), best: L("Best days to pour: {days}"), none: L("No clear day to pour in the next {n} days") },
     masonry:   { verb: "lay bricks", noun: "brickwork", go: L("Good for brickwork"), only: L("Brickwork only {window}"), best: L("Best days to lay bricks: {days}"), none: L("No clear day to lay bricks in the next {n} days"),
-        covers: L("Brickwork, covers ready"), early: L("Brickwork early — hot") },
+        covers: L("Brickwork — keep covers ready"), early: L("Brickwork early — hot") },
     plaster:   { verb: "plaster", noun: "plastering", go: L("Good for plastering"), only: L("Plastering only {window}"), best: L("Best days to plaster: {days}"), none: L("No clear day to plaster in the next {n} days"),
-        covers: L("Plastering, covers ready"), early: L("Plastering early — hot") },
+        covers: L("Plastering — keep covers ready"), early: L("Plastering early — hot") },
     finishing: { verb: "paint outside", noun: "exterior painting", go: L("Good for exterior paint"), only: L("Exterior paint only {window}"), best: L("Best days to paint outside: {days}"), none: L("No clear day to paint outside in the next {n} days") },
     earthwork: { verb: "dig", noun: "excavation", go: L("Good for digging"), only: L("Digging only {window}"), best: L("Best days to dig: {days}"), none: L("No clear day to dig in the next {n} days") },
     flooring:  { verb: "lay tiles", noun: "tiling", go: L("Good for tiling"), only: L("Tiling only {window}"), best: L("Best days to lay tiles: {days}"), none: L("No clear day to lay tiles in the next {n} days") },
@@ -85,12 +85,12 @@ function hourVerdict(act, h, T = EN) {
             if (h.pop >= 20 || (h.humidity || 0) >= 75) return v("care", T("Damp"), T("Paint may dry slowly"));
             return v("go", T("Good"), "");
         case "earthwork":
-            if (h.thunder >= 50) return v("stop", T("Thunderstorm"), T("Out of the trench"));
+            if (h.thunder >= 50) return v("stop", T("Thunderstorm"), T("Stay out of the trench"));
             if (h.rain >= 2.5) return v("stop", T("Heavy rain"), T("{mm} mm — trench walls soften", { mm: h.rain }));
             if (h.pop >= 60 || h.rain >= 0.5) return v("care", T("Rain"), T("Keep the pump ready"));
             return v("go", T("Good"), "");
         case "flooring":
-            if (h.temp >= 40 || hot) return v("care", T("Hot"), T("Heat for the team"));
+            if (h.temp >= 40 || hot) return v("care", T("Hot"), T("Too hot for the team"));
             return v("go", T("Good"), T("indoor work"));
         default:
             if (h.thunder >= 50 || h.gust >= 60) return v("stop", h.thunder >= 50 ? T("Thunderstorm") : T("Gale"), T("Stop work at height"));
@@ -113,9 +113,9 @@ function dayVerdict(act, d, T = EN) {
             if (d.max >= 40) return v("stop", T("No pour — too hot"), T("{t}°C (hot-weather concreting above 40°C)", { t: d.max }));
             if (d.max <= 5) return v("stop", T("No pour — freezing"), T("{t}°C at the warmest (cold-weather concreting, IS 7861 Part 2)", { t: d.max }));
             if (d.max >= 35) return v("care", T("Pour early — hot"), T("{t}°C by afternoon", { t: d.max }));
-            if (d.pop >= 40) return v("care", T("Pour, keep covers ready"), rain);
+            if (d.pop >= 40) return v("care", T("Pour — keep covers ready"), rain);
             if (d.min <= 5) return v("care", T("Pour midday, cover overnight"), T("{t}°C at night", { t: d.min }));
-            if (d.gust_kmh >= 45) return v("care", T("Pour, watch the wind"), T("Gusts {g} km/h", { g: d.gust_kmh }));
+            if (d.gust_kmh >= 45) return v("care", T("Pour — watch the wind"), T("Gusts {g} km/h", { g: d.gust_kmh }));
             return v("go", T(a.go), fair);
         case "masonry": case "plaster":
             if (d.rain_mm >= 15 || (d.pop >= 80 && d.rain_mm >= 5)) return v("stop", T("Rain — cover the walls"), rain);
@@ -126,14 +126,14 @@ function dayVerdict(act, d, T = EN) {
             return v("go", T(a.go), fair);
         case "finishing":
             if (d.pop >= 50 || d.rain_mm >= 2) return v("stop", T("Paint inside today"), rain);
-            if (d.pop >= 30 || d.humidity >= 85) return v("care", T("Paint, watch the sky"), rain);
+            if (d.pop >= 30 || d.humidity >= 85) return v("care", T("Paint — watch the sky"), rain);
             return v("go", T(a.go), fair);
         case "earthwork":
             if (d.rain_mm >= 25 || d.thunder >= 60) return v("stop", T("No digging — heavy rain"), rain);
-            if (d.rain_mm >= 5 || d.pop >= 60) return v("care", T("Dig, keep the pump ready"), rain);
+            if (d.rain_mm >= 5 || d.pop >= 60) return v("care", T("Dig — keep the pump ready"), rain);
             return v("go", T(a.go), fair);
         case "flooring":
-            if (d.max >= 40) return v("care", T("Tile — heat for the team"), deg(d.max));
+            if (d.max >= 40) return v("care", T("Tiling — protect the team from the heat"), deg(d.max));
             return v("go", T(a.go), T("indoor work"));
         default:
             if (d.thunder >= 60 || d.gust_kmh >= 60) return v("stop", T("Stop work at height"), d.thunder >= 60 ? T("Thunderstorms") : T("Gusts {g} km/h", { g: d.gust_kmh }));

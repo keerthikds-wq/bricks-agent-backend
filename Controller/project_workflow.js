@@ -176,7 +176,7 @@ function stepsFor(project, f, now, lang = "en") {
     {
         const quotes = f.rfqs.reduce((a, r) => a + ((r.quotes || []).length), 0);
         s.rfq = f.rfqs.length
-            ? { done: true, done_at: f.rfqs[0].createdAt, detail: `${N(f.rfqs.length, "{n} request", "{n} requests")} · ${N(quotes, "{n} price back", "{n} prices back")} · ${names(f.rfqs.map((r) => r.material_name), 2)}` }
+            ? { done: true, done_at: f.rfqs[0].createdAt, detail: `${N(f.rfqs.length, "{n} request", "{n} requests")} · ${N(quotes, "{n} price received", "{n} prices received")} · ${names(f.rfqs.map((r) => r.material_name), 2)}` }
             : { done: false, detail: f.vendors.length
                 ? N(f.vendors.length, "Send a material list to your supplier on WhatsApp and compare what they quote.", "Send a material list to your {n} suppliers on WhatsApp and compare what they quote.")
                 : T("Send a material list to your suppliers on WhatsApp and compare what they quote.") };
@@ -191,16 +191,16 @@ function stepsFor(project, f, now, lang = "en") {
         const stale = last ? daysAgo(last, now) >= 1 : true;
         s.daily_logs = f.logCount
             ? { done: true, done_at: last, due: building && stale, detail: `${N(f.logCount, "{n} log", "{n} logs")} · ${T("last {when}", { when: ago(last) })}${building && stale ? ` — ${T("post today's")}` : ""}` }
-            : { done: false, detail: T("Who came, what was used, what got done — two minutes a day, and the wages and stock follow from it.") };
+            : { done: false, detail: T("Who came, what was used, what got done — two minutes a day, and wages and stock are worked out from it.") };
     }
     {
         const c = f.checks[0];
         const at = c ? (c.completed_at || c.updatedAt) : f.aiInspection && f.aiInspection.createdAt;
         s.inspection = c || f.aiInspection
             ? { done: true, done_at: at, detail: c
-                ? `${N(f.checks.length, "{n} checklist closed", "{n} checklists closed")} · ${T("last: {title}", { title: c.title })}`
+                ? `${N(f.checks.length, "{n} checklist finished", "{n} checklists finished")} · ${T("last: {title}", { title: c.title })}`
                 : T("Site review {date}", { date: dayLabel(at) }) }
-            : { done: false, detail: T("Close the IS checklist for the stage you're on — cover, plumb, curing — before the next pour.") };
+            : { done: false, detail: T("Finish the IS checklist for this stage — cover, plumb, curing — before the next pour.") };
     }
     {
         const r = f.report;
@@ -217,7 +217,7 @@ function stepsFor(project, f, now, lang = "en") {
         const step = { key: d.key, label: T(d.label), phase: T(PHASE_LABEL[d.phase]), phase_key: d.phase, deps: d.deps, recurring: Boolean(d.recurring), detail: x.detail, done: x.done };
         if (x.done_at) step.done_at = x.done_at;
         if (x.photos) step.photos = x.photos;
-        if (!x.done && prior.has(d.key)) { step.done = true; step.done_before = true; step.detail = T("Done before the site came onto Bricks Agent"); }
+        if (!x.done && prior.has(d.key)) { step.done = true; step.done_before = true; step.detail = T("Done before this site was added to Bricks Agent"); }
         if (!step.done && marked.has(d.key)) { step.done = true; step.marked = true; step.detail = T("You marked this done"); }
         step.skipped = !step.done && skipped.has(d.key);
         step.due = Boolean(step.done && x.due && !skipped.has(d.key));
@@ -228,16 +228,16 @@ function stepsFor(project, f, now, lang = "en") {
 const ACTION = (pid, T) => ({
     location:     { title: T("Add where the site is"),        cta: T("Add location"),       why: T("Weather, local prices and the site plan all start from here."),          route: `/project/${pid}?edit=details`,               icon: "location" },
     plot:         { title: T("Add the plot size and floors"), cta: T("Add plot size"),      why: T("The estimate, site plan and floor plan all need it."),                   route: `/project/${pid}?edit=details`,               icon: "resize" },
-    site_visit:   { title: T("Take the site photos"),         cta: T("Add photos"),         why: T("A record of the plot before work, and something for the owner to see."), route: `/project/${pid}?tab=feed&action=photo`,      icon: "camera" },
+    site_visit:   { title: T("Take the site photos"),         cta: T("Add photos"),         why: T("A record of the plot before work starts — and the owner can see it too."), route: `/project/${pid}?tab=feed&action=photo`,      icon: "camera" },
     site_plan:    { title: T("Draw the site plan"),           cta: T("Draw site plan"),     why: T("Setbacks and the footprint, to scale — the base for the floor plan."),   route: `/project/${pid}/ai/site-plan`,               icon: "map" },
     floor_plan:   { title: T("Draw the floor plan"),          cta: T("Draw floor plan"),    why: T("Rooms, a 3D walk-through, and measured quantities for the estimate."),   route: `/project/${pid}/ai/floor-plan`,              icon: "grid" },
-    boq:          { title: T("Make the estimate"),            cta: T("Open estimate"),      why: T("Your prices, your margin — then make one tier the site's budget."),      route: `/project/${pid}/boq`,                        icon: "calculator" },
+    boq:          { title: T("Make the estimate"),            cta: T("Open estimate"),      why: T("Your prices, your margin — then set one option as the site's budget."),      route: `/project/${pid}/boq`,                        icon: "calculator" },
     payment_plan: { title: T("Set the owner's payment stages"), cta: T("Plan payments"),    why: T("The owner sees what's due at each stage; reminders go on WhatsApp."),    route: `/project/${pid}?tab=money`,                  icon: "card" },
     vendors:      { title: T("Add your suppliers"),           cta: T("Add suppliers"),      why: T("Requests for prices go to them on WhatsApp."),                           route: `/vendors`,                                   icon: "people" },
     rfq:          { title: T("Ask suppliers for prices"),     cta: T("Ask for prices"),     why: T("Compare their quotes side by side before you buy."),                     route: `/project/${pid}/rfq/new`,                    icon: "pricetags" },
     construction: { title: T("Post the first site update"),   cta: T("Post update"),        why: T("Work has started — the owner is told the moment you post."),             route: `/project/${pid}?tab=feed&action=add`,        icon: "construct" },
-    daily_logs:   { title: T("Post today's site log"),        cta: T("Post today's log"),   why: T("Labour, material and work done — wages and stock follow from it."),      route: `/project/${pid}?tab=feed&action=daily_log`,  icon: "clipboard" },
-    inspection:   { title: T("Close this stage's checklist"), cta: T("Open checklists"),    why: T("Cover, plumb, curing — checked before the next stage covers it up."),    route: `/project/${pid}/checks`,                     icon: "shield-checkmark" },
+    daily_logs:   { title: T("Post today's site log"),        cta: T("Post today's log"),   why: T("Labour, material and work done — wages and stock are worked out from it."),      route: `/project/${pid}?tab=feed&action=daily_log`,  icon: "clipboard" },
+    inspection:   { title: T("Finish this stage's checklist"), cta: T("Open checklists"),    why: T("Cover, plumb, curing — checked before the next stage covers it up."),    route: `/project/${pid}/checks`,                     icon: "shield-checkmark" },
     reports:      { title: T("Send the owner a progress report"), cta: T("Make report"),    why: T("Logs, photos and money in one page the owner can read."),                route: `/project/${pid}/ai/report`,                  icon: "reader" },
 });
 
@@ -313,9 +313,9 @@ async function workflowFor(project, role, now = new Date(), lang = "en") {
         narration = nextAction.stage === "approve" ? T("Something needs your input — take a quick look.")
                   : nextAction.stage === "pay"     ? T("A payment is waiting whenever you're ready.")
                   : pct >= 50                      ? T("Construction is {pct}% through its steps.", { pct })
-                  : T("Planning is in motion. You'll be told at every milestone.");
+                  : T("Planning has started. You'll be told at every milestone.");
     } else if (doneCount === 0) {
-        narration = T("A fresh site — start with the basics. Set aside anything this site doesn't need.");
+        narration = T("A new site — start with the basics, and skip anything this site doesn't need.");
     } else if (!nextKey) {
         narration = T("Every step this site needs is done.");
     } else if (byKey(nextKey).due) {

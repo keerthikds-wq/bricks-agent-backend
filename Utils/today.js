@@ -84,7 +84,7 @@ function factsFrom(book, profits, dayIndex, T = (x, v) => tr("en", x, v)) {
         const stages = (book.stages || []).filter((x) => x.days && x.days.value != null).sort((a, b) => b.days.value - a.days.value);
         if (stages[0]) facts.push({ kind: "stage", text: T("{stage} is your longest stage — {days} days, typically.", { stage: T(stages[0].phase), days: stages[0].days.value }), source: "your sites", n: stages[0].days.n });
         const all = book.cost_per_sqft && book.cost_per_sqft.all_in;
-        if (all && all.value != null && all.source === "your sites") facts.push({ kind: "cost", text: T("Your sites cost {amount} a sq ft, all in.", { amount: rupees(all.value) }), source: "your sites", n: all.n });
+        if (all && all.value != null && all.source === "your sites") facts.push({ kind: "cost", text: T("Your sites cost {amount} a sq ft, everything included.", { amount: rupees(all.value) }), source: "your sites", n: all.n });
         const lab = book.cost_per_sqft && book.cost_per_sqft.labour;
         if (all && lab && all.value > 0 && lab.value != null && lab.source === "your sites" && all.source === "your sites") {
             facts.push({ kind: "labour_share", text: T("Labour is {pct}% of what your sites cost.", { pct: Math.round((lab.value / all.value) * 100) }), source: "your sites", n: lab.n });

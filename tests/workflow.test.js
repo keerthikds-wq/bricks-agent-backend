@@ -96,7 +96,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     const rq = await api.post('/api/rfq').set(tok(builder)).send({ material_name: 'OPC 53 cement', quantity: 200, unit: 'bags', delivery_location: 'Indiranagar', project_id: String(project._id) });
     eq('request raised', rq.status, 201);
     w = await wf();
-    check('a request raised from the site finishes its step', step(w, 'rfq').done && /1 request · 0 prices back · OPC 53 cement/.test(step(w, 'rfq').detail), step(w, 'rfq').detail);
+    check('a request raised from the site finishes its step', step(w, 'rfq').done && /1 request · 0 prices received · OPC 53 cement/.test(step(w, 'rfq').detail), step(w, 'rfq').detail);
 
     console.log('\n--- The builder decides what this site needs ---');
     let r = await api.patch(`${base}/workflow/site_plan`).set(tok(builder)).send({ state: 'skip' });

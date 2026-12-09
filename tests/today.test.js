@@ -82,7 +82,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq("Rajesh: spent = ₹8L paid + ₹2L owed", [pr.spent_inr, pr.paid_inr, pr.owed_inr], [1000000, 800000, 200000]);
     eq("…at this pace (40%): ₹25L → a ₹5L loss, -25%", [pr.projected_cost_inr, pr.projected_basis, pr.projected_margin_inr, pr.projected_margin_pct], [2500000, "pace", -500000, -25]);
     eq("…the planned margin from the adopted estimate: 10%, cost ₹18L", [pr.quoted_margin_pct, pr.planned_cost_inr], [10, 1800000]);
-    eq("…state and reason", [pr.state, pr.reason], ["bad", "₹10L spent at 40% done — at this pace the site costs ₹25L against ₹20L: a ₹5L loss."]);
+    eq("…state and reason", [pr.state, pr.reason], ["bad", "₹10L spent at 40% done — at this pace the site will cost ₹25L for an income of ₹20L: a ₹5L loss."]);
     eq("…₹6L collected, ₹2L of the builder's own cash in the site", [pr.collected_inr, pr.cash_in_site_inr], [600000, -200000]);
     const pg = await profitFor(await Project.findById(G._id).lean());
     eq("Green Homes: ₹9L projected, ₹1L margin, 10%, no plan to compare → good", [pg.projected_cost_inr, pg.projected_margin_inr, pg.projected_margin_pct, pg.state, pg.quoted_margin_pct], [900000, 100000, 10, "good", null]);

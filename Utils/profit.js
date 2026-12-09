@@ -107,12 +107,12 @@ async function profitFor(project, pre = null, { lang = "en" } = {}) {
     };
 
     if (!contract) {
-        out.reason = T("No contract value yet — accept a quotation or make an estimate the budget to see the margin.");
+        out.reason = T("No contract value yet — accept a quotation, or set an estimate as the budget, to see the margin.");
         out.fix = "estimate";
         return out;
     }
     if (projected == null) {
-        out.reason = T("Too early to project at {progress}% done — make an estimate the budget to track the margin from day one.", { progress });
+        out.reason = T("Too early to tell at {progress}% done — set an estimate as the budget to track the margin from day one.", { progress });
         out.fix = "estimate";
         return out;
     }
@@ -123,10 +123,10 @@ async function profitFor(project, pre = null, { lang = "en" } = {}) {
     // two whole clauses, never English pieces: how the cost is known, against the contract — then the verdict
     const cv = { spent: lakh(spent), progress, cost: lakh(projected), revenue: lakh(revenue) };
     const how = basis === "pace"
-        ? (tax ? T("{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue} (before GST)", cv) : T("{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue}", cv))
+        ? (tax ? T("{spent} spent at {progress}% done — at this pace the site will cost {cost} for an income of {revenue} (before GST)", cv) : T("{spent} spent at {progress}% done — at this pace the site will cost {cost} for an income of {revenue}", cv))
         : basis === "final"
-            ? (tax ? T("the site cost {cost} against {revenue} (before GST)", cv) : T("the site cost {cost} against {revenue}", cv))
-            : (tax ? T("your estimate puts the cost at {cost} against {revenue} (before GST)", cv) : T("your estimate puts the cost at {cost} against {revenue}", cv));
+            ? (tax ? T("the site cost {cost} for an income of {revenue} (before GST)", cv) : T("the site cost {cost} for an income of {revenue}", cv))
+            : (tax ? T("your estimate puts the cost at {cost} for an income of {revenue} (before GST)", cv) : T("your estimate puts the cost at {cost} for an income of {revenue}", cv));
     const said = (verdict) => T("{how}: {verdict}", { how, verdict });
     if (margin < 0) {
         out.state = "bad";

@@ -255,9 +255,9 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('a word-for-word line is held back, even with the meaning right', lit['Checklist closed'].status === 'review' && /word for word/.test((lit['Checklist closed'].why || []).join(' ')), JSON.stringify(lit['Checklist closed']));
     eq('an unclear English line comes back with a clearer one, for us to fix in the app', lit['Checklist closed'].en_suggestion, 'Checklist done');
     check('the translator is asked what each line tells the builder first', /"says"/.test(calls.lastTranslatePrompt) && /MEANING FIRST/.test(calls.lastTranslatePrompt));
-    eq('English passive in Telugu is caught', chk('{n} checklist closed', '{n} చెక్‌లిస్ట్ మూసివేయబడింది', 'te', 'label'), ['reads like English: passive voice (…బడింది)']);
+    eq('English passive in Telugu is caught', chk('{n} checklist finished', '{n} చెక్‌లిస్ట్ మూసివేయబడింది', 'te', 'label'), ['reads like English: passive voice (…బడింది)']);
     eq('and యొక్క', chk('Add the site PIN code', 'సైట్ యొక్క PIN కోడ్ జోడించండి', 'te', 'label'), ['reads like English: యొక్క']);
-    eq('the natural line passes', chk('{n} checklist closed', '{n} చెక్‌లిస్ట్ పూర్తయింది', 'te', 'label'), []);
+    eq('the natural line passes', chk('{n} checklist finished', '{n} చెక్‌లిస్ట్ పూర్తయింది', 'te', 'label'), []);
     eq('బడ్జెట్ is a word, not a passive', chk('Set the budget', 'బడ్జెట్ నిర్ణయించండి', 'te', 'label'), []);
 
     // translation's own paid key: used for translation only, with Gemma turbo; the rest of the app keeps its key

@@ -40,7 +40,7 @@ function verdictFor(m, T = (x, v) => tr("en", x, v)) {
         gap = Math.round(((m.yours.rate - m.near.rate) / m.near.rate) * 1000) / 10;
         const near = T("{who} ({rate}/{unit}, {n} builders)", { who: m.near.label, rate: rs(m.near.rate), unit: m.near.unit, n: m.near.builders });
         if (gap >= 5) out.push({ kind: "gap", tone: "warn", text: T("You pay {rate}/{unit} — {pct}% over {near}.", { rate: rs(m.yours.rate), unit: m.yours.unit, pct: gap, near }), action: m.yours.cheapest ? T("Ask {supplier} to match {rate}, or get another quote.", { supplier: m.yours.cheapest, rate: rs(m.near.rate) }) : T("Get another quote — the going rate is {rate}.", { rate: rs(m.near.rate) }) });
-        else if (gap <= -5) out.push({ kind: "gap", tone: "good", text: T("You pay {rate}/{unit} — {pct}% under {near}. Your supplier is doing well.", { rate: rs(m.yours.rate), unit: m.yours.unit, pct: -gap, near }) });
+        else if (gap <= -5) out.push({ kind: "gap", tone: "good", text: T("You pay {rate}/{unit} — {pct}% under {near}. You're getting a good price.", { rate: rs(m.yours.rate), unit: m.yours.unit, pct: -gap, near }) });
         else out.push({ kind: "gap", tone: "info", text: T("You pay about what {near} pay.", { near }) });
     }
     if (m.trend && m.trend.change_3m_pct != null) {
