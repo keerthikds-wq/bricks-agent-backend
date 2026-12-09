@@ -40,7 +40,8 @@ const auth = async (req, res, next) => {
     if (authHeader) {
         const token = authHeader.split(" ")[1]
         jwt.verify(token, process.env.SECRET, (err, user) => {
-            if (err) return res.status(403).json({ status: 403, message: 'Token is not valid.', error: true });
+            // 401, not 403: an expired or bad token means "sign in again"; 403 means "signed in, but not allowed"
+            if (err) return res.status(401).json({ status: 401, message: 'Token is not valid.', error: true });
             req.user = user;
             next();
         });
