@@ -55,6 +55,8 @@ const STYLE = {
         "Read the screen and what the text is before choosing words: on a calculator, \"lands here\" means the answer appears here; on a money screen, \"due\" means owed; \"Sunk depth\" in a bathroom calculator is the sunken floor depth, not a foundation.",
         "A {slot} is filled in by the app — the note says what goes in it (a date, an amount, a name, a count). Put it where Telugu grammar wants it with the right ending (\"{date}న\", \"{name} వద్ద\", \"{total}లో\"), and never translate, rename or remove it.",
         "Keep the meaning exactly — nothing added, nothing dropped, nothing changed. A line break (\\n) stays in the same place. A title in capitals stays a short title.",
+        "Weather lines are forecasts and instructions about coming days and hours — never past tense. \"Very heavy rain Thu 11 – Fri 12. No pours on those days\" means rain is expected, so don't pour then; never \"rain fell\" or \"pours were not done\".",
+        "On a site checklist \"plumb\" means vertical alignment (నిలువు అమరిక), not plumbing; \"cover\" is the concrete cover over the steel (కవర్).",
     ],
 };
 
@@ -67,7 +69,11 @@ async function gemma(opts) {
     const ai = require("../aiProvider");
     let last;
     for (let attempt = 0; attempt < 3; attempt++) {
-        try { return await ai.chat({ ...opts, only: "rapidrouter" }); } catch (e) { last = e; }
+        try { return await ai.chat({ ...opts, only: "rapidrouter" }); } catch (e) {
+            last = e;
+            // no credit, no key or no such model won't change by waiting
+            if (/\b(401|402|404)\b|credit balance/i.test(String(e.message))) throw e;
+        }
         await sleep(process.env.NODE_ENV === "test" ? 10 : 60000 * (attempt + 1));
     }
     throw last;
