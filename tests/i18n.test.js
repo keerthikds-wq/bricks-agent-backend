@@ -136,6 +136,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
                 return rs.end(JSON.stringify({ translated_text: out }));
             }
             calls.lastAuth = rq.headers.authorization; calls.lastModel = j.model;
+            if (/:free$/.test(j.model || '')) calls.freeHits = (calls.freeHits || 0) + 1;
+            if (calls.freeDown && /:free$/.test(j.model || '')) { rs.statusCode = 503; return rs.end(JSON.stringify({ error: { message: 'busy' } })); }
             const prompt = j.messages[0].content;
             if (/^Translate each English line/.test(prompt)) {
                 calls.aiTranslate = (calls.aiTranslate || 0) + 1;
@@ -245,7 +247,30 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('status says translation has its own key, never the key', st3.own_key === true && !JSON.stringify(st3).includes('paid-test-only'), JSON.stringify(st3));
     await require(path.join(REPO, 'Utils/aiProvider')).chat({ messages: [{ role: 'user', content: 'Translate each English line' + String.fromCharCode(10, 10) + '["x"]' }] });
     eq('the rest of the app keeps the app key', calls.lastAuth, 'Bearer test-only');
-    delete process.env.I18N_RAPIDROUTER_API_KEY; delete process.env.I18N_MODEL;
+    delete process.env.I18N_MODEL;
+
+    // the paid key as a last resort for everything else
+    const aiMod = require(path.join(REPO, 'Utils/aiProvider'));
+    const ask = () => aiMod.chat({ messages: [{ role: 'user', content: 'Translate each English line' + String.fromCharCode(10, 10) + '["x"]' }] });
+    const savedGroq = [process.env.GROQ_API_KEY, process.env.GROQ_API_KEY_2, process.env.GROQ_API_KEY_3];
+    delete process.env.GROQ_API_KEY; delete process.env.GROQ_API_KEY_2; delete process.env.GROQ_API_KEY_3;
+    aiMod._internals.reset();
+    eq('with the free one fine, it answers', (await ask()).provider, 'rapidrouter');
+    calls.freeDown = true;
+    const fb = await ask();
+    check('free down → the paid fallback answers', fb.fallback === true && calls.lastAuth === 'Bearer paid-test-only' && calls.lastModel === 'google/gemma-4-31b-it-turbo', JSON.stringify({ fb: fb.provider, auth: calls.lastAuth, model: calls.lastModel }));
+    calls.freeHits = 0;
+    await ask();
+    eq('a failing free model rests — the next ask goes straight to paid', calls.freeHits, 0);
+    eq('fallbacks are counted', aiMod.status().paid_fallback.used_today, 2);
+    process.env.AI_FALLBACK_DAILY_CALLS = '2';
+    let capped = null; try { await ask(); } catch (e) { capped = e; }
+    check('the daily cap holds — no paid call past it', capped && capped.code === 'busy' && aiMod.status().paid_fallback.used_today === 2, capped && capped.message);
+    await pipelineMod.translateBatch('te', [{ key: 'Done already', kind: 'label' }]);
+    check('translation is not a fallback and is not capped', calls.lastAuth === 'Bearer paid-test-only' && aiMod.status().paid_fallback.used_today === 2);
+    calls.freeDown = false; delete process.env.AI_FALLBACK_DAILY_CALLS; aiMod._internals.reset();
+    savedGroq.forEach((k, i) => { const n = ['GROQ_API_KEY', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3'][i]; if (k) process.env[n] = k; });
+    delete process.env.I18N_RAPIDROUTER_API_KEY;
 
     fs.writeFileSync(fixtureStrings, savedStrings);
     fake.close();

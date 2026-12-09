@@ -16,6 +16,12 @@
  *   2. Groq — fast, free tier, up to three rotating keys. Model choice heals
  *      itself: on "model not found" it asks Groq which models exist and moves on.
  *
+ *   3. Paid fallback — only when both free ones fail: Gemma turbo on the paid
+ *      RapidRouter key (I18N_RAPIDROUTER_API_KEY, the one translation uses),
+ *      at most AI_FALLBACK_DAILY_CALLS answers a day (default 300, IST day).
+ *      A free model that times out or is busy rests for 2 minutes, so users
+ *      aren't kept waiting on it before the fallback answers.
+ *
  * AI_PROVIDER=groq puts Groq first. Nothing configured → a 503 that says so.
  *
  * Env: RAPIDROUTER_API_KEY, RAPIDROUTER_MODEL, RAPIDROUTER_BACKUP_MODEL,
@@ -29,6 +35,21 @@ const ROUTER_MODEL   = () => process.env.RAPIDROUTER_MODEL || "google/gemma-4-31
 const ROUTER_BACKUP  = () => process.env.RAPIDROUTER_BACKUP_MODEL || "google/gemma-4-26b-a4b-it:free";
 const ROUTER_TIMEOUT = () => parseInt(process.env.RAPIDROUTER_TIMEOUT_MS, 10) || 90000;
 const routerKey      = () => String(process.env.RAPIDROUTER_API_KEY || "").trim();
+
+// the paid key: translation's own, and a last resort for everything else
+const paidKey    = () => String(process.env.I18N_RAPIDROUTER_API_KEY || "").trim();
+const PAID_MODEL = () => process.env.AI_FALLBACK_MODEL || "google/gemma-4-31b-it-turbo";
+const PAID_CAP   = () => { const n = parseInt(process.env.AI_FALLBACK_DAILY_CALLS, 10); return Number.isFinite(n) ? n : 300; };
+const FREE_REST_MS = 2 * 60 * 1000;
+const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+const fallback = { day: "", used: 0, total: 0, last: null };
+const rest = { rapidrouter: 0, groq: 0 };
+function paidRoom() {
+    if (fallback.day !== istDay()) { fallback.day = istDay(); fallback.used = 0; }
+    return fallback.used < PAID_CAP();
+}
+// busy, timed out or down — not "your request was wrong"
+const isOutage = (err) => err && (err.code === "unreachable" || err.code === "busy" || err.code === "empty" || err.httpStatus >= 500);
 
 // Reasoning tokens are spent before the first word of the answer and count
 // toward max_tokens. Without this room a 400-token answer comes back empty.
@@ -223,7 +244,9 @@ async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = fals
     let providers = order();
     // a caller that must use one provider and no other (translation: Gemma on RapidRouter only)
     if (only) providers = (key && only === "rapidrouter") ? ["rapidrouter"] : providers.filter((p) => p === only);
-    if (vision) providers = providers.filter((p) => p === "rapidrouter");
+    // everything else: the free ones first, the paid one only when they fail
+    else if (paidKey()) providers.push("paid");
+    if (vision) providers = providers.filter((p) => p === "rapidrouter" || p === "paid");
     if (!providers.length) {
         throw aiError(vision
             ? "Reading photos needs RAPIDROUTER_API_KEY on the server."
@@ -232,10 +255,22 @@ async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = fals
     const opts = { messages, maxTokens, temperature, json, tier, timeoutMs, model, key };
     let lastErr;
     for (const p of providers) {
+        // a free one that just failed rests, while something after it can answer
+        if (!only && p !== "paid" && rest[p] > Date.now() && p !== providers[providers.length - 1]) continue;
         try {
-            return p === "rapidrouter" ? await callRouter(opts) : await callGroq(opts);
+            if (p === "paid") {
+                if (!paidRoom()) throw aiError("The free AI is busy and today's paid fallback is used up.", 429, "busy");
+                const out = await callRouter({ ...opts, model: PAID_MODEL(), key: paidKey() });
+                fallback.used++; fallback.total++; fallback.last = new Date().toISOString();
+                console.log(`[ai] answered by the paid fallback (${fallback.used}/${PAID_CAP()} today)`);
+                return { ...out, provider: "rapidrouter-paid", fallback: true };
+            }
+            const out = p === "rapidrouter" ? await callRouter(opts) : await callGroq(opts);
+            if (!only) rest[p] = 0;
+            return out;
         } catch (err) {
             lastErr = err;
+            if (!only && p !== "paid" && isOutage(err)) rest[p] = Date.now() + FREE_REST_MS;
             console.error(`[ai] ${p} failed:`, String(err.message).slice(0, 200));
         }
     }
@@ -244,8 +279,10 @@ async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = fals
 
 /** For GET /api/ai/health — names and models only, never keys. */
 function status() {
+    paidRoom();
     return {
         configured: configured(),
+        ...(paidKey() ? { paid_fallback: { model: PAID_MODEL(), used_today: fallback.used, daily_cap: PAID_CAP(), total_since_restart: fallback.total, last: fallback.last } } : {}),
         order: order().map((p) => ({
             provider: p,
             model: p === "rapidrouter" ? ROUTER_MODEL() : (groqResolved.fast || process.env.GROQ_MODEL_FAST || GROQ_PREFERENCE.fast[0]),
@@ -255,5 +292,5 @@ function status() {
 
 module.exports = {
     chat, configured, status, order,
-    _internals: { stripThinking, isModelGone, readChoice, textOnly, reset() { groqResolved.fast = null; groqResolved.structured = null; groqAvailable = null; } },
+    _internals: { stripThinking, isModelGone, readChoice, textOnly, reset() { groqResolved.fast = null; groqResolved.structured = null; groqAvailable = null; rest.rapidrouter = 0; rest.groq = 0; fallback.day = ""; fallback.used = 0; } },
 };

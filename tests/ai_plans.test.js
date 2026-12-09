@@ -50,7 +50,7 @@ const answer = (text, finish = 'stop') => [200, { choices: [{ message: { content
 
 (async () => {
     console.log('\nAI provider + plans tests\n' + '='.repeat(60));
-    for (const k of ['RAPIDROUTER_API_KEY', 'GROQ_API_KEY', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3', 'AI_PROVIDER', 'GROQ_MODEL_FAST', 'GROQ_MODEL_STRUCTURED']) delete process.env[k];
+    for (const k of ['RAPIDROUTER_API_KEY', 'I18N_RAPIDROUTER_API_KEY', 'GROQ_API_KEY', 'GROQ_API_KEY_2', 'GROQ_API_KEY_3', 'AI_PROVIDER', 'GROQ_MODEL_FAST', 'GROQ_MODEL_STRUCTURED']) delete process.env[k];
     const ai = require(path.join(REPO, 'Utils/aiProvider'));
 
     console.log('\n--- Provider order and setup ---');

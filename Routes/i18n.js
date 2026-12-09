@@ -26,7 +26,7 @@ router.get("/status", (req, res) => {
     const out = {
         strings: master.length,
         // which engines the server has — names only, never keys
-        engines: { sarvam: pipeline.sarvamReady(), judge: require("../Utils/aiProvider").status().order, translator: pipeline.translator() },
+        engines: { sarvam: pipeline.sarvamReady(), judge: require("../Utils/aiProvider").status().order, translator: pipeline.translator(), paid_fallback: require("../Utils/aiProvider").status().paid_fallback || null },
         languages: {},
     };
     for (const lang of Object.keys(i18n.LANGS).filter((l) => l !== "en")) {
