@@ -117,7 +117,13 @@ router.post("/run/:lang", async (req, res) => {
                 const batch = batches[next++];
                 const out = await pipeline.translateBatch(lang, batch);
                 for (const [key, e] of Object.entries(out)) {
-                    if (e.status === "error") state.errors++;
+                    if (e.status === "error") {
+                        // a failed call never replaces a line that was already translated — it keeps its
+                        // last good text and is tried again; only a line with nothing yet records the error
+                        state.errors++;
+                        await Translation.updateOne({ key, lang }, { $setOnInsert: { key, lang, ...e } }, { upsert: true }).catch(() => {});
+                        continue;
+                    }
                     // a fresh result replaces the old one whole — no reasons left over from an earlier run
                     await Translation.updateOne({ key, lang }, { $set: { key, lang, why: [], ...e }, $unset: Object.fromEntries(["suggestion", "meaning", "natural", "error", "back"].filter((f) => !(f in e)).map((f) => [f, 1])) }, { upsert: true }).catch(() => {});
                 }
@@ -130,8 +136,8 @@ router.post("/run/:lang", async (req, res) => {
         const self = process.env.RENDER_EXTERNAL_URL;
         const awake = self ? setInterval(() => { fetch(`${self}/api/i18n/status`).catch(() => {}); }, 4 * 60 * 1000) : null;
         try {
-            // two at a time: the free Gemma tier pushed back at three
-        await Promise.all([worker(), worker()]);
+            // one at a time: the free Gemma tier refuses calls when asked for two batches (and their judging) at once
+        await worker();
         } finally {
             if (awake) clearInterval(awake);
         }

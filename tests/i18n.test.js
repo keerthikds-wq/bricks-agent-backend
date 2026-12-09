@@ -208,6 +208,13 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     const down = await pipelineMod.translateBatch('te', [{ key: 'Owed to you', kind: 'label' }]);
     eq('with Gemma down the line is left for the next run', down['Owed to you'].status, 'error');
     eq('and Sarvam translated nothing', calls.translate, sarvamBefore);
+    // and through the job, a failed call leaves the line's last good translation in place
+    const Translation = require(path.join(REPO, 'Model/Translation'));
+    const good = (await Translation.findOne({ key: 'Owed to you', lang: 'te' }).lean());
+    await api.post('/api/i18n/run/te?redo=1');
+    for (let i = 0; i < 60; i++) { const pr = (await api.get('/api/i18n/run/te')).body.data; if (pr.job && !pr.job.running) break; await new Promise((r) => setTimeout(r, 200)); }
+    const after = (await Translation.findOne({ key: 'Owed to you', lang: 'te' }).lean());
+    check('a failed run never overwrites a line already translated', good && after && after.status === good.status && after.text === good.text, JSON.stringify({ good: good && good.status, after: after && after.status }));
     process.env.RAPIDROUTER_URL = savedRouter;
 
     fs.writeFileSync(fixtureStrings, savedStrings);

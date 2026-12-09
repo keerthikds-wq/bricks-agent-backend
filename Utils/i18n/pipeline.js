@@ -68,7 +68,7 @@ async function gemma(opts) {
     let last;
     for (let attempt = 0; attempt < 3; attempt++) {
         try { return await ai.chat({ ...opts, only: "rapidrouter" }); } catch (e) { last = e; }
-        await sleep(process.env.NODE_ENV === "test" ? 10 : 20000 * (attempt + 1));
+        await sleep(process.env.NODE_ENV === "test" ? 10 : 60000 * (attempt + 1));
     }
     throw last;
 }
