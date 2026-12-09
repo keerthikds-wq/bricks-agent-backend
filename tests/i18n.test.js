@@ -200,6 +200,16 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('and reads as a page', page.status === 200 && /Which engine writes better Telugu/.test(page.text));
     eq('an unknown language has no job', (await api.post('/api/i18n/run/fr')).status, 404);
 
+    // Gemma only: when it can't be reached, a line waits for the next run — Sarvam never translates it
+    const pipelineMod = require(path.join(REPO, 'Utils/i18n/pipeline'));
+    const savedRouter = process.env.RAPIDROUTER_URL;
+    process.env.RAPIDROUTER_URL = 'http://127.0.0.1:9/v1/chat/completions';
+    const sarvamBefore = calls.translate;
+    const down = await pipelineMod.translateBatch('te', [{ key: 'Owed to you', kind: 'label' }]);
+    eq('with Gemma down the line is left for the next run', down['Owed to you'].status, 'error');
+    eq('and Sarvam translated nothing', calls.translate, sarvamBefore);
+    process.env.RAPIDROUTER_URL = savedRouter;
+
     fs.writeFileSync(fixtureStrings, savedStrings);
     fake.close();
 

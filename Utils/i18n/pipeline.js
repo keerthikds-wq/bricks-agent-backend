@@ -58,6 +58,21 @@ const STYLE = {
     ],
 };
 
+/**
+ * Gemma on RapidRouter and nothing else — the user's choice (Dec 2026) after the
+ * engines were compared. The free model is often busy: wait and try again, three
+ * times; if it still fails the line is left for the next run, never handed to another engine.
+ */
+async function gemma(opts) {
+    const ai = require("../aiProvider");
+    let last;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try { return await ai.chat({ ...opts, only: "rapidrouter" }); } catch (e) { last = e; }
+        await sleep(process.env.NODE_ENV === "test" ? 10 : 20000 * (attempt + 1));
+    }
+    throw last;
+}
+
 /** The existing AI translating a batch of master entries in one call, with each line's screen and slots. */
 async function aiTranslate(lang, items) {
     const ai = require("../aiProvider");
@@ -68,7 +83,7 @@ async function aiTranslate(lang, items) {
         if (m.slots) o.slots = m.slots;
         return o;
     });
-    const r = await ai.chat({
+    const r = await gemma({
         messages: [{ role: "user", content:
             `Translate each English line into ${NAMES[lang]} for a mobile app used by small building contractors in India. ` +
             `Write the way a ${NAMES[lang]}-speaking builder talks on site: simple, natural, not bookish, with exactly the meaning of the English — nothing added, nothing lost. ` +
@@ -117,7 +132,7 @@ async function judge(lang, items, depth = 0) {
             translation: x.text, back: x.back,
         })), null, 1);
     try {
-        const r = await ai.chat({ messages: [{ role: "user", content: prompt }], maxTokens: 3500, temperature: 0, tier: "structured", timeoutMs: 150000 });
+        const r = await gemma({ messages: [{ role: "user", content: prompt }], maxTokens: 3500, temperature: 0, tier: "structured", timeoutMs: 150000 });
         const t = String(r.text || "");
         const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
         return await retry(items.map((_, i) => (arr[i] && typeof arr[i].meaning === "number" ? arr[i] : null)));
@@ -160,6 +175,7 @@ async function translateBatch(lang, batch) {
         try {
             let text;
             if (fromAi && fromAi.texts[i]) text = fromAi.texts[i];
+            else if (engineFor() === "ai") throw new Error("Gemma was busy — this line is tried again on the next run");
             else {
                 const p = protect(m.key);
                 text = restore(await sarvam(p.text, "en-IN", CODES[lang]), p.map).trim();

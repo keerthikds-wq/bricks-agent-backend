@@ -99,7 +99,8 @@ router.post("/run/:lang", async (req, res) => {
     }
     // ?redo=1: re-translate every line an older prompt wrote (the reader's file still wins over any of them)
     if (req.query.redo) {
-        const old = await Translation.find({ lang, $or: [{ v: { $lt: pipeline.PROMPT_VERSION } }, { v: { $exists: false } }] }).select("key").lean();
+        // and every line not written by Gemma (an older fallback wrote some with other engines)
+        const old = await Translation.find({ lang, $or: [{ v: { $lt: pipeline.PROMPT_VERSION } }, { v: { $exists: false } }, { engine: { $not: /^rapidrouter/ } }] }).select("key").lean();
         for (const r of old) have.delete(r.key);
     }
     const todo = master.filter((m) => !have.has(m.key));
@@ -117,7 +118,8 @@ router.post("/run/:lang", async (req, res) => {
                 const out = await pipeline.translateBatch(lang, batch);
                 for (const [key, e] of Object.entries(out)) {
                     if (e.status === "error") state.errors++;
-                    await Translation.updateOne({ key, lang }, { $set: { key, lang, ...e } }, { upsert: true }).catch(() => {});
+                    // a fresh result replaces the old one whole — no reasons left over from an earlier run
+                    await Translation.updateOne({ key, lang }, { $set: { key, lang, why: [], ...e }, $unset: Object.fromEntries(["suggestion", "meaning", "natural", "error", "back"].filter((f) => !(f in e)).map((f) => [f, 1])) }, { upsert: true }).catch(() => {});
                 }
                 state.done += batch.length;
                 i18n.refreshDb(lang);
@@ -128,7 +130,8 @@ router.post("/run/:lang", async (req, res) => {
         const self = process.env.RENDER_EXTERNAL_URL;
         const awake = self ? setInterval(() => { fetch(`${self}/api/i18n/status`).catch(() => {}); }, 4 * 60 * 1000) : null;
         try {
-            await Promise.all([worker(), worker(), worker()]);
+            // two at a time: the free Gemma tier pushed back at three
+        await Promise.all([worker(), worker()]);
         } finally {
             if (awake) clearInterval(awake);
         }

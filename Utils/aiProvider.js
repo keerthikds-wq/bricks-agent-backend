@@ -217,8 +217,10 @@ async function callGroq(opts) {
  * @param {boolean} o.vision       messages carry images: RapidRouter only
  * @returns {{ text, finishReason, provider, model }}
  */
-async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = false, tier = "fast", vision = false, timeoutMs } = {}) {
+async function chat({ messages, maxTokens = 1000, temperature = 0.4, json = false, tier = "fast", vision = false, timeoutMs, only } = {}) {
     let providers = order();
+    // a caller that must use one provider and no other (translation: Gemma on RapidRouter only)
+    if (only) providers = providers.filter((p) => p === only);
     if (vision) providers = providers.filter((p) => p === "rapidrouter");
     if (!providers.length) {
         throw aiError(vision
