@@ -49,6 +49,21 @@ function restore(text, map) {
 
 const SCRIPT = { te: /[ఀ-౿]/g, kn: /[ಀ-೿]/g, hi: /[ऀ-ॿ]/g };
 
+// A site word written the way builders write it in the language's own script counts as kept:
+// "site" as సైట్, "slab" as స్లాబ్. A translated one ("slab" as పైకప్పు, a roof) still fails.
+const TRANSLIT = {
+    te: {
+        site: ["సైట్"], "site plan": ["సైట్ ప్లాన్"], "floor plan": ["ఫ్లోర్ ప్లాన్"], slab: ["స్లాబ్"], cement: ["సిమెంట్"], steel: ["స్టీల్"],
+        curing: ["క్యూరింగ్"], plinth: ["ప్లింత్", "ప్లింట్"], footing: ["ఫుటింగ్"], column: ["కాలమ్", "కాలం"], beam: ["బీమ్"], lintel: ["లింటెల్"],
+        tiles: ["టైల్స్"], plywood: ["ప్లైవుడ్"], granite: ["గ్రానైట్"], marble: ["మార్బుల్"], aggregate: ["అగ్రిగేట్", "కంకర"],
+        plaster: ["ప్లాస్టర్"], plastering: ["ప్లాస్టరింగ్"], putty: ["పుట్టీ"], shuttering: ["షట్టరింగ్"], centering: ["సెంట్రింగ్", "సెంటరింగ్"],
+        parapet: ["పారాపెట్"], sump: ["సంప్"], chajja: ["చజ్జా"], app: ["యాప్"], vastu: ["వాస్తు"], "cube test": ["క్యూబ్ టెస్ట్"],
+        "cover blocks": ["కవర్ బ్లాక్స్", "కవర్ బ్లాక్‌లు"], "cover block": ["కవర్ బ్లాక్"], "m-sand": ["ఎం-సాండ్", "ఎం సాండ్"],
+    },
+};
+// English words the glossary keeps in English letters, in any form ("supplier" for "suppliers")
+const GLOSSARY_EN = ["supplier", "suppliers", "site", "sites", "quote", "quotes"];
+
 /** What must be identical on both sides: slots, figures, IS codes, kept words. */
 function fixedParts(s) {
     const parts = [];
@@ -71,7 +86,8 @@ function checkTranslation(en, out, lang, kind = "sentence") {
     if (/TKZ\s?\d/.test(o)) fails.push("token left in the text");
     const a = fixedParts(en), b = fixedParts(o);
     const missing = a.filter((x) => { const i = b.indexOf(x); if (i < 0) return true; b.splice(i, 1); return false; });
-    if (missing.length) fails.push(`changed or lost: ${[...new Set(missing)].join(", ")}`);
+    const lost = missing.filter((x) => !((TRANSLIT[lang] || {})[x] || []).some((t) => o.includes(t)));
+    if (lost.length) fails.push(`changed or lost: ${[...new Set(lost)].join(", ")}`);
 
     // the words that should have been translated, without the kept ones
     const rest = String(en).replace(SLOT_RE, " ").replace(NUM_RE, " ").replace(KEEP_RE, " ").replace(/[^A-Za-z]+/g, " ").trim();
@@ -84,12 +100,16 @@ function checkTranslation(en, out, lang, kind = "sentence") {
     // an English-letter word that isn't in the English line or the site words is the language typed in
     // English letters ("site lo unnaru") — the script count alone misses it on short lines
     if (script) {
-        const source = new Set((String(en).toLowerCase().match(/[a-z][a-z'-]*/g) || []));
+        const source = (String(en).toLowerCase().match(/[a-z][a-z'-]*/g) || []).concat(GLOSSARY_EN);
+        // a form of a word in the line ("supplier" from "suppliers", "years" from "yrs") is not stray
+        const fromSource = (w) => source.some((x) => x === w || (Math.min(x.length, w.length) >= 3 && (x.startsWith(w) || w.startsWith(x))));
         const stray = (o.replace(SLOT_RE, " ").replace(KEEP_RE, " ").match(/[A-Za-z][A-Za-z'-]*/g) || [])
-            .filter((w) => !/^TKZ\d*$/.test(w) && !source.has(w.toLowerCase()) && !/^(ok|am|pm|kg|mm|cm|ft|sqft|cft|km|no)$/i.test(w));
+            .filter((w) => !/^TKZ\d*$/.test(w) && !fromSource(w.toLowerCase()) && !/^(ok|am|pm|kg|mm|cm|ft|sqft|cft|km|no)$/i.test(w));
         if (stray.length) fails.push(`English letters not from the English line: ${[...new Set(stray)].slice(0, 4).join(", ")}`);
     }
-    if (kind === "label" && o.length > Math.max(18, String(en).length * 2.2)) fails.push("too long for a button");
+    // Telugu and Kannada words run longer than English ones; a button may be about three times the letters
+    const LONGER = { te: 3, kn: 3, hi: 2.6 };
+    if (kind === "label" && o.length > Math.max(18, String(en).length * (LONGER[lang] || 2.2))) fails.push("too long for a button");
     if (o.split(/\s+/).length > String(en).split(/\s+/).length * 3 + 4) fails.push("much longer than the English");
     return fails;
 }

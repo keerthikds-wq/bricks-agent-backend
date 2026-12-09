@@ -53,6 +53,9 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('English left as English fails', checkTranslation('Keep the slab wet for 7 days', 'Keep the slab wet for 7 days', 'te').length > 0);
     check('Telugu typed in English letters fails even on a short line', checkTranslation('{workersToday} on site', '{workersToday} site lo unnaru', 'te').some((f) => /English letters/.test(f)));
     eq('English words taken from the line itself are fine', checkTranslation('Add plot size', 'Plot size యాడ్ చేయండి', 'te', 'label'), []);
+    eq('a site word in Telugu script as builders write it passes (site → సైట్)', checkTranslation('Add where the site is', 'సైట్ ఎక్కడ ఉందో జోడించండి', 'te'), []);
+    eq('the glossary’s English word in another form passes (supplierలు)', checkTranslation('{n} suppliers', '{n} supplierలు', 'te'), []);
+    eq('a Telugu button may run about three times the letters', checkTranslation('Mark paid', 'పే చేశారు గా గుర్తించండి', 'te', 'label'), []);
     check('a token left behind fails', checkTranslation('7 days', 'TKZ0 రోజులు', 'te').length > 0);
     check('a long button fails', checkTranslation('Add', 'దయచేసి ఇక్కడ కొత్తదాన్ని జోడించండి మరియు సేవ్ చేయండి', 'te', 'label').length > 0);
 

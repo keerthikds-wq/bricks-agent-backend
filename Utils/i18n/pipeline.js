@@ -83,9 +83,22 @@ async function aiTranslate(lang, items) {
 }
 
 /** Scores [{en, item, text, back}] → [{meaning, natural, fix} | null], reading each line on its screen. */
-async function judge(lang, items) {
+async function judge(lang, items, depth = 0) {
     const ai = require("../aiProvider");
     if (!items.length || !ai.configured()) return items.map(() => null);
+    // a judgement that fails or skips lines is asked again in halves, twice at most —
+    // "not judged" left 75 good lines for the reader in the first v2 run
+    const retry = async (got) => {
+        const miss = got.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0);
+        if (!miss.length || depth >= 2) return got;
+        const sub = miss.map((i) => items[i]);
+        const half = Math.ceil(sub.length / 2);
+        const again = sub.length > 3
+            ? [...await judge(lang, sub.slice(0, half), depth + 1), ...await judge(lang, sub.slice(half), depth + 1)]
+            : await judge(lang, sub, depth + 1);
+        miss.forEach((i, j) => { got[i] = again[j]; });
+        return got;
+    };
     const prompt =
         `You check ${NAMES[lang]} translations for a mobile app used by small building contractors in India, as a strict native-speaking proofreader. ` +
         `For each item you get the English, the screen it is on, what it is shown as, the translation, and the translation turned back into English by a different engine. ` +
@@ -104,10 +117,10 @@ async function judge(lang, items) {
         const r = await ai.chat({ messages: [{ role: "user", content: prompt }], maxTokens: 3500, temperature: 0, tier: "structured", timeoutMs: 150000 });
         const t = String(r.text || "");
         const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
-        return items.map((_, i) => (arr[i] && typeof arr[i].meaning === "number" ? arr[i] : null));
+        return await retry(items.map((_, i) => (arr[i] && typeof arr[i].meaning === "number" ? arr[i] : null)));
     } catch (e) {
         console.error("[i18n] judge failed:", String(e.message).slice(0, 160));
-        return items.map(() => null);
+        return await retry(items.map(() => null));
     }
 }
 
