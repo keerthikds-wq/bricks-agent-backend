@@ -35,23 +35,26 @@ async function sarvam(input, source, target, { model = "mayura:v1", mode = "code
     throw new Error("Sarvam is busy — try again");
 }
 
-// v2 (Dec 2026): context per line, a style guide and a glossary — after the first
-// Telugu pass read ~96% right. The misses were context ("Lands here as you type"
-// read as land), the speaker ("Already paid" as "I paid"), English letters
-// slipping through, and the same word translated two ways.
-const PROMPT_VERSION = 2;
+// v3 (Dec 2026): the reviewer's rules — natural, simple Telugu people across Andhra
+// Pradesh and Telangana understand; Telugu for everyday words, English only for
+// industry abbreviations, familiar site terms as builders say them, no needless
+// transliteration. v2 had too much English written in Telugu letters (పేమెంట్లు,
+// పీపుల్, పేపర్లు) and a few meanings changed.
+const PROMPT_VERSION = 3;
 
 const STYLE = {
     te: [
-        "Speak to the builder politely as మీరు. A button or instruction is a polite command ending in -ండి (\"సేవ్ చేయండి\"), never the bare form (\"సేవ్ చెయ్యి\", \"మార్చు\").",
-        "A status, label or column heading describes the state — it never says I/నేను. \"Already paid\" → \"ఇప్పటికే పే చేశారు\", not \"పే చేశాను\". Use నేను/మేము only where the English says I/we.",
-        "The app speaking about itself (\"we link them\") uses మేము.",
-        "Keep these in English letters exactly as builders say them: slab, cement, steel, TMT, BOQ, PPC, OPC, IS, curing, pour, shuttering, centering, plinth, footing, column, beam, lintel, site, WhatsApp, GST, PIN, OTP, PDF, 3D, AI, Bricks Agent, BricksAgent. Names of people, firms and places stay as they are.",
-        "Glossary — always these words: owner → ఓనర్; builder → బిల్డర్; supplier → supplier; payment → పేమెంట్; wages → కూలి; labour → లేబర్; worker → వర్కర్; mestri → మేస్త్రి; estimate → ఎస్టిమేట్; budget → బడ్జెట్; bill → బిల్లు; quote → కోట్; stock → స్టాక్; daily log → డైలీ లాగ్; checklist → చెక్‌లిస్ట్; stage → స్టేజ్; contract → కాంట్రాక్ట్; ledger → లెడ్జర్; due/owed → బాకీ; received → వచ్చింది; spent → ఖర్చు; loss → నష్టం; profit → లాభం; margin → మార్జిన్; photos → ఫోటోలు; update → అప్‌డేట్; report → రిపోర్ట్; save → సేవ్; delete → డిలీట్; cancel → క్యాన్సిల్.",
+        "Write natural, simple Telugu that contractors, house owners and workers across Andhra Pradesh and Telangana all understand — a neutral style, not a regional dialect, not bookish.",
+        "Use Telugu words for everyday things: చెల్లింపు(లు) for payment(s), మొత్తం for amount/sum, బకాయి for dues, నమోదు for record, తనిఖీ for check/inspection, కొలతలు for measurements, దశ for stage/step, వ్యక్తులు for people, పత్రాలు for papers/documents, యజమాని for owner, సరఫరాదారు(లు) for supplier(s), కార్మికులు for workers, కూలి for wages, నగదు for cash, అందిన for received, వృథా for wastage, విస్తీర్ణం for area, పరిమాణం for quantity, తేదీ for date.",
+        "Never write English words in Telugu letters when a natural Telugu word exists — no పేమెంట్లు, పీపుల్, పేపర్లు, అమౌంట్, స్టేజ్, చెక్, రికార్డ్.",
+        "Keep industry abbreviations and names in English letters: BOQ, GSTIN, GST, SBI, IS, EMI, PIN, OTP, PDF, UPI, TMT, PPC, OPC, AI, 3D, WhatsApp, Bricks Agent.",
+        "Familiar site terms stay as builders say them, written in Telugu: సైట్, సైట్ ప్లాన్, ఫ్లోర్ ప్లాన్, క్యూరింగ్, సెట్‌బ్యాక్, స్లాబ్, సిమెంట్, స్టీల్, ప్లింత్, కవర్, 3D వ్యూ, బడ్జెట్, బిల్లు.",
+        "Speak to the person politely as మీరు. A button or instruction is a short polite command ending in -ండి (\"నమోదు చేయండి\"). Keep buttons short.",
+        "A status, label or heading describes the state — never I/నేను. \"Already paid\" → \"ఇప్పటికే చెల్లించారు\". Use మేము only where the English says we.",
         "The five phases of a site are: Planning → ప్లానింగ్, Design → డిజైన్, Money → డబ్బు, Buying → కొనుగోళ్లు, Building → నిర్మాణం.",
-        "Read the screen and what the text is before choosing words: on a calculator, \"lands here\" means the answer appears here; on a money screen, \"due\" means owed.",
-        "A {slot} is filled in by the app — the note says what goes in it (a date, an amount, a name, a count). Put it where Telugu grammar wants it, add the right case ending after it if needed (\"{date}న\", \"{name} కి\"), and never translate or remove it.",
-        "A line with a line break (\\n) keeps it in the same place. A title in capitals stays a short title.",
+        "Read the screen and what the text is before choosing words: on a calculator, \"lands here\" means the answer appears here; on a money screen, \"due\" means owed; \"Sunk depth\" in a bathroom calculator is the sunken floor depth, not a foundation.",
+        "A {slot} is filled in by the app — the note says what goes in it (a date, an amount, a name, a count). Put it where Telugu grammar wants it with the right ending (\"{date}న\", \"{name} వద్ద\", \"{total}లో\"), and never translate, rename or remove it.",
+        "Keep the meaning exactly — nothing added, nothing dropped, nothing changed. A line break (\\n) stays in the same place. A title in capitals stays a short title.",
     ],
 };
 
@@ -103,7 +106,7 @@ async function judge(lang, items, depth = 0) {
         `You check ${NAMES[lang]} translations for a mobile app used by small building contractors in India, as a strict native-speaking proofreader. ` +
         `For each item you get the English, the screen it is on, what it is shown as, the translation, and the translation turned back into English by a different engine. ` +
         `Score 1-5: "meaning" (5 = on that screen it says exactly what the English says — nothing lost, nothing added, right speaker, right sense of an ambiguous word) and ` +
-        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it). English site words kept in English letters are CORRECT, not a fault. ` +
+        `"natural" (5 = how a ${NAMES[lang]}-speaking builder would actually say it). Industry abbreviations kept in English letters and familiar site terms written in Telugu are CORRECT; needless English in Telugu letters (పేమెంట్లు, పీపుల్) is a fault in "natural". ` +
         `The house rules the translator followed:\n- ${(STYLE[lang] || []).join("\n- ")}\n` +
         `If either score is below 5, give "fix": the right ${NAMES[lang]} line keeping every number, ₹ amount, {slot} and English site word exactly; else "". ` +
         `Reply ONLY with a JSON array of {"meaning":n,"natural":n,"fix":"..."} in the same order.\n\n` +

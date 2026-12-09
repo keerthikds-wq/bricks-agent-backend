@@ -176,7 +176,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('the judge’s own fix, re-checked and re-judged at 5/5, replaces a marked-down line', exp['Done already'].status === 'pass' && exp['Done already'].text === 'పూర్తయింది' && /correction/.test(exp['Done already'].engine), JSON.stringify(exp['Done already']));
     eq('a piece of a sentence never passes on its own', exp[' towards '].status, 'review');
     check('the AI translated the batch, Sarvam only turned it back', calls.aiTranslate >= 1 && /rapidrouter/.test(exp['Keep the slab wet for 7 days'].engine), JSON.stringify(exp['Keep the slab wet for 7 days']));
-    check('the translator is told each line screen and slots', /"screen"/.test(calls.lastTranslatePrompt || '') && /Glossary/.test(calls.lastTranslatePrompt || ''));
+    check('the translator is told each line screen and slots', /"screen"/.test(calls.lastTranslatePrompt || '') && /Andhra Pradesh and Telangana/.test(calls.lastTranslatePrompt || '') && /పేమెంట్లు/.test(calls.lastTranslatePrompt || ''));
     eq('every stored line carries the prompt version', exp['Keep the slab wet for 7 days'].v, require(path.join(REPO, 'Utils/i18n/pipeline')).PROMPT_VERSION);
     const before = calls.translate;
     const again = await api.post('/api/i18n/run/te');

@@ -16,22 +16,6 @@
   ]
  },
  {
-  "key": " the sum of ",
-  "origin": "app",
-  "kind": "fragment",
-  "where": [
-   "pdf › bricks docs"
-  ]
- },
- {
-  "key": " towards ",
-  "origin": "app",
-  "kind": "fragment",
-  "where": [
-   "pdf › bricks docs"
-  ]
- },
- {
   "key": "· {done} of {total} courses laid",
   "origin": "app",
   "kind": "sentence",
@@ -232,6 +216,14 @@
    "done": "done",
    "total": "total"
   }
+ },
+ {
+  "key": "{done} of {total} done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "workflow card"
+  ]
  },
  {
   "key": "{done} of {total} steps done — last: {step}, {date}.",
@@ -6136,17 +6128,6 @@
   ]
  },
  {
-  "key": "of {total} done",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "workflow card"
-  ],
-  "slots": {
-   "total": "w.totalCount"
-  }
- },
- {
   "key": "OFFICIAL",
   "origin": "app",
   "kind": "label",
@@ -7480,9 +7461,9 @@
   }
  },
  {
-  "key": "Received with thanks from ",
+  "key": "Received with thanks from {from} the sum of {amount} towards {towards} for the construction of {project}, paid by {mode}{ref}.",
   "origin": "app",
-  "kind": "fragment",
+  "kind": "sentence",
   "where": [
    "pdf › bricks docs"
   ]
