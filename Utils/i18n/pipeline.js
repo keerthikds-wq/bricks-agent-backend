@@ -151,13 +151,24 @@ const engineFor = () => {
     return (process.env.I18N_ENGINE || "ai") === "sarvam" || !ai.configured() ? "sarvam" : "ai";
 };
 
-/** Translate and check a batch of master entries [{key, kind}] → entries keyed by English. */
-async function translateBatch(lang, batch) {
+/**
+ * Translate and check a batch of master entries [{key, kind}] → entries keyed by English.
+ * If Gemma can't answer the whole batch (the free tier cuts long answers off, and
+ * Telugu is many tokens), the batch is split in half and each half tried — so one
+ * long line can't hold the rest back.
+ */
+async function translateBatch(lang, batch, depth = 0) {
     const out = {};
     const done = [];
     let fromAi = null;
     if (engineFor() === "ai") {
-        try { fromAi = await aiTranslate(lang, batch); } catch (e) { console.error("[i18n] AI batch failed, Sarvam instead:", String(e.message).slice(0, 120)); }
+        try { fromAi = await aiTranslate(lang, batch); } catch (e) {
+            console.error("[i18n] Gemma batch failed:", String(e.message).slice(0, 120));
+            if (batch.length > 2 && depth < 3) {
+                const half = Math.ceil(batch.length / 2);
+                return { ...await translateBatch(lang, batch.slice(0, half), depth + 1), ...await translateBatch(lang, batch.slice(half), depth + 1) };
+            }
+        }
         // lines that came back in English or in English letters get one more, focused try
         if (fromAi) {
             const again = batch.map((m, i) => i).filter((i) => wrongScript(checkTranslation(batch[i].key, fromAi.texts[i], lang)));

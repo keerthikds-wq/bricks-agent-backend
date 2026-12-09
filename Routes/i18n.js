@@ -107,7 +107,7 @@ router.post("/run/:lang", async (req, res) => {
     const state = { running: true, started: new Date(), todo: todo.length, done: 0, errors: 0 };
     jobs.run[lang] = state;
     (async () => {
-        const BATCH = 20;
+        const BATCH = 8;   // the free Gemma tier cuts long answers off — Telugu is many tokens
         // three batches at a time: the AI's thinking time dominates, not the calls
         const batches = [];
         for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));

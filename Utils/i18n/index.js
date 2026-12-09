@@ -84,4 +84,7 @@ function langOf(req) {
 
 function clearCache() { cache.clear(); db.clear(); }
 
-module.exports = { t, fill, langOf, stringsFor, refreshDb, LANGS, DIR, clearCache, readJson };
+/** Marks a line declared in a table for translation (scripts/i18n_extract reads it); returns it unchanged. */
+const L = (s) => s;
+
+module.exports = { L, t, fill, langOf, stringsFor, refreshDb, LANGS, DIR, clearCache, readJson };

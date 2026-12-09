@@ -84,6 +84,8 @@ for (const dir of ["Controller", "Utils"]) {
         // t(lang, "…"), T("…"), and N(n, "one …", "many …")
         for (const m of src.matchAll(new RegExp(`\\b(?:t\\(\\s*[A-Za-z_.]+\\s*,|T\\()\\s*${LIT}`, "g"))) add(lit(m, 1), m.index + m[0].length);
         for (const m of src.matchAll(new RegExp(`\\bN\\([^,()]+,\\s*${LIT}\\s*,\\s*${LIT}`, "g"))) { add(lit(m, 1)); add(lit(m, 3)); }
+        // lines declared in tables, marked L("…") (Utils/i18n)
+        for (const m of src.matchAll(new RegExp(`\\bL\\(\\s*${LIT}`, "g"))) add(lit(m, 1), m.index);
         // the labels the steps and phases are declared with
         for (const m of src.matchAll(new RegExp(`\\blabel:\\s*${LIT}`, "g"))) {
             add(lit(m, 1), m.index);

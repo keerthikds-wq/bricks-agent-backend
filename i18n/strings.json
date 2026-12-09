@@ -265,6 +265,18 @@
   }
  },
  {
+  "key": "{from} – {to}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "from": "dayName(dates[0]",
+   "to": "dayName(dates[dates.length - 1]"
+  }
+ },
+ {
   "key": "{got} of {total} received",
   "origin": "server",
   "kind": "label",
@@ -291,6 +303,17 @@
   }
  },
  {
+  "key": "{h}% humidity",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "h": "h.humidity"
+  }
+ },
+ {
   "key": "{label} — done. On to the next step.",
   "origin": "app",
   "kind": "sentence",
@@ -302,6 +325,18 @@
   ],
   "slots": {
    "label": "label"
+  }
+ },
+ {
+  "key": "{label} · best {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "label": "d.label",
+   "window": "window.label"
   }
  },
  {
@@ -317,6 +352,30 @@
   "slots": {
    "length": "_items.length",
    "x": "_items.length == 1 ? '' : 's'"
+  }
+ },
+ {
+  "key": "{max}° / {min}°, {pop}% rain",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "max": "d.max",
+   "min": "d.min",
+   "pop": "d.pop"
+  }
+ },
+ {
+  "key": "{mm} mm — trench walls soften",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "mm": "h.rain"
   }
  },
  {
@@ -479,6 +538,17 @@
   }
  },
  {
+  "key": "{p}% thunderstorm chance",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "p": "d.thunder"
+  }
+ },
+ {
   "key": "{pct}% ready — the rest in English for now",
   "origin": "app",
   "kind": "sentence",
@@ -487,6 +557,51 @@
   ],
   "slots": {
    "pct": "pct"
+  }
+ },
+ {
+  "key": "{pop}% rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "pop": "h.pop"
+  }
+ },
+ {
+  "key": "{pop}% rain — cover new work",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "pop": "h.pop"
+  }
+ },
+ {
+  "key": "{pop}% rain — covers ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "pop": "h.pop"
+  }
+ },
+ {
+  "key": "{pop}% rain, {mm} mm",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "pop": "h.pop",
+   "mm": "h.rain"
   }
  },
  {
@@ -547,6 +662,105 @@
   }
  },
  {
+  "key": "{t}°C",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "x"
+  }
+ },
+ {
+  "key": "{t}°C — concrete sets too fast",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "temp"
+  }
+ },
+ {
+  "key": "{t}°C — cool water, cure at once",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "temp"
+  }
+ },
+ {
+  "key": "{t}°C — fresh concrete freezes",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "temp"
+  }
+ },
+ {
+  "key": "{t}°C (hot-weather concreting above 40°C)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
+  "key": "{t}°C at night",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "d.min"
+  }
+ },
+ {
+  "key": "{t}°C at the warmest",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
+  "key": "{t}°C at the warmest (cold-weather concreting, IS 7861 Part 2)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
+  "key": "{t}°C by afternoon",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
   "key": "{title} · {total} checks, {critical} must pass",
   "origin": "app",
   "kind": "sentence",
@@ -574,6 +788,18 @@
   ],
   "slots": {
    "title": "s.title"
+  }
+ },
+ {
+  "key": "{weekday} {d}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "weekday": "T(WEEK[d.getUTCDay()])",
+   "d": "d.getUTCDate()"
   }
  },
  {
@@ -777,6 +1003,14 @@
   }
  },
  {
+  "key": "115.6–204.4 mm in a day (IMD: very heavy)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "20 bags",
   "origin": "app",
   "kind": "label",
@@ -785,6 +1019,14 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "204.5 mm or more in a day (IMD: extremely heavy)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -804,6 +1046,54 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "4 °C or below at night",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "45 °C or more (IMD: heat wave)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "47 °C or more (IMD: severe heat wave)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "60%+ thunderstorm chance",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "62 km/h or more sustained (IMD: cyclonic storm strength)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "64.5–115.5 mm in a day (IMD: heavy)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -1909,6 +2199,62 @@
   }
  },
  {
+  "key": "Best days to dig: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to lay bricks: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to lay tiles: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to paint outside: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to plaster: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to pour: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Best days to work: {days}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Best guess",
   "origin": "app",
   "kind": "label",
@@ -2095,6 +2441,14 @@
   ]
  },
  {
+  "key": "brickwork",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Brickwork — ground floor",
   "origin": "app",
   "kind": "label",
@@ -2103,6 +2457,30 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Brickwork early — hot",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Brickwork only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Brickwork, covers ready",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -2548,6 +2926,22 @@
   ]
  },
  {
+  "key": "Clear site drains; keep a pump ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Clear site drains; keep pumps ready; keep the team off site at the peak",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Clear span",
   "origin": "app",
   "kind": "label",
@@ -2556,6 +2950,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Clear the drains around the site",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -2595,6 +2997,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Cold",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -3019,6 +3429,22 @@
   ]
  },
  {
+  "key": "Cover cement, sand and fresh work",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Cover fresh concrete overnight",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Cover, plumb, curing — checked before the next stage covers it up.",
   "origin": "server",
   "kind": "sentence",
@@ -3133,6 +3559,14 @@
   ]
  },
  {
+  "key": "Cyclone-strength winds",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Daily log",
   "origin": "app",
   "kind": "label",
@@ -3176,6 +3610,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Damp",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -3277,6 +3719,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Dig, keep the pump ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Digging only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -3776,6 +4234,14 @@
   ]
  },
  {
+  "key": "excavation",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Exit",
   "origin": "app",
   "kind": "label",
@@ -3830,6 +4296,46 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Exterior paint only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "exterior painting",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Extreme heat",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Extreme heat — short day",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Extremely heavy rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -3976,6 +4482,14 @@
   ]
  },
  {
+  "key": "Forecast, read with IMD categories",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Forecast: {x}{at} — once a day.  Warnings: IMD & state authorities via NDMA SACHET.",
   "origin": "app",
   "kind": "sentence",
@@ -4021,6 +4535,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Freezing",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Fri",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -4090,6 +4620,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Gale",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -4173,6 +4711,70 @@
   ]
  },
  {
+  "key": "Good",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good for brickwork",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good for digging",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good for exterior paint",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good for plastering",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good for tiling",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good to pour",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Good working day",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Grade",
   "origin": "app",
   "kind": "label",
@@ -4217,6 +4819,36 @@
   ]
  },
  {
+  "key": "gusts {g} km/h",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "g": "h.gust"
+  }
+ },
+ {
+  "key": "Gusts {g} km/h",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "g": "d.gust_kmh"
+  }
+ },
+ {
+  "key": "gusts of 90 km/h or more",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Have a PDF? Open it on your phone and add a screenshot of each page for now.",
   "origin": "app",
   "kind": "sentence",
@@ -4225,6 +4857,30 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Heat for the team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Heat wave",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Heavy rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -4281,6 +4937,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Hot",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Hot — start early",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -4439,6 +5111,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "indoor work",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -4649,6 +5329,14 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Keep the pump ready",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -5058,6 +5746,14 @@
   ]
  },
  {
+  "key": "Lower and tie scaffolding sheets, shuttering and loose roofing",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Make report",
   "origin": "server",
   "kind": "label",
@@ -5310,6 +6006,14 @@
   ]
  },
  {
+  "key": "Mon",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Money",
   "origin": "both",
   "kind": "label",
@@ -5356,6 +6060,14 @@
   ]
  },
  {
+  "key": "Mortar freezes before it sets",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Mortar joint",
   "origin": "app",
   "kind": "label",
@@ -5367,6 +6079,14 @@
   ]
  },
  {
+  "key": "Mortar sets slowly",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Mortar volume (wet)",
   "origin": "app",
   "kind": "label",
@@ -5375,6 +6095,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Move cement, steel and tools to high, covered ground",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -5564,6 +6292,62 @@
   ]
  },
  {
+  "key": "No clear day to dig in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to lay bricks in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to lay tiles in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to paint outside in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to plaster in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to pour in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No clear day to work in the next {n} days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "No clients yet",
   "origin": "app",
   "kind": "label",
@@ -5572,6 +6356,22 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "No concreting except early morning",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No digging — heavy rain",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -5627,6 +6427,54 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "No pour — freezing",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No pour — rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No pour — thunderstorms",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No pour — too hot",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No pour in a thunderstorm",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "No pours or excavation on those days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -6404,6 +7252,14 @@
   ]
  },
  {
+  "key": "Out of the trench",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Outside walls {x} sq ft · inside {x2} sq ft, doors and windows taken off",
   "origin": "app",
   "kind": "sentence",
@@ -6567,6 +7423,30 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Paint inside today",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Paint may dry slowly",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Paint, watch the sky",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -6826,6 +7706,14 @@
   ]
  },
  {
+  "key": "Plan pours around it",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Planning",
   "origin": "server",
   "kind": "label",
@@ -6875,6 +7763,38 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "plastering",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Plastering early — hot",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Plastering only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Plastering, covers ready",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -6967,6 +7887,62 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "pour",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour early — hot",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour midday, cover overnight",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour only early morning; cure at once",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour, keep covers ready",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Pour, watch the wind",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -7271,6 +8247,42 @@
   ]
  },
  {
+  "key": "Rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Rain — cover the walls",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Rain — plan indoor work",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Rain {mm} mm, {pop}% chance",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "mm": "d.rain_mm",
+   "pop": "d.pop"
+  }
+ },
+ {
   "key": "rain {pop}%",
   "origin": "app",
   "kind": "label",
@@ -7283,6 +8295,25 @@
   "slots": {
    "pop": "pop"
   }
+ },
+ {
+  "key": "Rain {pop}% chance",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ],
+  "slots": {
+   "pop": "d.pop"
+  }
+ },
+ {
+  "key": "Rain chance",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
  },
  {
   "key": "Raise an approval",
@@ -7713,6 +8744,14 @@
   ]
  },
  {
+  "key": "Rest 12–3 pm",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Retry",
   "origin": "app",
   "kind": "label",
@@ -7891,6 +8930,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Sat",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -8253,6 +9300,14 @@
   ]
  },
  {
+  "key": "Severe heat wave",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Shape",
   "origin": "app",
   "kind": "label",
@@ -8296,6 +9351,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Shelter in a building, not under trees or tin sheds",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -8541,6 +9604,14 @@
   ]
  },
  {
+  "key": "site work",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Skip",
   "origin": "app",
   "kind": "label",
@@ -8675,6 +9746,14 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Stack cement on pallets under cover; cover sand and aggregate",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -8854,6 +9933,22 @@
   ]
  },
  {
+  "key": "Start late — frost",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Start mortar and plaster work after it warms up",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Start over",
   "origin": "app",
   "kind": "label",
@@ -9022,6 +10117,54 @@
   ]
  },
  {
+  "key": "Stop outdoor work 11 am–4 pm",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Stop pours and close excavations",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Stop work at height",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Stop work at height and all lifting",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Stop work at height and on metal scaffolding when it thunders",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Store cement and tools under cover; keep the team off site at the peak",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Subject",
   "origin": "app",
   "kind": "label",
@@ -9067,6 +10210,14 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Sun",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -9575,6 +10726,38 @@
   ]
  },
  {
+  "key": "Thu",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Thunderstorm",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Thunderstorms",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Thunderstorms & lightning",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Tick at least two sites.",
   "origin": "app",
   "kind": "sentence",
@@ -9594,6 +10777,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Tie down sheets, shuttering and loose material",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Tile — heat for the team",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -9630,6 +10829,22 @@
   ]
  },
  {
+  "key": "tiling",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Tiling only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "To,",
   "origin": "app",
   "kind": "label",
@@ -9645,7 +10860,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "project workflow"
+   "project workflow",
+   "workWeather"
   ]
  },
  {
@@ -9685,6 +10901,38 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "tomorrow",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Too cold for mortar",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Too damp",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Too hot",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -9798,6 +11046,14 @@
   ]
  },
  {
+  "key": "Tue",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Turn",
   "origin": "app",
   "kind": "label",
@@ -9904,6 +11160,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Unplug site machines",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
@@ -10072,6 +11336,30 @@
   ]
  },
  {
+  "key": "Very cold nights",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Very heavy rain",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Very strong gusts",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "View requests",
   "origin": "server",
   "kind": "label",
@@ -10217,6 +11505,22 @@
   ]
  },
  {
+  "key": "Water, ORS and shade for the team",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
+  "key": "Water, ORS and shade for the team; watch for heat stroke",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "We sent a 6-digit code to +91 {x}",
   "origin": "app",
   "kind": "sentence",
@@ -10250,6 +11554,14 @@
   ]
  },
  {
+  "key": "Wed",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Week of {x}",
   "origin": "app",
   "kind": "label",
@@ -10262,6 +11574,14 @@
   "slots": {
    "x": "SM.day(w['from'])"
   }
+ },
+ {
+  "key": "Wet the bricks; shade for the team",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
  },
  {
   "key": "Wet volume",
@@ -10749,6 +12069,14 @@
   ]
  },
  {
+  "key": "Windy",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Wire per tonne of steel",
   "origin": "app",
   "kind": "sentence",
@@ -10771,6 +12099,14 @@
   ]
  },
  {
+  "key": "Work 6–11 am and after 4 pm; rest in shade 12–3 pm",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "workWeather"
+  ]
+ },
+ {
   "key": "Work has started — the owner is told the moment you post.",
   "origin": "server",
   "kind": "sentence",
@@ -10787,6 +12123,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Work only {window}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "workWeather"
   ]
  },
  {
