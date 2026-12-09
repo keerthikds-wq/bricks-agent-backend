@@ -18,14 +18,19 @@ const { bookFor, builtUp, progressOf } = require("./builderBook");
 const DAY = 864e5;
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
 const inr = (v) => `₹${Math.round(v).toLocaleString("en-IN")}`;
-const NAMES = { cement: "cement", steel: "steel", sand: "sand", aggregate: "aggregate", bricks: "bricks", tiles: "tiles", paint: "paint", plywood: "plywood", blocks: "blocks" };
+const { t: tr, L } = require("./i18n");
+const NAMES = { cement: L("cement"), steel: L("steel"), sand: L("sand"), aggregate: L("aggregate"), bricks: L("bricks"), tiles: L("tiles"), paint: L("paint"), plywood: L("plywood"), blocks: L("blocks") };
 
-async function insightsFor(project) {
+async function insightsFor(project, { lang = "en" } = {}) {
+    const T = (x, v) => tr(lang, x, v);
+    // a material's name: lowercase inside an English sentence, its own word in another language
+    const mat = (key) => T(NAMES[key] || key);
+    const Mat = (key) => (lang === "en" ? cap(NAMES[key] || key) : mat(key));
     const all = await Project.find({ builder_id: project.builder_id, is_delete: 0, status: { $ne: "archived" } })
         .select("name area_sqft floors progress status phases start_date builder_id").lean();
     const here = all.find((p) => String(p._id) === String(project._id)) || project;
     const others = all.filter((p) => String(p._id) !== String(project._id));
-    if (!others.length) return { insights: [], others: 0, note: "Insights compare this site with your others — they start with your second site." };
+    if (!others.length) return { insights: [], others: 0, note: T("Insights compare this site with your others — they start with your second site.") };
     const [mine, theirs] = await Promise.all([bookFor(project.builder_id, { projects: [here] }), bookFor(project.builder_id, { projects: others })]);
     const out = [];
 
@@ -40,8 +45,10 @@ async function insightsFor(project) {
         out.push({
             kind: "rate", material: key, tone: d > 0 ? "warn" : "good",
             text: d > 0
-                ? `${cap(NAMES[key] || key)} here cost ${inr(m.rate.value)}/${m.unit} — your usual is ${inr(u.rate.value)} (+${d}%)${cheaper ? `. ${cheaper.name} has been your cheapest at ${inr(cheaper.rate)}` : ""}.`
-                : `${cap(NAMES[key] || key)} here cost ${inr(m.rate.value)}/${m.unit}, ${-d}% under your usual ${inr(u.rate.value)}.`,
+                ? (cheaper
+                    ? T("{material} here cost {rate}/{unit} — your usual is {usual} (+{pct}%). {supplier} has been your cheapest at {cheapest}.", { material: Mat(key), rate: inr(m.rate.value), unit: m.unit, usual: inr(u.rate.value), pct: d, supplier: cheaper.name, cheapest: inr(cheaper.rate) })
+                    : T("{material} here cost {rate}/{unit} — your usual is {usual} (+{pct}%).", { material: Mat(key), rate: inr(m.rate.value), unit: m.unit, usual: inr(u.rate.value), pct: d }))
+                : T("{material} here cost {rate}/{unit}, {pct}% under your usual {usual}.", { material: Mat(key), rate: inr(m.rate.value), unit: m.unit, pct: -d, usual: inr(u.rate.value) }),
             value: m.rate.value, usual: u.rate.value, diff_pct: d, n: u.rate.n, here_n: m.rate.n, source: "your bills",
         });
     }
@@ -54,7 +61,10 @@ async function insightsFor(project) {
         if (d == null || Math.abs(d) < 15) continue;
         out.push({
             kind: "consumption", material: key, tone: d > 0 ? "warn" : "good",
-            text: `This site is using ${Math.abs(d)}% ${d > 0 ? "more" : "less"} ${NAMES[key] || key} per sq ft than your other sites (${c.per_sqft.value} vs ${u.per_sqft.value} ${c.per_sqft.unit.replace("/sq ft", "")} per sq ft, projected from ${progressOf(here)}% done).`,
+            text: T(d > 0
+                ? "This site is using {pct}% more {material} per sq ft than your other sites ({here} vs {usual} {unit} per sq ft, projected from {progress}% done)."
+                : "This site is using {pct}% less {material} per sq ft than your other sites ({here} vs {usual} {unit} per sq ft, projected from {progress}% done).",
+                { pct: Math.abs(d), material: mat(key), here: c.per_sqft.value, usual: u.per_sqft.value, unit: c.per_sqft.unit.replace("/sq ft", ""), progress: progressOf(here) }),
             value: c.per_sqft.value, usual: u.per_sqft.value, diff_pct: d, n: u.per_sqft.n, source: "your sites",
         });
     }
@@ -71,7 +81,7 @@ async function insightsFor(project) {
             if (d != null && d >= 20) {
                 out.push({
                     kind: "stage", phase: phases[i].name, tone: d >= 50 ? "bad" : "warn",
-                    text: `${phases[i].name} has run ${sofar} days so far — it usually takes you ${Math.round(usual.days.value)}.`,
+                    text: T("{stage} has run {n} days so far — it usually takes you {usual}.", { stage: T(phases[i].name), n: sofar, usual: Math.round(usual.days.value) }),
                     value: sofar, usual: usual.days.value, diff_pct: d, n: usual.days.n, source: "your sites",
                 });
             }
@@ -86,7 +96,7 @@ async function insightsFor(project) {
         if (d != null && Math.abs(d) >= 10) {
             out.push({
                 kind: "cost", tone: d > 0 ? "warn" : "good",
-                text: `At this rate the site comes to ${inr(site.per_sqft)}/sq ft — your sites usually come to ${inr(usualCost.value)} (${d > 0 ? "+" : ""}${d}%).`,
+                text: T("At this rate the site comes to {rate}/sq ft — your sites usually come to {usual} ({pct}%).", { rate: inr(site.per_sqft), usual: inr(usualCost.value), pct: `${d > 0 ? "+" : ""}${d}` }),
                 value: site.per_sqft, usual: usualCost.value, diff_pct: d, n: usualCost.n, source: "your sites",
             });
         }

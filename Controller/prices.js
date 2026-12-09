@@ -26,36 +26,40 @@ const aiProvider = require("../Utils/aiProvider");
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
 
-const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthName = (k) => { const [y, m] = String(k).split("-"); return `${MONTH[Number(m) - 1]} ${y}`; };
+const { t: tr, L, langOf } = require("../Utils/i18n");
+const MONTH = [L("Jan"), L("Feb"), L("Mar"), L("Apr"), L("May"), L("Jun"), L("Jul"), L("Aug"), L("Sep"), L("Oct"), L("Nov"), L("Dec")];
+const monthName = (k, T = (x) => x) => { const [y, m] = String(k).split("-"); return `${T(MONTH[Number(m) - 1])} ${y}`; };
 const rs = (v) => `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
-const NAMES = { cement: "Cement", steel: "Steel", bricks: "Bricks", sand: "Sand", aggregate: "Aggregate", tiles: "Tiles", paint: "Paint", plywood: "Plywood" };
+const NAMES = { cement: L("Cement"), steel: L("Steel"), bricks: L("Bricks"), sand: L("Sand"), aggregate: L("Aggregate"), tiles: L("Tiles"), paint: L("Paint"), plywood: L("Plywood") };
 
 /** The verdict lines for one material, from the three sources. */
-function verdictFor(m) {
+function verdictFor(m, T = (x, v) => tr("en", x, v)) {
     const out = [];
     let gap = null;
     if (m.yours && m.near && normaliseUnit(m.yours.unit) === normaliseUnit(m.near.unit) && m.near.rate > 0) {
         gap = Math.round(((m.yours.rate - m.near.rate) / m.near.rate) * 1000) / 10;
-        const near = `${m.near.label} (${rs(m.near.rate)}/${m.near.unit}, ${m.near.builders} builders)`;
-        if (gap >= 5) out.push({ tone: "warn", text: `You pay ${rs(m.yours.rate)}/${m.yours.unit} — ${gap}% over ${near}.`, action: m.yours.cheapest ? `Ask ${m.yours.cheapest} to match ${rs(m.near.rate)}, or get another quote.` : `Get another quote — the going rate is ${rs(m.near.rate)}.` });
-        else if (gap <= -5) out.push({ tone: "good", text: `You pay ${rs(m.yours.rate)}/${m.yours.unit} — ${-gap}% under ${near}. Your supplier is doing well.` });
-        else out.push({ tone: "info", text: `You pay about what ${near} pay.` });
+        const near = T("{who} ({rate}/{unit}, {n} builders)", { who: m.near.label, rate: rs(m.near.rate), unit: m.near.unit, n: m.near.builders });
+        if (gap >= 5) out.push({ kind: "gap", tone: "warn", text: T("You pay {rate}/{unit} — {pct}% over {near}.", { rate: rs(m.yours.rate), unit: m.yours.unit, pct: gap, near }), action: m.yours.cheapest ? T("Ask {supplier} to match {rate}, or get another quote.", { supplier: m.yours.cheapest, rate: rs(m.near.rate) }) : T("Get another quote — the going rate is {rate}.", { rate: rs(m.near.rate) }) });
+        else if (gap <= -5) out.push({ kind: "gap", tone: "good", text: T("You pay {rate}/{unit} — {pct}% under {near}. Your supplier is doing well.", { rate: rs(m.yours.rate), unit: m.yours.unit, pct: -gap, near }) });
+        else out.push({ kind: "gap", tone: "info", text: T("You pay about what {near} pay.", { near }) });
     }
     if (m.trend && m.trend.change_3m_pct != null) {
-        const c = m.trend.change_3m_pct, when = monthName(m.trend.month);
-        if (m.trend.signal === "rising") out.push({ tone: "warn", text: `Official index: up ${c}% in 3 months (to ${when}).`, action: "Prices are rising — buy what your next stage needs now." });
-        else if (m.trend.signal === "easing") out.push({ tone: "good", text: `Official index: down ${-c}% in 3 months (to ${when}).`, action: "Prices are easing — buy as you need it." });
-        else out.push({ tone: "info", text: `Official index: steady over 3 months (${c >= 0 ? "+" : ""}${c}%, to ${when}).` });
+        const c = m.trend.change_3m_pct, when = monthName(m.trend.month, T);
+        if (m.trend.signal === "rising") out.push({ kind: "index", tone: "warn", text: T("Official index: up {pct}% in 3 months (to {when}).", { pct: c, when }), action: T("Prices are rising — buy what your next stage needs now.") });
+        else if (m.trend.signal === "easing") out.push({ kind: "index", tone: "good", text: T("Official index: down {pct}% in 3 months (to {when}).", { pct: -c, when }), action: T("Prices are easing — buy as you need it.") });
+        else out.push({ kind: "index", tone: "info", text: T("Official index: steady over 3 months ({pct}%, to {when}).", { pct: `${c >= 0 ? "+" : ""}${c}`, when }) });
     }
     if (m.near && m.near.change_pct != null && Math.abs(m.near.change_pct) >= 3) {
-        out.push({ tone: m.near.change_pct > 0 ? "warn" : "good", text: `Near you it moved ${m.near.change_pct > 0 ? "+" : ""}${m.near.change_pct}% in the last ${m.near.days} days.` });
+        out.push({ kind: "near", tone: m.near.change_pct > 0 ? "warn" : "good", text: T("Near you it moved {pct}% in the last {days} days.", { pct: `${m.near.change_pct > 0 ? "+" : ""}${m.near.change_pct}`, days: m.near.days }) });
     }
     return { gap_pct: gap, lines: out };
 }
 
 /** Everything the screen (and Today) needs, for one builder. */
-async function pricesFor(builderId, { pincode = "" } = {}) {
+async function pricesFor(builderId, { pincode = "", lang = "en" } = {}) {
+    const T = (x, v) => tr(lang, x, v);
+    // who "near you" is: the PIN area, the region, or all of India
+    const whoNear = (n) => (n.scope === "area" ? T("builders near {area}", { area: String(n.label).replace(/^builders near /, "") }) : n.scope === "region" ? T("builders in your region") : T("builders across India"));
     let pin = String(pincode || "").replace(/\D/g, "");
     if (!pin) {
         const site = await Project.findOne({ builder_id: builderId, is_delete: 0, pincode: { $nin: ["", null] }, status: { $in: ["active", "planning", "on_hold"] } })
@@ -72,12 +76,12 @@ async function pricesFor(builderId, { pincode = "" } = {}) {
     for (const k of keys) {
         const own = book && book.materials[k] && book.materials[k].rate && book.materials[k].rate.source === "your bills" ? book.materials[k] : null;
         const m = {
-            material: k, name: NAMES[k],
+            material: k, name: T(NAMES[k]),
             yours: own ? { rate: own.rate.value, unit: own.unit, n: own.rate.n, last: own.last, cheapest: own.suppliers && own.suppliers[0] ? own.suppliers[0].name : null } : null,
-            near: near[k] || null,
+            near: near[k] ? { ...near[k], label: whoNear(near[k]) } : null,
             trend: trends[k] || null,
         };
-        const v = verdictFor(m);
+        const v = verdictFor(m, T);
         m.gap_pct = v.gap_pct;
         m.verdict = v.lines;
         m.attention = (v.gap_pct != null && v.gap_pct >= 5) || (m.trend && m.trend.signal === "rising");
@@ -90,9 +94,9 @@ async function pricesFor(builderId, { pincode = "" } = {}) {
         pincode: pin || null,
         materials,
         sources: {
-            yours: "your own bills",
-            near: "builders' bills on BricksAgent, pooled anonymously; shown only with 3 or more builders",
-            trend: "Wholesale Price Index, Office of Economic Adviser, Ministry of Commerce & Industry (base 2022-23 = 100)",
+            yours: T("your own bills"),
+            near: T("builders' bills on BricksAgent, pooled anonymously; shown only with 3 or more builders"),
+            trend: T("Wholesale Price Index, Office of Economic Adviser, Ministry of Commerce & Industry (base 2022-23 = 100)"),
         },
         own_bills: materials.filter((m) => m.yours).length,
     };
@@ -100,9 +104,11 @@ async function pricesFor(builderId, { pincode = "" } = {}) {
 
 exports.prices = async (req, res) => {
     try {
-        const out = await pricesFor(callerId(req), { pincode: req.query.pincode });
+        const lang = langOf(req);
+        const out = await pricesFor(callerId(req), { pincode: req.query.pincode, lang });
         if (req.query.advice === "1" && aiProvider.configured() && out.materials.length) {
-            const facts = out.materials.map((m) => `${m.name}: ${m.verdict.map((v) => `${v.text}${v.action ? ` ${v.action}` : ""}`).join(" ")}`).join("\n");
+            const en = lang === "en" ? out : await pricesFor(callerId(req), { pincode: req.query.pincode });
+            const facts = en.materials.map((m) => `${m.name}: ${m.verdict.map((v) => `${v.text}${v.action ? ` ${v.action}` : ""}`).join(" ")}`).join("\n");
             try {
                 const r = await aiProvider.chat({
                     messages: [

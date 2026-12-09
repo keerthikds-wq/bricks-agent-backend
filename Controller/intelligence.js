@@ -6,6 +6,7 @@ const Approval = require("../Model/Approval");
 const { visibleProjectFilter, callerId } = require("../Middleware/projectAccess");
 const money = require("../Utils/money");
 const AiArtifact = require("../Model/AiArtifact");
+const { t: tr, L, langOf } = require("../Utils/i18n");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
@@ -41,7 +42,9 @@ const WEIGHTS = { budget: 0.25, schedule: 0.25, labour: 0.15, cash: 0.25, approv
 const SCORE = { [GOOD]: 1, [WARN]: 0.55, [BAD]: 0.15, [UNKNOWN]: 0.5 };
 
 /** @param opts.builder  false for the owner/site staff: no comparison with the builder's own estimate */
-async function healthFor(project, { builder = true } = {}) {
+async function healthFor(project, { builder = true, lang = "en" } = {}) {
+    const T = (p, v) => tr(lang, p, v);
+    const rs = (paise) => money.formatRupees(paise);
     const pid = project._id;
     const now = new Date();
     const weekAgo = new Date(now.getTime() - 7 * 864e5);
@@ -71,14 +74,14 @@ async function healthFor(project, { builder = true } = {}) {
     const budgetPaise = money.toPaise(project.budget || 0);
     const committed = paid + payable;
     if (!budgetPaise) {
-        dims.budget = { state: UNKNOWN, reason: "No budget set for this project" };
+        dims.budget = { state: UNKNOWN, reason: T("No budget set for this project") };
     } else {
         const used = committed / budgetPaise;
         dims.budget = used > 1
-            ? { state: BAD, reason: `Committed cost is ${Math.round(used * 100)}% of budget` }
+            ? { state: BAD, reason: T("Committed cost is {pct}% of budget", { pct: Math.round(used * 100) }) }
             : used > 0.85
-                ? { state: WARN, reason: `${Math.round(used * 100)}% of budget committed` }
-                : { state: GOOD, reason: `${Math.round(used * 100)}% of budget committed` };
+                ? { state: WARN, reason: T("{pct}% of budget committed", { pct: Math.round(used * 100) }) }
+                : { state: GOOD, reason: T("{pct}% of budget committed", { pct: Math.round(used * 100) }) };
     }
 
     /* ── Budget, line by line: spend against the adopted estimate, for the work done ──
@@ -97,8 +100,8 @@ async function healthFor(project, { builder = true } = {}) {
         ]);
         const spentOf = (cats) => byCat.filter((r) => cats.includes(r._id)).reduce((a, r) => a + r.paise, 0);
         const lines = [
-            { label: "Materials", planned: tier.material_cost_inr + tier.finishing_cost_inr, cats: ["material_bill", "transport"] },
-            { label: "Labour", planned: tier.labour_cost_inr, cats: ["labour_wage", "subcontractor"] },
+            { label: T("Materials"), planned: tier.material_cost_inr + tier.finishing_cost_inr, cats: ["material_bill", "transport"] },
+            { label: T("Labour"), planned: tier.labour_cost_inr, cats: ["labour_wage", "subcontractor"] },
         ].map((g) => {
             const spent = spentOf(g.cats) / 100, expected = g.planned * progress / 100;
             return { label: g.label, planned_inr: g.planned, spent_inr: spent, expected_now_inr: Math.round(expected), over_pct: expected > 0 ? Math.round(((spent - expected) / expected) * 100) : null };
@@ -109,7 +112,7 @@ async function healthFor(project, { builder = true } = {}) {
         const worst = progress >= 10 ? lines.filter((l) => l.over_pct != null && l.over_pct > 15 && l.spent_inr - l.expected_now_inr > 25000).sort((a, b) => b.over_pct - a.over_pct)[0] : null;
         if (worst) {
             const state = worst.over_pct > 35 ? BAD : WARN;
-            const reason = `${worst.label}: ${money.formatRupees(Math.round(worst.spent_inr * 100))} spent at ${progress}% done — your estimate expects ${money.formatRupees(worst.expected_now_inr * 100)} by now (+${worst.over_pct}%)`;
+            const reason = T("{what}: {spent} spent at {progress}% done — your estimate expects {expected} by now (+{over}%)", { what: worst.label, spent: rs(Math.round(worst.spent_inr * 100)), progress, expected: rs(worst.expected_now_inr * 100), over: worst.over_pct });
             const rank = { [BAD]: 0, [WARN]: 1, [UNKNOWN]: 2, [GOOD]: 3 };
             if (rank[state] <= rank[dims.budget.state]) { dims.budget.state = state; dims.budget.reason = reason; }
             else dims.budget.reason = `${dims.budget.reason} · ${reason}`;
@@ -120,40 +123,40 @@ async function healthFor(project, { builder = true } = {}) {
     const overdue = milestones.filter(
         (m) => !m.completed && m.due_date && new Date(m.due_date) < now);
     if (!milestones.length) {
-        dims.schedule = { state: UNKNOWN, reason: "No milestones set, so nothing to track against" };
+        dims.schedule = { state: UNKNOWN, reason: T("No milestones set, so nothing to track against") };
     } else {
         dims.schedule = overdue.length >= 3
-            ? { state: BAD, reason: `${overdue.length} milestones overdue` }
+            ? { state: BAD, reason: T("{n} milestones overdue", { n: overdue.length }) }
             : overdue.length > 0
-                ? { state: WARN, reason: `${overdue.length} milestone${overdue.length === 1 ? "" : "s"} overdue` }
-                : { state: GOOD, reason: "All milestones on schedule" };
+                ? { state: WARN, reason: overdue.length === 1 ? T("{n} milestone overdue", { n: 1 }) : T("{n} milestones overdue", { n: overdue.length }) }
+                : { state: GOOD, reason: T("All milestones on schedule") };
     }
 
     /* ── Labour: is anyone reporting? ──────────────────────────────────── */
     dims.labour = recentLogs === 0
-        ? { state: UNKNOWN, reason: "No daily log in the last 7 days — nobody is reporting from site" }
+        ? { state: UNKNOWN, reason: T("No daily log in the last 7 days — nobody is reporting from site") }
         : recentLogs < 3
-            ? { state: WARN, reason: `Only ${recentLogs} daily log${recentLogs === 1 ? "" : "s"} this week` }
-            : { state: GOOD, reason: `${recentLogs} daily logs this week` };
+            ? { state: WARN, reason: recentLogs === 1 ? T("Only {n} daily log this week", { n: 1 }) : T("Only {n} daily logs this week", { n: recentLogs }) }
+            : { state: GOOD, reason: T("{n} daily logs this week", { n: recentLogs }) };
 
     /* ── Cash: position and direction ──────────────────────────────────── */
     if (!received && !paid && !receivable && !payable) {
-        dims.cash = { state: UNKNOWN, reason: "No money recorded on this project yet" };
+        dims.cash = { state: UNKNOWN, reason: T("No money recorded on this project yet") };
     } else {
         const net = received - paid;
         dims.cash = net < 0 && payable > receivable
-            ? { state: BAD, reason: `Spent ${money.formatRupees(-net)} more than received, and owe more than is owed` }
+            ? { state: BAD, reason: T("Spent {amount} more than received, and owe more than is owed", { amount: rs(-net) }) }
             : receivable > 0 && receivable > received
-                ? { state: WARN, reason: `${money.formatRupees(receivable)} outstanding from the client` }
-                : { state: GOOD, reason: `${money.formatRupees(net)} net position` };
+                ? { state: WARN, reason: T("{amount} outstanding from the client", { amount: rs(receivable) }) }
+                : { state: GOOD, reason: T("{amount} net position", { amount: rs(net) }) };
     }
 
     /* ── Approvals: decisions blocking work ────────────────────────────── */
     dims.approvals = pendingApprovals === 0
-        ? { state: GOOD, reason: "Nothing waiting on a decision" }
+        ? { state: GOOD, reason: T("Nothing waiting on a decision") }
         : pendingApprovals > 2
-            ? { state: BAD, reason: `${pendingApprovals} approvals blocking work` }
-            : { state: WARN, reason: `${pendingApprovals} awaiting a decision` };
+            ? { state: BAD, reason: T("{n} approvals blocking work", { n: pendingApprovals }) }
+            : { state: WARN, reason: T("{n} awaiting a decision", { n: pendingApprovals }) };
 
     /* ── Roll up ───────────────────────────────────────────────────────── */
     let score = 0;
@@ -168,7 +171,7 @@ async function healthFor(project, { builder = true } = {}) {
     const recommendations = Object.entries(dims)
         .filter(([, v]) => v.state === BAD || v.state === WARN || v.state === UNKNOWN)
         .sort((a, b) => order[a[1].state] - order[b[1].state])
-        .map(([k, v]) => ({ dimension: k, state: v.state, reason: v.reason, action: ACTIONS[k]?.[v.state] || null }))
+        .map(([k, v]) => ({ dimension: k, state: v.state, reason: v.reason, action: ACTIONS[k]?.[v.state] ? T(ACTIONS[k][v.state]) : null }))
         .filter((r) => r.action);
 
     return {
@@ -183,34 +186,34 @@ async function healthFor(project, { builder = true } = {}) {
 /** The one thing worth doing about each state. Kept short — it is a nudge. */
 const ACTIONS = {
     budget: {
-        [BAD]: "Review committed costs before approving more spend",
-        [WARN]: "Check remaining bills against the budget",
-        [UNKNOWN]: "Set a budget so overruns can be caught early",
+        [BAD]: L("Review committed costs before approving more spend"),
+        [WARN]: L("Check remaining bills against the budget"),
+        [UNKNOWN]: L("Set a budget so overruns can be caught early"),
     },
     schedule: {
-        [BAD]: "Reschedule or close out the overdue milestones",
-        [WARN]: "Chase the overdue milestone",
-        [UNKNOWN]: "Add milestones so slippage is visible",
+        [BAD]: L("Reschedule or close out the overdue milestones"),
+        [WARN]: L("Chase the overdue milestone"),
+        [UNKNOWN]: L("Add milestones so slippage is visible"),
     },
     labour: {
-        [WARN]: "Ask the site team to post daily logs",
-        [UNKNOWN]: "Nobody has logged from this site in a week — check in",
+        [WARN]: L("Ask the site team to post daily logs"),
+        [UNKNOWN]: L("Nobody has logged from this site in a week — check in"),
     },
     cash: {
-        [BAD]: "Collect outstanding payments before settling more bills",
-        [WARN]: "Follow up the client on the outstanding amount",
-        [UNKNOWN]: "Record payments and bills to see the cash position",
+        [BAD]: L("Collect outstanding payments before settling more bills"),
+        [WARN]: L("Follow up the client on the outstanding amount"),
+        [UNKNOWN]: L("Record payments and bills to see the cash position"),
     },
     approvals: {
-        [BAD]: "Clear the pending approvals — they are blocking work",
-        [WARN]: "One decision is waiting on you",
+        [BAD]: L("Clear the pending approvals — they are blocking work"),
+        [WARN]: L("One decision is waiting on you"),
     },
 };
 
 /** GET /api/projects/:pid/health */
 exports.projectHealth = async (req, res) => {
     try {
-        return ok(res, await healthFor(req.project, { builder: ["builder", "admin"].includes(req.projectRole) }));
+        return ok(res, await healthFor(req.project, { builder: ["builder", "admin"].includes(req.projectRole), lang: langOf(req) }));
     } catch (err) {
         console.error("projectHealth error:", err);
         return fail(res, 500, "Server error");
@@ -229,7 +232,7 @@ exports.needsAttention = async (req, res) => {
         const projects = await Project.find(filter)
             .select("_id name budget status progress builder_id").lean();
 
-        const health = await Promise.all(projects.map((p) => healthFor(p, { builder: String(p.builder_id) === String(callerId(req)) })));
+        const health = await Promise.all(projects.map((p) => healthFor(p, { builder: String(p.builder_id) === String(callerId(req)), lang: langOf(req) })));
         health.sort((a, b) => a.score - b.score);
 
         return ok(res, {

@@ -18,18 +18,20 @@ const { forecastFor, configured } = require("../Utils/weather");
 const { alertsFor, currentStage } = require("../Utils/siteWeather");
 const { workPlan } = require("../Utils/workWeather");
 const { alertsAt } = require("../Utils/officialAlerts");
+const { t: tr, langOf } = require("../Utils/i18n");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
 
-async function siteWeather(project, { now = Date.now() } = {}) {
+async function siteWeather(project, { now = Date.now(), lang = "en" } = {}) {
+    const T = (p, v) => tr(lang, p, v);
     if (!configured()) return { configured: false };
     const f = await forecastFor(project, { now });
-    if (!f) return { configured: true, located: false, note: "Add the site's PIN code, its address, or its spot on the map to see its weather." };
+    if (!f) return { configured: true, located: false, note: T("Add the site's PIN code, its address, or its spot on the map to see its weather.") };
     const stage = currentStage(project);
-    const plan = workPlan(stage ? stage.name : "", f, { now });
-    const official = await alertsAt(f.place.lat, f.place.lon, { now }).catch(() => []);
-    const a = alertsFor(project, f, { now });
+    const plan = workPlan(stage ? stage.name : "", f, { now, lang });
+    const official = await alertsAt(f.place.lat, f.place.lon, { now, lang }).catch(() => []);
+    const a = alertsFor(project, f, { now, lang });
     return {
         configured: true, located: true,
         place: f.place.name, state: f.place.state || null,
@@ -37,7 +39,7 @@ async function siteWeather(project, { now = Date.now() } = {}) {
         stage: stage ? stage.name : null,
         activity: plan.activity,
         // the one line a builder reads first
-        headline: official.find((o) => o.tone === "bad") ? `${official.find((o) => o.tone === "bad").title} — official warning`
+        headline: official.find((o) => o.tone === "bad") ? T("{title} — official warning", { title: official.find((o) => o.tone === "bad").title })
             : plan.today ? `${plan.today.label}` : null,
         today: plan.today,
         tomorrow: plan.tomorrow,
@@ -52,7 +54,7 @@ async function siteWeather(project, { now = Date.now() } = {}) {
 
 exports.weather = async (req, res) => {
     try {
-        return ok(res, await siteWeather(req.project));
+        return ok(res, await siteWeather(req.project, { lang: langOf(req) }));
     } catch (err) {
         console.error("weather error:", err.message);
         return fail(res, 502, "Weather is not available right now");

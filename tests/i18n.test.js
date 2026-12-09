@@ -83,7 +83,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('"keep English" is honoured', !('Planning' in strings));
     eq('unknown language refused', (await api.get('/api/i18n/bundle/xx')).status, 404);
     const st = await api.get('/api/i18n/status');
-    check('status counts what is served', st.body.data.languages.te.served === 3, JSON.stringify(st.body.data.languages.te));
+    check('status counts what is served', st.body.data.languages.te.served === 9, JSON.stringify(st.body.data.languages.te));
 
     console.log('\n--- The builder\'s choice ---');
     const builder = await User.create({ name: 'B', phone: '9300000001', pincode: '560001', role: 'builder' });
@@ -103,6 +103,21 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('a line under review stays English', te.next_action.title, 'Add where the site is');
     eq('without the header it is English', en.stages.find((s) => s.key === 'location').label, 'Where the site is');
     eq('the step keys never change', te.stages.map((s) => s.key), en.stages.map((s) => s.key));
+
+    console.log('\n--- What the server writes, in the builder\'s language ---');
+    const { workPlan } = require(path.join(REPO, 'Utils/workWeather'));
+    const fc = { days: [0, 1, 2].map((i) => ({ date: new Date(Date.parse('2026-12-09T00:00:00Z') + i * 864e5).toISOString().slice(0, 10), max: 30, min: 22, pop: 10, rain_mm: 0, gust_kmh: 10, thunder: 0 })), hours: [] };
+    const now = Date.parse('2026-12-09T03:00:00Z');
+    const planTe = workPlan('Structure', fc, { now, lang: 'te' });
+    const planEn = workPlan('Structure', fc, { now });
+    eq('the weather verdict in Telugu', planTe.days[0].label, 'పోయడానికి మంచి రోజు');
+    eq('and in English unchanged', planEn.days[0].label, 'Good to pour');
+    check('best days in Telugu, the day names too', /^పోయడానికి మంచి రోజులు: .*రేపు/.test(planTe.best_days_text), planTe.best_days_text);
+    check('English best days unchanged', planEn.best_days_text.startsWith('Best days to pour: '), planEn.best_days_text);
+    const { morningLine } = require(path.join(REPO, 'Utils/today'));
+    const brief = { items: [{ tone: 'bad', title: 'x', site: null }], more: 0 };
+    eq('the morning push in the builder\'s language', morningLine(brief, 'te').title, 'ఈరోజు ఒక పని');
+    eq('and in English', morningLine(brief).title, 'One thing for today');
 
     console.log('\n--- The server job, against fake Sarvam and a fake judge ---');
     const http = require('http');

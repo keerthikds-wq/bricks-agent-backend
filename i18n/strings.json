@@ -71,6 +71,75 @@
   }
  },
  {
+  "key": "{amount} is {n} day late",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "amount": "rupees(p.amount)",
+   "n": "late"
+  }
+ },
+ {
+  "key": "{amount} is {n} days late",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "amount": "rupees(p.amount)",
+   "n": "late"
+  }
+ },
+ {
+  "key": "{amount} is overdue from owners — {list}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ],
+  "slots": {
+   "amount": "rs(lateIn)",
+   "list": "overdue.in.slice(0"
+  }
+ },
+ {
+  "key": "{amount} net position",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "amount": "rs(net)"
+  }
+ },
+ {
+  "key": "{amount} of wages already earned isn't paid yet.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ],
+  "slots": {
+   "amount": "rs(wagesOwed)"
+  }
+ },
+ {
+  "key": "{amount} outstanding from the client",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "amount": "rs(receivable)"
+  }
+ },
+ {
   "key": "{amount} requested",
   "origin": "app",
   "kind": "label",
@@ -314,6 +383,14 @@
   }
  },
  {
+  "key": "{how}: {verdict}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "profit"
+  ]
+ },
+ {
   "key": "{label} — done. On to the next step.",
   "origin": "app",
   "kind": "sentence",
@@ -355,6 +432,76 @@
   }
  },
  {
+  "key": "{list} and {last}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "list": "m.also.slice(0",
+   "last": "m.also[m.also.length - 1]"
+  }
+ },
+ {
+  "key": "{material} here cost {rate}/{unit} — your usual is {usual} (+{pct}%).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
+  ],
+  "slots": {
+   "material": "Mat(key)",
+   "rate": "inr(m.rate.value)",
+   "unit": "m.unit",
+   "usual": "inr(u.rate.value)",
+   "pct": "d"
+  }
+ },
+ {
+  "key": "{material} here cost {rate}/{unit} — your usual is {usual} (+{pct}%). {supplier} has been your cheapest at {cheapest}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
+  ],
+  "slots": {
+   "material": "Mat(key)",
+   "rate": "inr(m.rate.value)",
+   "unit": "m.unit",
+   "usual": "inr(u.rate.value)",
+   "pct": "d",
+   "supplier": "cheaper.name",
+   "cheapest": "inr(cheaper.rate)"
+  }
+ },
+ {
+  "key": "{material} here cost {rate}/{unit}, {pct}% under your usual {usual}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
+  ],
+  "slots": {
+   "material": "Mat(key)",
+   "rate": "inr(m.rate.value)",
+   "unit": "m.unit",
+   "pct": "-d",
+   "usual": "inr(u.rate.value)"
+  }
+ },
+ {
+  "key": "{material} prices are rising — buy for the next stage now",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "material": "m.name"
+  }
+ },
+ {
   "key": "{max}° / {min}°, {pop}% rain",
   "origin": "server",
   "kind": "sentence",
@@ -379,6 +526,28 @@
   }
  },
  {
+  "key": "{n} approvals blocking work",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "pendingApprovals"
+  }
+ },
+ {
+  "key": "{n} awaiting a decision",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "pendingApprovals"
+  }
+ },
+ {
   "key": "{n} checklist closed",
   "origin": "server",
   "kind": "label"
@@ -387,6 +556,17 @@
   "key": "{n} checklists closed",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} daily logs this week",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "recentLogs"
+  }
  },
  {
   "key": "{n} days ago",
@@ -405,6 +585,28 @@
   "key": "{n} logs",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} milestone overdue",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "1"
+  }
+ },
+ {
+  "key": "{n} milestones overdue",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "overdue.length"
+  }
  },
  {
   "key": "{n} photo",
@@ -455,6 +657,17 @@
   "key": "{n} suppliers",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} things across your sites today",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "n": "Math.min(n"
+  }
  },
  {
   "key": "{n} update so far",
@@ -549,6 +762,40 @@
   }
  },
  {
+  "key": "{pct}% margin, you planned {planned}%.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ],
+  "slots": {
+   "pct": "out.projected_margin_pct",
+   "planned": "quotedPct"
+  }
+ },
+ {
+  "key": "{pct}% margin.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ],
+  "slots": {
+   "pct": "out.projected_margin_pct"
+  }
+ },
+ {
+  "key": "{pct}% of budget committed",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "pct": "Math.round(used * 100)"
+  }
+ },
+ {
   "key": "{pct}% ready — the rest in English for now",
   "origin": "app",
   "kind": "sentence",
@@ -557,6 +804,18 @@
   ],
   "slots": {
    "pct": "pct"
+  }
+ },
+ {
+  "key": "{peak}. {why}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "peak": "ev.peak",
+   "why": "ev.why"
   }
  },
  {
@@ -648,6 +907,63 @@
   }
  },
  {
+  "key": "{sender} (via NDMA SACHET)",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "officialAlerts"
+  ],
+  "slots": {
+   "sender": "a.sender"
+  }
+ },
+ {
+  "key": "{site} is heading for a loss",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "pr.name"
+  }
+ },
+ {
+  "key": "{site} is your best margin right now — {pct}%.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "ranked[0].name",
+   "pct": "ranked[0].projected_margin_pct"
+  }
+ },
+ {
+  "key": "{site}: {reason}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "pr.name",
+   "reason": "r.reason"
+  }
+ },
+ {
+  "key": "{site}'s margin is slipping",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "pr.name"
+  }
+ },
+ {
   "key": "{skippedCount} set aside",
   "origin": "app",
   "kind": "label",
@@ -659,6 +975,117 @@
   ],
   "slots": {
    "skippedCount": "w.skippedCount"
+  }
+ },
+ {
+  "key": "{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
+  "key": "{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue} (before GST)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
+  "key": "{stage} at {site} was due {date} from {client}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "stage": "p.stage_name || p.purpose",
+   "site": "pr.name",
+   "date": "day(p.due_date)",
+   "client": "pr.client_name"
+  }
+ },
+ {
+  "key": "{stage} at {site} was due {date}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "stage": "p.stage_name || p.purpose",
+   "site": "pr.name",
+   "date": "day(p.due_date)"
+  }
+ },
+ {
+  "key": "{stage} at {site} was finished on {date}; the {payment} payment hasn't been asked for.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "stage": "T(ph.name)",
+   "site": "pr.name",
+   "date": "day(ph.completed_at)",
+   "payment": "p.stage_name || T(\"stage\")"
+  }
+ },
+ {
+  "key": "{stage} at {site} was finished; the {payment} payment hasn't been asked for.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "stage": "T(ph.name)",
+   "site": "pr.name",
+   "payment": "p.stage_name || T(\"stage\")"
+  }
+ },
+ {
+  "key": "{stage} has run {n} days so far — it usually takes you {usual}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
+  ],
+  "slots": {
+   "stage": "T(phases[i].name)",
+   "n": "sofar",
+   "usual": "Math.round(usual.days.value)"
+  }
+ },
+ {
+  "key": "{stage} is your longest stage — {days} days, typically.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "stage": "T(stages[0].phase)",
+   "days": "stages[0].days.value"
+  }
+ },
+ {
+  "key": "{supplier} is your cheapest for {material} — ₹{rate}/{unit}, {pct}% under {other}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "supplier": "s[0].name",
+   "material": "T(m.material)",
+   "rate": "s[0].rate",
+   "unit": "m.unit",
+   "pct": "gap",
+   "other": "s[s.length - 1].name"
   }
  },
  {
@@ -717,6 +1144,50 @@
   }
  },
  {
+  "key": "{t}°C {when} — heat on site",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
+  "key": "{t}°C {when} — hot-weather concreting",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "t": "d.max"
+  }
+ },
+ {
+  "key": "{t}°C {when} — protect fresh concrete from cold",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "t": "d.min"
+  }
+ },
+ {
+  "key": "{t}°C {when} — protect fresh mortar from frost",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "t": "d.min"
+  }
+ },
+ {
   "key": "{t}°C at night",
   "origin": "server",
   "kind": "label",
@@ -761,6 +1232,18 @@
   }
  },
  {
+  "key": "{title} — official warning",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "weather",
+   "today"
+  ],
+  "slots": {
+   "title": "official.find((o) => o.tone === \"bad\").title"
+  }
+ },
+ {
   "key": "{title} · {total} checks, {critical} must pass",
   "origin": "app",
   "kind": "sentence",
@@ -774,6 +1257,18 @@
    "title": "s['title']",
    "total": "total",
    "critical": "s['critical']"
+  }
+ },
+ {
+  "key": "{title} {when}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "title": "ev.title",
+   "when": "ev.when"
   }
  },
  {
@@ -800,6 +1295,69 @@
   "slots": {
    "weekday": "T(WEEK[d.getUTCDay()])",
    "d": "d.getUTCDate()"
+  }
+ },
+ {
+  "key": "{what} · {site}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "what": "brief.items[0].title",
+   "site": "brief.items[0].site.name"
+  }
+ },
+ {
+  "key": "{what}: {spent} spent at {progress}% done — your estimate expects {expected} by now (+{over}%)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "what": "worst.label",
+   "spent": "rs(Math.round(worst.spent_inr * 100))",
+   "expected": "rs(worst.expected_now_inr * 100)",
+   "over": "worst.over_pct"
+  }
+ },
+ {
+  "key": "{who} ({rate}/{unit}, {n} builders)",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "who": "m.near.label",
+   "rate": "rs(m.near.rate)",
+   "unit": "m.near.unit",
+   "n": "m.near.builders"
+  }
+ },
+ {
+  "key": "{why} Also {days}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "why": "m.why",
+   "days": "list"
+  }
+ },
+ {
+  "key": "{why}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "why": "ev.why"
   }
  },
  {
@@ -1108,6 +1666,17 @@
   ]
  },
  {
+  "key": "a {loss} loss.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ],
+  "slots": {
+   "loss": "lakh(-margin)"
+  }
+ },
+ {
   "key": "A change the other side needs to agree to",
   "origin": "app",
   "kind": "sentence",
@@ -1214,6 +1783,14 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Above 40 °C concrete sets too fast and cracks as it dries.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -1376,6 +1953,14 @@
   ]
  },
  {
+  "key": "Add milestones so slippage is visible",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "Add payment",
   "origin": "app",
   "kind": "label",
@@ -1493,6 +2078,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Add the site's PIN code, its address, or its spot on the map to see its weather.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "weather"
   ]
  },
  {
@@ -1643,6 +2236,22 @@
   ]
  },
  {
+  "key": "aggregate",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Aggregate",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "Aggregate — per brass",
   "origin": "app",
   "kind": "label",
@@ -1739,6 +2348,14 @@
   ]
  },
  {
+  "key": "All milestones on schedule",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "all time",
   "origin": "app",
   "kind": "label",
@@ -1747,6 +2364,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Allow longer before removing shuttering",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -1901,6 +2526,16 @@
   ]
  },
  {
+  "key": "Apr",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "Are you sure you want to logout?",
   "origin": "app",
   "kind": "sentence",
@@ -1956,6 +2591,18 @@
   ]
  },
  {
+  "key": "Ask {supplier} to match {rate}, or get another quote.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "supplier": "m.yours.cheapest",
+   "rate": "rs(m.near.rate)"
+  }
+ },
+ {
   "key": "Ask about your sites",
   "origin": "app",
   "kind": "label",
@@ -1988,6 +2635,18 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Ask for {amount} — {stage} is done",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "amount": "rupees(p.amount)",
+   "stage": "T(ph.name)"
+  }
  },
  {
   "key": "Ask for a quote",
@@ -2030,6 +2689,22 @@
   ]
  },
  {
+  "key": "Ask the owner",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
+  "key": "Ask the site team to post daily logs",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "at {x}% — confirm against the BBS",
   "origin": "app",
   "kind": "sentence",
@@ -2058,6 +2733,19 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "At this rate the site comes to {rate}/sq ft — your sites usually come to {usual} ({pct}%).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
+  ],
+  "slots": {
+   "rate": "inr(site.per_sqft)",
+   "usual": "inr(usualCost.value)",
+   "pct": "`${d > 0 ? \"+\" : \"\"}${d}`"
+  }
  },
  {
   "key": "Attendance",
@@ -2090,6 +2778,16 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Aug",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
   ]
  },
  {
@@ -2299,6 +2997,14 @@
   }
  },
  {
+  "key": "Bill",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Bill of quantities",
   "origin": "app",
   "kind": "label",
@@ -2363,6 +3069,14 @@
   ]
  },
  {
+  "key": "blocks",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
   "key": "BOQ of {amount} · {date}",
   "origin": "server",
   "kind": "sentence",
@@ -2416,6 +3130,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "bricks",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Bricks",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
   ]
  },
  {
@@ -2587,6 +3317,41 @@
   ]
  },
  {
+  "key": "builders across India",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
+  "key": "builders in your region",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
+  "key": "builders near {area}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "area": "String(n.label).replace(/^builders near /"
+  }
+ },
+ {
+  "key": "builders' bills on BricksAgent, pooled anonymously; shown only with 3 or more builders",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "Building",
   "origin": "server",
   "kind": "label",
@@ -2700,6 +3465,14 @@
   ]
  },
  {
+  "key": "Cash runs short soon",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "Cash with {name}",
   "origin": "app",
   "kind": "label",
@@ -2724,6 +3497,22 @@
   "as": [
    "text on screen",
    "title"
+  ]
+ },
+ {
+  "key": "cement",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Cement",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
   ]
  },
  {
@@ -2804,6 +3593,14 @@
   ]
  },
  {
+  "key": "Chase the overdue milestone",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "Chat with our team",
   "origin": "app",
   "kind": "label",
@@ -2831,6 +3628,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Check remaining bills against the budget",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -2961,6 +3766,22 @@
   ]
  },
  {
+  "key": "Clear the pending approvals — they are blocking work",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
+  "key": "Clear the site drains; keep a pump ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
   "key": "Clients, suppliers & team",
   "origin": "app",
   "kind": "label",
@@ -3008,12 +3829,31 @@
   ]
  },
  {
+  "key": "Collect outstanding payments before settling more bills",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "coming soon",
   "origin": "app",
   "kind": "label",
   "where": [
    "l10n › language picker"
   ]
+ },
+ {
+  "key": "Committed cost is {pct}% of budget",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "pct": "Math.round(used * 100)"
+  }
  },
  {
   "key": "Company / Firm Name",
@@ -3024,6 +3864,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Compare prices",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -3066,6 +3914,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Concrete gains its strength while it is kept wet.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -3418,6 +4274,30 @@
   ]
  },
  {
+  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} down (before the cash you already have).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ],
+  "slots": {
+   "date": "day(short.from)",
+   "amount": "rs(-short.closing_paise)"
+  }
+ },
+ {
+  "key": "Counting likely wages and stage payments, the week of {date} ends about {amount} down.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ],
+  "slots": {
+   "date": "day(short.from)",
+   "amount": "rs(-short.closing_paise)"
+  }
+ },
+ {
   "key": "Cover — each end",
   "origin": "app",
   "kind": "label",
@@ -3441,7 +4321,33 @@
   "origin": "server",
   "kind": "label",
   "where": [
+   "officialAlerts",
+   "siteWeather",
    "workWeather"
+  ]
+ },
+ {
+  "key": "Cover the day's work before evening",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Cover the top of new walls before you leave",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Cover with tarpaulin and insulation (hessian, straw mats) to keep its heat in",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -3632,6 +4538,16 @@
   ]
  },
  {
+  "key": "Dec",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "Decisions",
   "origin": "app",
   "kind": "label",
@@ -3746,6 +4662,38 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Don't leave excavations open; pump out water",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Don't pond or spray water while it can freeze — use a curing compound",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Don't pour on frozen ground",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Don't use frozen sand or water in the mix",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -4130,6 +5078,14 @@
   ]
  },
  {
+  "key": "Equipment",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "Estimate",
   "origin": "app",
   "kind": "label",
@@ -4264,6 +5220,14 @@
   ]
  },
  {
+  "key": "expected",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Expected end",
   "origin": "app",
   "kind": "label",
@@ -4296,6 +5260,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Exterior paint needs a dry surface and a few dry hours after",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -4361,6 +5333,16 @@
   ]
  },
  {
+  "key": "Feb",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "Finance",
   "origin": "app",
   "kind": "label",
@@ -4381,6 +5363,19 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Finishing {stage} at {site} brings {amount} — the biggest payment within reach.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ],
+  "slots": {
+   "stage": "lever.phase || lever.what",
+   "site": "lever.site",
+   "amount": "rs(lever.amount_paise)"
+  }
  },
  {
   "key": "First-floor slab, east half",
@@ -4424,6 +5419,22 @@
   "kind": "sentence",
   "where": [
    "Authentication › auth flow"
+  ]
+ },
+ {
+  "key": "Follow the authority's instructions",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
+  "key": "Follow up the client on the outstanding amount",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -4546,11 +5557,27 @@
   ]
  },
  {
+  "key": "Freezing nights ahead: water curing would freeze on the concrete.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Fri",
   "origin": "server",
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Friday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -4678,6 +5705,17 @@
   }
  },
  {
+  "key": "Get another quote — the going rate is {rate}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "rate": "rs(m.near.rate)"
+  }
+ },
+ {
   "key": "Get quotes from material sellers near you",
   "origin": "app",
   "kind": "sentence",
@@ -4712,11 +5750,23 @@
  },
  {
   "key": "Good",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › work weather page",
    "workWeather"
   ]
+ },
+ {
+  "key": "Good for {x}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › work weather page"
+  ],
+  "slots": {
+   "x": "act!['noun']"
+  }
  },
  {
   "key": "Good for brickwork",
@@ -4756,6 +5806,38 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Good site practice",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Good site practice — rain on fresh concrete washes out cement and weakens the surface",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Good site practice for work at height",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Good site practice in cold weather",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -4849,6 +5931,17 @@
   ]
  },
  {
+  "key": "Gusts up to {g} km/h {when}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "g": "d.gust_kmh"
+  }
+ },
+ {
   "key": "Have a PDF? Open it on your phone and add a screenshot of each page for now.",
   "origin": "app",
   "kind": "sentence",
@@ -4868,6 +5961,14 @@
   ]
  },
  {
+  "key": "Heat stress is a real risk for the team.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Heat wave",
   "origin": "server",
   "kind": "label",
@@ -4881,6 +5982,33 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Heavy rain {when} — don't pour {stage} concrete then",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "stage": "stageName(stage.name)"
+  }
+ },
+ {
+  "key": "Heavy rain {when} — protect open trenches",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Heavy work before 12 noon or after 3 pm",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -4953,6 +6081,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Hot, dry days ahead dry concrete out fast.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -5055,6 +6191,14 @@
   ]
  },
  {
+  "key": "if work keeps pace",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Illustration",
   "origin": "app",
   "kind": "label",
@@ -5130,6 +6274,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Insights compare this site with your others — they start with your second site.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "insights"
   ]
  },
  {
@@ -5235,6 +6387,38 @@
   ]
  },
  {
+  "key": "IS 3764:1992 — safety code for excavation work",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "IS 456:2000 cl. 13.5.1 — at least 7 days (OPC); 10 days with blended cement or in hot, dry weather",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "IS 7861 (Part 1) — hot weather concreting; NDMA heat-wave guidelines",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "IS 7861 (Part 2) — cold weather concreting",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "It is correct",
   "origin": "app",
   "kind": "label",
@@ -5254,6 +6438,16 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Jan",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
   ]
  },
  {
@@ -5290,6 +6484,26 @@
   ]
  },
  {
+  "key": "Jul",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
+  "key": "Jun",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "Just their contact details — they do not need an account.",
   "origin": "app",
   "kind": "sentence",
@@ -5313,6 +6527,26 @@
   ]
  },
  {
+  "key": "Keep cement bags off the floor and under cover",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Keep curing {stage} — day {d} of at least {need}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ],
+  "slots": {
+   "stage": "stageName(curing.name)",
+   "d": "curing.days + 1"
+  }
+ },
+ {
   "key": "Keep it",
   "origin": "app",
   "kind": "label",
@@ -5321,6 +6555,38 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Keep it continuously wet: ponding on slabs, wet hessian on columns and beams",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Keep spoil heaps back from the trench edge",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Keep tarpaulins / polythene on site to cover fresh concrete",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Keep the cover on longer — it gains strength slowly in the cold",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -5337,6 +6603,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Keep the team and vehicles away from slopes",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
   ]
  },
  {
@@ -5363,10 +6637,12 @@
  },
  {
   "key": "Labour",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › ai › estimate page"
+   "Projects › ai › estimate page",
+   "intelligence",
+   "today"
   ],
   "as": [
    "title",
@@ -5384,6 +6660,17 @@
   "as": [
    "label or button"
   ]
+ },
+ {
+  "key": "Labour is {pct}% of what your sites cost.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "pct": "Math.round((lab.value / all.value) * 100)"
+  }
  },
  {
   "key": "Labour is not included.",
@@ -5539,6 +6826,14 @@
   }
  },
  {
+  "key": "Lay bricks and plaster only after it warms up, mid-morning to afternoon",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Length",
   "origin": "app",
   "kind": "label",
@@ -5604,6 +6899,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Lights on site vehicles; drive slowly to site",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
   ]
  },
  {
@@ -5750,6 +7053,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -5786,6 +7090,16 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Mar",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
   ]
  },
  {
@@ -5898,15 +7212,24 @@
  },
  {
   "key": "Materials",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
    "BottomBar › bottom nav bar",
-   "More › more page"
+   "More › more page",
+   "intelligence"
   ],
   "as": [
    "label or button",
    "title"
+  ]
+ },
+ {
+  "key": "Materials & finishing",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -5918,6 +7241,16 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "May",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
   ]
  },
  {
@@ -6014,6 +7347,14 @@
   ]
  },
  {
+  "key": "Monday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Money",
   "origin": "both",
   "kind": "label",
@@ -6060,6 +7401,14 @@
   ]
  },
  {
+  "key": "Mortar and plaster that freeze before they set crumble and lose their bond.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Mortar freezes before it sets",
   "origin": "server",
   "kind": "sentence",
@@ -6102,6 +7451,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -6125,6 +7475,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Move the pour to a dry day, or finish well before the rain",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -6158,6 +7516,34 @@
   ]
  },
  {
+  "key": "NDMA heat-wave guidelines",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Near freezing, concrete gains strength very slowly and can be damaged.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Near you it moved {pct}% in the last {days} days.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "pct": "`${m.near.change_pct > 0 ? \"+\" : \"\"}${m.near.change_pct}`",
+   "days": "m.near.days"
+  }
+ },
+ {
   "key": "Needs at least one daily log. For the stage checklists, use Inspections on the project screen.",
   "origin": "app",
   "kind": "sentence",
@@ -6188,6 +7574,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Never add water to the mix to keep it workable",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -6281,6 +7675,14 @@
   ]
  },
  {
+  "key": "No budget set for this project",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "No cash movements scheduled",
   "origin": "app",
   "kind": "label",
@@ -6367,6 +7769,30 @@
   ]
  },
  {
+  "key": "No contract value yet — accept a quotation or make an estimate the budget to see the margin.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
+  "key": "No crane lifts or reversing without a banksman",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
+  "key": "No daily log in the last 7 days — nobody is reporting from site",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "No digging — heavy rain",
   "origin": "server",
   "kind": "sentence",
@@ -6386,6 +7812,14 @@
   ]
  },
  {
+  "key": "No lifting of long or flat loads",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "No milestones",
   "origin": "app",
   "kind": "label",
@@ -6394,6 +7828,22 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "No milestones set, so nothing to track against",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
+  "key": "No money recorded on this project yet",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -6475,6 +7925,14 @@
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "No pours or open excavations",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
   ]
  },
  {
@@ -6611,6 +8069,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Nobody has logged from this site in a week — check in",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -6810,6 +8276,14 @@
   ]
  },
  {
+  "key": "Nothing waiting on a decision",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "Nothing waiting on you",
   "origin": "app",
   "kind": "label",
@@ -6841,6 +8315,16 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Nov",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
   ]
  },
  {
@@ -6976,6 +8460,16 @@
   ]
  },
  {
+  "key": "Oct",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "OFFICIAL",
   "origin": "app",
   "kind": "label",
@@ -6998,6 +8492,47 @@
   ]
  },
  {
+  "key": "Official index: down {pct}% in 3 months (to {when}).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "pct": "-c"
+  }
+ },
+ {
+  "key": "Official index: steady over 3 months ({pct}%, to {when}).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "pct": "`${c >= 0 ? \"+\" : \"\"}${c}`"
+  }
+ },
+ {
+  "key": "Official index: up {pct}% in 3 months (to {when}).",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "pct": "c"
+  }
+ },
+ {
+  "key": "Official warning",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
   "key": "ON RECORD",
   "origin": "app",
   "kind": "label",
@@ -7017,6 +8552,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "One decision is waiting on you",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -7050,6 +8593,14 @@
   ]
  },
  {
+  "key": "One thing for today",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "One total is fine. Add payments separately if you have the dates.",
   "origin": "app",
   "kind": "sentence",
@@ -7059,6 +8610,39 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Only {n} daily log this week",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "1"
+  }
+ },
+ {
+  "key": "Only {n} daily logs this week",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "n": "recentLogs"
+  }
+ },
+ {
+  "key": "only {pct}% margin.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ],
+  "slots": {
+   "pct": "out.projected_margin_pct"
+  }
  },
  {
   "key": "only you see this",
@@ -7142,10 +8726,11 @@
  },
  {
   "key": "Open the site",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › catch up page"
+   "Projects › catch up page",
+   "today"
   ],
   "as": [
    "text on screen"
@@ -7355,6 +8940,14 @@
   }
  },
  {
+  "key": "Owner payment",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Owner payments",
   "origin": "app",
   "kind": "label",
@@ -7426,11 +9019,43 @@
   ]
  },
  {
+  "key": "paint",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Paint",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
+  "key": "Paint inside rooms instead",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Paint inside today",
   "origin": "server",
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Paint makers' instructions",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -7491,6 +9116,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Pay the team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -7584,6 +9217,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Permits & fees",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -7820,6 +9461,22 @@
   ]
  },
  {
+  "key": "plywood",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Plywood",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "POPULAR",
   "origin": "app",
   "kind": "label",
@@ -7906,6 +9563,14 @@
   ]
  },
  {
+  "key": "Pour early morning or after 4 pm",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Pour midday, cover overnight",
   "origin": "server",
   "kind": "label",
@@ -7926,6 +9591,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -8003,6 +9669,22 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Prices are easing — buy as you need it.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ]
+ },
+ {
+  "key": "Prices are rising — buy what your next stage needs now.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
   ]
  },
  {
@@ -8308,11 +9990,35 @@
   }
  },
  {
+  "key": "Rain {when} — cover fresh brickwork",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Rain {when} — cover fresh plaster",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Rain chance",
   "origin": "server",
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Rain likely {when} — hold exterior painting",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -8542,6 +10248,14 @@
   ]
  },
  {
+  "key": "Record payments and bills to see the cash position",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "Recorded. No wage rate set for: {x}",
   "origin": "app",
   "kind": "sentence",
@@ -8708,6 +10422,14 @@
   ]
  },
  {
+  "key": "Reschedule or close out the overdue milestones",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ]
+ },
+ {
   "key": "Resend code",
   "origin": "app",
   "kind": "label",
@@ -8774,6 +10496,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Review committed costs before approving more spend",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -8911,6 +10641,22 @@
   ]
  },
  {
+  "key": "sand",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Sand",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "Sand — per brass",
   "origin": "app",
   "kind": "label",
@@ -8938,6 +10684,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Saturday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -9099,6 +10853,30 @@
   ]
  },
  {
+  "key": "See the plan",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
+  "key": "See the weeks ahead",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
+  "key": "See where it goes",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "See whether you can pour, lay bricks or paint — today and for the next 10 days.",
   "origin": "app",
   "kind": "sentence",
@@ -9161,6 +10939,14 @@
   ]
  },
  {
+  "key": "Send reminder",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "Send the owner a progress report",
   "origin": "server",
   "kind": "sentence",
@@ -9213,6 +10999,16 @@
   ]
  },
  {
+  "key": "Sep",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "forecast",
+   "prices",
+   "today"
+  ]
+ },
+ {
   "key": "Service Radius (km)",
   "origin": "app",
   "kind": "label",
@@ -9221,6 +11017,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Set a budget so overruns can be caught early",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
   ]
  },
  {
@@ -9308,6 +11112,14 @@
   ]
  },
  {
+  "key": "Shade the aggregate and use cool water",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Shape",
   "origin": "app",
   "kind": "label",
@@ -9354,11 +11166,27 @@
   ]
  },
  {
+  "key": "Shelter in a building — not under trees or tin sheds",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
   "key": "Shelter in a building, not under trees or tin sheds",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Shore trenches deeper than 1.5 m",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -9417,6 +11245,14 @@
   ]
  },
  {
+  "key": "Site cash spending (recent pace)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Site diary",
   "origin": "app",
   "kind": "label",
@@ -9437,6 +11273,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Site expenses",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -9697,6 +11541,17 @@
   ]
  },
  {
+  "key": "Spent {amount} more than received, and owe more than is owed",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "intelligence"
+  ],
+  "slots": {
+   "amount": "rs(-net)"
+  }
+ },
+ {
   "key": "Spent on this site so far",
   "origin": "app",
   "kind": "sentence",
@@ -9754,6 +11609,14 @@
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "stage",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -9922,6 +11785,14 @@
   ]
  },
  {
+  "key": "Start curing as soon as the surface is finished and keep it wet",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Start curing log",
   "origin": "app",
   "kind": "label",
@@ -9945,6 +11816,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -10004,6 +11876,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "steel",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Steel",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
   ]
  },
  {
@@ -10101,6 +11989,14 @@
   ]
  },
  {
+  "key": "Stop all work at height and lifting",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
   "key": "Stop asking",
   "origin": "app",
   "kind": "label",
@@ -10114,6 +12010,14 @@
   "kind": "sentence",
   "where": [
    "workflow card"
+  ]
+ },
+ {
+  "key": "Stop excavation and work near cut slopes",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
   ]
  },
  {
@@ -10137,6 +12041,7 @@
   "origin": "server",
   "kind": "label",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -10149,6 +12054,14 @@
   ]
  },
  {
+  "key": "Stop work at height and on metal scaffolding",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
   "key": "Stop work at height and on metal scaffolding when it thunders",
   "origin": "server",
   "kind": "sentence",
@@ -10157,11 +12070,43 @@
   ]
  },
  {
+  "key": "Stop work on scaffolding and roofs in the gusts",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Store cement and tools under cover; keep the team off site at the peak",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Store cement and tools under cover; keep the team off site until it passes",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
+  "key": "Strong wind makes work at height and loose material dangerous.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
+  "key": "Subcontractors",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
   ]
  },
  {
@@ -10218,6 +12163,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Sunday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -10398,6 +12351,14 @@
   ]
  },
  {
+  "key": "The biggest payment within reach",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "The book says {x}. Count what is actually in hand.",
   "origin": "app",
   "kind": "sentence",
@@ -10559,6 +12520,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "the site cost {cost} against {revenue}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
+  "key": "the site cost {cost} against {revenue} (before GST)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
   ]
  },
  {
@@ -10758,6 +12735,14 @@
   ]
  },
  {
+  "key": "Thursday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Tick at least two sites.",
   "origin": "app",
   "kind": "sentence",
@@ -10784,6 +12769,8 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
+   "siteWeather",
    "workWeather"
   ]
  },
@@ -10818,6 +12805,22 @@
   ]
  },
  {
+  "key": "tiles",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "insights"
+  ]
+ },
+ {
+  "key": "Tiles",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "Tiles per box",
   "origin": "app",
   "kind": "label",
@@ -10845,6 +12848,14 @@
   ]
  },
  {
+  "key": "Tmrw",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "work weather"
+  ]
+ },
+ {
   "key": "To,",
   "origin": "app",
   "kind": "label",
@@ -10861,7 +12872,16 @@
   "kind": "label",
   "where": [
    "project workflow",
+   "siteWeather",
    "workWeather"
+  ]
+ },
+ {
+  "key": "Today",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "work weather"
   ]
  },
  {
@@ -10875,7 +12895,7 @@
    "text on screen"
   ],
   "slots": {
-   "x": "(act?['noun'] ?? 'site work').toString().toUpperCase()"
+   "x": "(act?['name'] ?? act?['noun'] ?? 'site work').toString().toU"
   }
  },
  {
@@ -10908,6 +12928,7 @@
   "origin": "server",
   "kind": "label",
   "where": [
+   "siteWeather",
    "workWeather"
   ]
  },
@@ -10925,6 +12946,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Too early to project at {progress}% done — make an estimate the budget to track the margin from day one.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
   ]
  },
  {
@@ -11021,6 +13050,22 @@
   ]
  },
  {
+  "key": "Transport",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
+  "key": "Transport, fees & extras",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "Tread depth",
   "origin": "app",
   "kind": "label",
@@ -11051,6 +13096,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Tuesday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -11167,6 +13220,7 @@
   "origin": "server",
   "kind": "label",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -11404,6 +13458,22 @@
   ]
  },
  {
+  "key": "Wages earned, not paid",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ]
+ },
+ {
+  "key": "Wages for the week (recent pace)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "forecast"
+  ]
+ },
+ {
   "key": "Waist slab thickness",
   "origin": "app",
   "kind": "label",
@@ -11494,6 +13564,22 @@
   ]
  },
  {
+  "key": "Watch for cracks in the slope above the site",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "officialAlerts"
+  ]
+ },
+ {
+  "key": "Water and shade for the team; rest breaks",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Water hardness",
   "origin": "app",
   "kind": "label",
@@ -11509,6 +13595,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -11559,6 +13646,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Wednesday",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "siteWeather"
   ]
  },
  {
@@ -11713,10 +13808,11 @@
  },
  {
   "key": "What to do",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Finance › cashflow page"
+   "Finance › cashflow page",
+   "today"
   ],
   "as": [
    "text on screen"
@@ -12034,6 +14130,14 @@
   ]
  },
  {
+  "key": "Wholesale Price Index, Office of Economic Adviser, Ministry of Commerce & Industry (base 2022-23 = 100)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "Width",
   "origin": "app",
   "kind": "label",
@@ -12088,6 +14192,14 @@
   ]
  },
  {
+  "key": "With PPC / blended cement, cure at least 10 days",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "siteWeather"
+  ]
+ },
+ {
   "key": "Worded by AI from these figures only — a sentence with any other amount is removed.",
   "origin": "app",
   "kind": "sentence",
@@ -12103,6 +14215,7 @@
   "origin": "server",
   "kind": "sentence",
   "where": [
+   "officialAlerts",
    "workWeather"
   ]
  },
@@ -12264,6 +14377,63 @@
   }
  },
  {
+  "key": "You pay {pct}% over the going rate for {material}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "pct": "m.gap_pct",
+   "material": "lang === \"en\" ? m.name.toLowerCase() : m.name"
+  }
+ },
+ {
+  "key": "You pay {rate}/{unit} — {pct}% over {near}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "rate": "rs(m.yours.rate)",
+   "unit": "m.yours.unit",
+   "pct": "gap"
+  }
+ },
+ {
+  "key": "You pay {rate}/{unit} — {pct}% under {near}. Your supplier is doing well.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ],
+  "slots": {
+   "rate": "rs(m.yours.rate)",
+   "unit": "m.yours.unit",
+   "pct": "-gap"
+  }
+ },
+ {
+  "key": "You pay a mason {amount} a day.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "amount": "rupees(mason.day_rate.value)"
+  }
+ },
+ {
+  "key": "You pay about what {near} pay.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "You're told the moment there's a site update.",
   "origin": "server",
   "kind": "sentence",
@@ -12376,6 +14546,22 @@
   ]
  },
  {
+  "key": "your estimate puts the cost at {cost} against {revenue}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
+  "key": "your estimate puts the cost at {cost} against {revenue} (before GST)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "profit"
+  ]
+ },
+ {
   "key": "Your first site",
   "origin": "app",
   "kind": "label",
@@ -12447,6 +14633,14 @@
   ]
  },
  {
+  "key": "your own bills",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "prices"
+  ]
+ },
+ {
   "key": "your own records",
   "origin": "app",
   "kind": "label",
@@ -12494,6 +14688,17 @@
   "as": [
    "line under a title"
   ]
+ },
+ {
+  "key": "Your sites cost {amount} a sq ft, all in.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "amount": "rupees(all.value)"
+  }
  },
  {
   "key": "Your suppliers",

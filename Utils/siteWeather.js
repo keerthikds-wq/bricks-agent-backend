@@ -18,6 +18,8 @@
  *   NDMA heat-wave guidelines — avoid strenuous outdoor work 12 noon–3 pm
  */
 
+const { t: tr, L } = require("./i18n");
+
 const STAGE = [
     { kind: "earthwork", re: /excavat|earth|footing|foundation|plinth/i },
     { kind: "concrete", re: /structure|slab|column|beam|roof|concrete|rcc|foundation|footing|plinth/i },
@@ -60,109 +62,121 @@ function stillCuring(project, now) {
     return days >= 0 && days < 14 ? { name: done.name, days } : null;
 }
 
-const dayName = (d, today) => {
-    if (d === today) return "today";
-    const t = new Date(`${today}T00:00:00Z`).getTime(), x = new Date(`${d}T00:00:00Z`).getTime();
-    if (x - t === DAY) return "tomorrow";
-    return new Date(x).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
+const DAY_EN = [L("Sunday"), L("Monday"), L("Tuesday"), L("Wednesday"), L("Thursday"), L("Friday"), L("Saturday")];
+const dayName = (d, today, T) => {
+    if (d === today) return T("today");
+    const a = new Date(`${today}T00:00:00Z`).getTime(), x = new Date(`${d}T00:00:00Z`).getTime();
+    if (x - a === DAY) return T("tomorrow");
+    return T(DAY_EN[new Date(x).getUTCDay()]);
 };
-const hours = (hs, span = 3) => {
-    if (!hs.length) return "";
+// "mostly 9 am–6 pm" — the wet hours, or null
+const wetHours = (hs, span = 3) => {
+    if (!hs || !hs.length) return null;
     const lo = Math.min(...hs), hi = Math.max(...hs) + span;
     const f = (h) => `${((h + 11) % 12) + 1} ${h < 12 || h === 24 ? "am" : "pm"}`;
-    return `, mostly ${f(lo)}–${f(Math.min(hi, 24))}`;
+    return { from: f(lo), to: f(Math.min(hi, 24)) };
+};
+// the same sentence with or without the wet hours — two whole patterns, never a glued tail
+const withHours = (T, plain, mostly, d, vars) => {
+    const h = wetHours(d.wet_hours, d.span);
+    return h ? T(mostly, { ...vars, ...h }) : T(plain, vars);
 };
 
 /**
  * @param project   the site (phases, name)
  * @param forecast  Utils/weather forecastFor(...)
+ * @param opts      { now, lang }
  * @returns { stage, curing, alerts: [{ kind, tone, day, when, title, why, do: [], standard }] }
  */
-function alertsFor(project, forecast, { now = Date.now() } = {}) {
+function alertsFor(project, forecast, { now = Date.now(), lang = "en" } = {}) {
     if (!forecast || !forecast.days || !forecast.days.length) return { stage: null, curing: null, alerts: [] };
+    const T = (p, v) => tr(lang, p, v);
     const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
     const stage = currentStage(project);
     const kinds = new Set(stage ? stage.kinds : []);
     const curing = stillCuring(project, now);
     const pouring = kinds.has("concrete");
+    // a stage's own name, in the language where the stage is one of the defaults
+    const stageName = (n) => (lang === "en" ? n.toLowerCase() : T(n));
     const alerts = [];
     // the next three days are actionable; beyond that a 3-hour forecast is a guess
     const days = forecast.days.filter((d) => d.date >= today).slice(0, 3);
 
     for (const d of days) {
-        const when = dayName(d.date, today);
+        const when = dayName(d.date, today, T);
         const wet = d.rain_mm >= HEAVY_MM || (d.pop >= RAIN_POP && d.rain_mm >= 5);
+        const rainVars = { mm: d.rain_mm, pop: d.pop };
 
         if (wet && pouring) {
             alerts.push({
                 kind: "rain", tone: "bad", day: d.date, when, sev: d.rain_mm,
-                title: `Heavy rain ${when} — don't pour ${stage.name.toLowerCase()} concrete then`,
-                why: `${d.rain_mm} mm of rain forecast, ${d.pop}% chance${hours(d.wet_hours, d.span)}.`,
-                do: ["Move the pour to a dry day, or finish well before the rain", "Keep tarpaulins / polythene on site to cover fresh concrete", "Never add water to the mix to keep it workable"],
-                standard: "Good site practice — rain on fresh concrete washes out cement and weakens the surface",
+                title: T("Heavy rain {when} — don't pour {stage} concrete then", { when, stage: stageName(stage.name) }),
+                why: withHours(T, "{mm} mm of rain forecast, {pop}% chance.", "{mm} mm of rain forecast, {pop}% chance, mostly {from}–{to}.", d, rainVars),
+                do: [T("Move the pour to a dry day, or finish well before the rain"), T("Keep tarpaulins / polythene on site to cover fresh concrete"), T("Never add water to the mix to keep it workable")],
+                standard: T("Good site practice — rain on fresh concrete washes out cement and weakens the surface"),
             });
         } else if (wet && kinds.has("earthwork")) {
             alerts.push({
                 kind: "rain", tone: "warn", day: d.date, when, sev: d.rain_mm,
-                title: `Heavy rain ${when} — protect open trenches`,
-                why: `${d.rain_mm} mm forecast, ${d.pop}% chance${hours(d.wet_hours, d.span)}.`,
-                do: ["Don't leave excavations open; pump out water", "Keep spoil heaps back from the trench edge", "Shore trenches deeper than 1.5 m"],
-                standard: "IS 3764:1992 — safety code for excavation work",
+                title: T("Heavy rain {when} — protect open trenches", { when }),
+                why: withHours(T, "{mm} mm forecast, {pop}% chance.", "{mm} mm forecast, {pop}% chance, mostly {from}–{to}.", d, rainVars),
+                do: [T("Don't leave excavations open; pump out water"), T("Keep spoil heaps back from the trench edge"), T("Shore trenches deeper than 1.5 m")],
+                standard: T("IS 3764:1992 — safety code for excavation work"),
             });
         } else if (wet && (kinds.has("masonry") || kinds.has("plaster"))) {
             alerts.push({
                 kind: "rain", tone: "warn", day: d.date, when, sev: d.rain_mm,
-                title: `Rain ${when} — cover fresh ${kinds.has("plaster") ? "plaster" : "brickwork"}`,
-                why: `${d.rain_mm} mm forecast, ${d.pop}% chance${hours(d.wet_hours, d.span)}.`,
-                do: ["Cover the top of new walls before you leave", "Keep cement bags off the floor and under cover"],
-                standard: "Good site practice",
+                title: kinds.has("plaster") ? T("Rain {when} — cover fresh plaster", { when }) : T("Rain {when} — cover fresh brickwork", { when }),
+                why: withHours(T, "{mm} mm forecast, {pop}% chance.", "{mm} mm forecast, {pop}% chance, mostly {from}–{to}.", d, rainVars),
+                do: [T("Cover the top of new walls before you leave"), T("Keep cement bags off the floor and under cover")],
+                standard: T("Good site practice"),
             });
         } else if ((d.pop >= 60 || d.rain_mm >= 2) && kinds.has("finishing")) {
             alerts.push({
                 kind: "rain", tone: "warn", day: d.date, when, sev: d.pop,
-                title: `Rain likely ${when} — hold exterior painting`,
-                why: `${d.pop}% chance of rain${hours(d.wet_hours, d.span)}.`,
-                do: ["Paint inside rooms instead", "Exterior paint needs a dry surface and a few dry hours after"],
-                standard: "Paint makers' instructions",
+                title: T("Rain likely {when} — hold exterior painting", { when }),
+                why: withHours(T, "{pop}% chance of rain.", "{pop}% chance of rain, mostly {from}–{to}.", d, rainVars),
+                do: [T("Paint inside rooms instead"), T("Exterior paint needs a dry surface and a few dry hours after")],
+                standard: T("Paint makers' instructions"),
             });
         }
 
         if (d.max >= HOT) {
             alerts.push({
                 kind: "heat", tone: pouring ? "bad" : "warn", day: d.date, when, sev: d.max,
-                title: pouring ? `${d.max}°C ${when} — hot-weather concreting` : `${d.max}°C ${when} — heat on site`,
-                why: pouring ? "Above 40 °C concrete sets too fast and cracks as it dries." : "Heat stress is a real risk for the team.",
+                title: pouring ? T("{t}°C {when} — hot-weather concreting", { t: d.max, when }) : T("{t}°C {when} — heat on site", { t: d.max, when }),
+                why: pouring ? T("Above 40 °C concrete sets too fast and cracks as it dries.") : T("Heat stress is a real risk for the team."),
                 do: [
-                    ...(pouring ? ["Pour early morning or after 4 pm", "Shade the aggregate and use cool water", "Start curing as soon as the surface is finished and keep it wet"] : []),
-                    "Heavy work before 12 noon or after 3 pm", "Water and shade for the team; rest breaks",
+                    ...(pouring ? [T("Pour early morning or after 4 pm"), T("Shade the aggregate and use cool water"), T("Start curing as soon as the surface is finished and keep it wet")] : []),
+                    T("Heavy work before 12 noon or after 3 pm"), T("Water and shade for the team; rest breaks"),
                 ],
-                standard: pouring ? "IS 7861 (Part 1) — hot weather concreting; NDMA heat-wave guidelines" : "NDMA heat-wave guidelines",
+                standard: pouring ? T("IS 7861 (Part 1) — hot weather concreting; NDMA heat-wave guidelines") : T("NDMA heat-wave guidelines"),
             });
         }
         if (d.min <= COLD && (pouring || curing)) {
             alerts.push({
                 kind: "cold", tone: "warn", day: d.date, when, sev: -d.min,
-                title: `${d.min}°C ${when} — protect fresh concrete from cold`,
-                why: "Near freezing, concrete gains strength very slowly and can be damaged.",
-                do: ["Don't pour on frozen ground", "Cover fresh concrete overnight", "Allow longer before removing shuttering"],
-                standard: "IS 7861 (Part 2) — cold weather concreting",
+                title: T("{t}°C {when} — protect fresh concrete from cold", { t: d.min, when }),
+                why: T("Near freezing, concrete gains strength very slowly and can be damaged."),
+                do: [T("Don't pour on frozen ground"), T("Cover fresh concrete overnight"), T("Allow longer before removing shuttering")],
+                standard: T("IS 7861 (Part 2) — cold weather concreting"),
             });
         } else if (d.min <= 4 && (kinds.has("masonry") || kinds.has("plaster"))) {
             alerts.push({
                 kind: "cold", tone: "warn", day: d.date, when, sev: -d.min,
-                title: `${d.min}°C ${when} — protect fresh mortar from frost`,
-                why: "Mortar and plaster that freeze before they set crumble and lose their bond.",
-                do: ["Lay bricks and plaster only after it warms up, mid-morning to afternoon", "Cover the day's work before evening", "Don't use frozen sand or water in the mix"],
-                standard: "Good site practice in cold weather",
+                title: T("{t}°C {when} — protect fresh mortar from frost", { t: d.min, when }),
+                why: T("Mortar and plaster that freeze before they set crumble and lose their bond."),
+                do: [T("Lay bricks and plaster only after it warms up, mid-morning to afternoon"), T("Cover the day's work before evening"), T("Don't use frozen sand or water in the mix")],
+                standard: T("Good site practice in cold weather"),
             });
         }
         if (d.gust_kmh >= GUST_WARN) {
             alerts.push({
                 kind: "wind", tone: d.gust_kmh >= GUST_STOP ? "bad" : "warn", day: d.date, when, sev: d.gust_kmh,
-                title: `Gusts up to ${d.gust_kmh} km/h ${when}`,
-                why: "Strong wind makes work at height and loose material dangerous.",
-                do: ["Stop work on scaffolding and roofs in the gusts", "Tie down sheets, shuttering and loose material", "No lifting of long or flat loads"],
-                standard: "Good site practice for work at height",
+                title: T("Gusts up to {g} km/h {when}", { g: d.gust_kmh, when }),
+                why: T("Strong wind makes work at height and loose material dangerous."),
+                do: [T("Stop work on scaffolding and roofs in the gusts"), T("Tie down sheets, shuttering and loose material"), T("No lifting of long or flat loads")],
+                standard: T("Good site practice for work at height"),
             });
         }
     }
@@ -176,12 +190,12 @@ function alertsFor(project, forecast, { now = Date.now() } = {}) {
         if (curing.days < need) {
             alerts.push({
                 kind: "curing", tone: hotDry || freezing ? "warn" : "info", day: today, when: "now",
-                title: `Keep curing ${curing.name.toLowerCase()} — day ${curing.days + 1} of at least ${need}`,
-                why: freezing ? "Freezing nights ahead: water curing would freeze on the concrete." : hotDry ? "Hot, dry days ahead dry concrete out fast." : "Concrete gains its strength while it is kept wet.",
+                title: T("Keep curing {stage} — day {d} of at least {need}", { stage: stageName(curing.name), d: curing.days + 1, need }),
+                why: freezing ? T("Freezing nights ahead: water curing would freeze on the concrete.") : hotDry ? T("Hot, dry days ahead dry concrete out fast.") : T("Concrete gains its strength while it is kept wet."),
                 do: freezing
-                    ? ["Don't pond or spray water while it can freeze — use a curing compound", "Cover with tarpaulin and insulation (hessian, straw mats) to keep its heat in", "Keep the cover on longer — it gains strength slowly in the cold"]
-                    : ["Keep it continuously wet: ponding on slabs, wet hessian on columns and beams", "With PPC / blended cement, cure at least 10 days"],
-                standard: "IS 456:2000 cl. 13.5.1 — at least 7 days (OPC); 10 days with blended cement or in hot, dry weather",
+                    ? [T("Don't pond or spray water while it can freeze — use a curing compound"), T("Cover with tarpaulin and insulation (hessian, straw mats) to keep its heat in"), T("Keep the cover on longer — it gains strength slowly in the cold")]
+                    : [T("Keep it continuously wet: ponding on slabs, wet hessian on columns and beams"), T("With PPC / blended cement, cure at least 10 days")],
+                standard: T("IS 456:2000 cl. 13.5.1 — at least 7 days (OPC); 10 days with blended cement or in hot, dry weather"),
             });
         }
     }
@@ -202,8 +216,8 @@ function alertsFor(project, forecast, { now = Date.now() } = {}) {
     }
     for (const m of merged) {
         if (m.also && m.also.length) {
-            const list = m.also.length === 1 ? m.also[0] : `${m.also.slice(0, -1).join(", ")} and ${m.also[m.also.length - 1]}`;
-            m.why = `${m.why} Also ${list}.`;
+            const list = m.also.length === 1 ? m.also[0] : T("{list} and {last}", { list: m.also.slice(0, -1).join(", "), last: m.also[m.also.length - 1] });
+            m.why = T("{why} Also {days}.", { why: m.why, days: list });
         }
         delete m.also; delete m.sev;
     }

@@ -17,6 +17,14 @@ const Project = require("../Model/Project");
 const ProjectNotification = require("../Model/ProjectNotification");
 const { todayFor, morningLine, istMidnight } = require("./today");
 const { notifyUsers } = require("./projectNotify");
+const User = require("../Model/User");
+const { t: tr } = require("./i18n");
+
+// each builder's saved language — pushes go out in it
+async function languagesOf(ids) {
+    const users = await User.find({ _id: { $in: ids } }).select("language").lean().catch(() => []);
+    return new Map(users.map((u) => [String(u._id), u.language || "en"]));
+}
 
 const ROUTE = "/today";
 const HOUR_IST = 8;
@@ -33,7 +41,8 @@ async function morningRun({ now = Date.now(), force = false } = {}) {
         if (!b) continue;
         if (await ProjectNotification.exists({ user_id: b, route: ROUTE, createdAt: { $gte: since } })) { already++; continue; }
         try {
-            const line = morningLine(await todayFor(b, { now }));
+            const lang = (await languagesOf([b])).get(String(b)) || "en";
+            const line = morningLine(await todayFor(b, { now, lang }), lang);
             if (!line) { quiet++; continue; }
             await notifyUsers([b], { title: line.title, body: line.body, kind: "info", route: ROUTE });
             sent++;
@@ -73,34 +82,41 @@ async function weatherRun({ now = Date.now(), force = false } = {}) {
     const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
     const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id phases pincode location address").lean();
     let official = 0, daily = 0;
+    const langs = await languagesOf([...new Set(sites.map((p) => String(p.builder_id)).filter(Boolean))]);
     const worst = new Map();   // builder → the worst routine problem across their sites
     for (const p of sites) {
         if (!p.builder_id) continue;
         let w;
-        try { w = await siteWeather(p, { now }); } catch (e) { continue; }
+        const lang = langs.get(String(p.builder_id)) || "en";
+        try { w = await siteWeather(p, { now, lang }); } catch (e) { continue; }
         if (!w || !w.located) continue;
         // official warnings: at once, each once
         for (const o of (w.events || []).filter((e) => e.official && e.tone === "bad")) {
             const route = `/project/${p._id}?tab=feed&alert=${o.id}`;
             if (await ProjectNotification.exists({ user_id: p.builder_id, route })) continue;
-            await notifyUsers([p.builder_id], { projectId: p._id, title: `⚠ ${o.title} — ${p.name}`, body: o.do[0] || o.headline || "", kind: "warning", route });
+            await notifyUsers([p.builder_id], { projectId: p._id, title: `⚠ ${tr(lang, "{title} — {site}", { title: o.title, site: p.name })}`, body: o.do[0] || o.headline || "", kind: "warning", route });
             official++;
         }
         if (!(istHour >= 6 && istHour < 20) && !force) continue;
         // routine: the worst for today or tomorrow, kept per builder
         const ev = (w.events || []).find((e) => !e.official && e.tone === "bad" && (e.dates || []).some((d) => d === today || d === tomorrow));
         const al = (w.alerts || []).find((a) => a.tone === "bad" && (a.day === today || a.day === tomorrow));
-        const pick = ev ? { title: `${ev.title} ${ev.when}`, body: ev.do[0] } : al ? { title: al.title, body: al.do && al.do[0] ? al.do[0] : al.why } : null;
+        const pick = ev ? { title: tr(lang, "{title} {when}", { title: ev.title, when: ev.when }), body: ev.do[0] } : al ? { title: al.title, body: al.do && al.do[0] ? al.do[0] : al.why } : null;
         if (!pick) continue;
         const k = String(p.builder_id);
         const cur = worst.get(k);
-        if (!cur) worst.set(k, { ...pick, site: p, more: 0 });
+        if (!cur) worst.set(k, { ...pick, site: p, more: 0, lang });
         else cur.more++;
     }
     for (const [b, x] of worst) {
         const route = `/today?weather=${today}`;
         if (await ProjectNotification.exists({ user_id: b, route })) continue;   // one a day per account
-        await notifyUsers([b], { projectId: x.site._id, title: `${x.site.name}: ${x.title}`, body: `${x.body}${x.more ? ` · weather affects ${x.more} more site${x.more > 1 ? "s" : ""}` : ""}`, kind: "warning", route });
+        await notifyUsers([b], {
+            projectId: x.site._id,
+            title: tr(x.lang, "{site}: {what}", { site: x.site.name, what: x.title }),
+            body: !x.more ? x.body : tr(x.lang, x.more > 1 ? "{what} · weather affects {n} more sites" : "{what} · weather affects {n} more site", { what: x.body, n: x.more }),
+            kind: "warning", route,
+        });
         daily++;
     }
     return { sent: official + daily, official, daily, sites: sites.length };

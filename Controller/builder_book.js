@@ -126,7 +126,7 @@ exports.adopt = async (req, res) => {
 exports.insights = async (req, res) => {
     try {
         const { insightsFor } = require("../Utils/insights");
-        return ok(res, await insightsFor(req.project));
+        return ok(res, await insightsFor(req.project, { lang: require("../Utils/i18n").langOf(req) }));
     } catch (err) {
         console.error("insights error:", err);
         return fail(res, 500, "Server error");

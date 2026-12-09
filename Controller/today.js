@@ -9,6 +9,7 @@ const Project = require("../Model/Project");
 const { callerId } = require("../Middleware/projectAccess");
 const { todayFor } = require("../Utils/today");
 const { profitFor } = require("../Utils/profit");
+const { t: tr, L, langOf } = require("../Utils/i18n");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message) => res.status(s).json({ success: false, message });
@@ -20,7 +21,7 @@ exports.today = async (req, res) => {
         if (!(await Project.exists({ builder_id: me, is_delete: 0 }))) {
             return ok(res, { as_of: new Date().toISOString(), items: [], sites: [], facts: [], pulse: null, more: 0, builder: false });
         }
-        return ok(res, { ...(await todayFor(me)), builder: true });
+        return ok(res, { ...(await todayFor(me, { lang: langOf(req) })), builder: true });
     } catch (err) {
         console.error("today error:", err);
         return fail(res, 500, "Server error");
@@ -28,13 +29,14 @@ exports.today = async (req, res) => {
 };
 
 // where the money has gone, by kind of cost, biggest first
-const LABEL = { material_bill: 'Materials', labour_wage: 'Labour', subcontractor: 'Subcontractors', equipment_rent: 'Equipment', transport: 'Transport', permit_fee: 'Permits & fees', expense: 'Site expenses' };
+const LABEL = { material_bill: L('Materials'), labour_wage: L('Labour'), subcontractor: L('Subcontractors'), equipment_rent: L('Equipment'), transport: L('Transport'), permit_fee: L('Permits & fees'), expense: L('Site expenses') };
 
 /**
  * The adopted estimate, part by part, beside what each part has cost so far —
  * so the card can always show the breakup and the builder can open it to change it.
  */
-async function estimateAgainstSpend(pid, cats) {
+async function estimateAgainstSpend(pid, cats, lang = "en") {
+    const T = (x, v) => tr(lang, x, v);
     const AiArtifact = require('../Model/AiArtifact');
     const a = await AiArtifact.findOne({ project_id: pid, kind: 'cost_estimate', is_delete: 0, 'input.baseline': true })
         .sort({ createdAt: -1 }).select('input result.tiers result.basis createdAt').lean();
@@ -51,10 +53,10 @@ async function estimateAgainstSpend(pid, cats) {
         margin_pct: a.result.basis ? a.result.basis.margin_pct : null,
         adopted_at: a.input.adopted_at || a.createdAt,
         parts: [
-            { key: 'materials', label: 'Materials & finishing', plan_inr: (t.material_cost_inr || 0) + (t.finishing_cost_inr || 0), spent_inr: spent('material_bill') },
-            { key: 'labour', label: 'Labour', plan_inr: t.labour_cost_inr || 0, spent_inr: spent('labour_wage', 'subcontractor') },
-            { key: 'equipment', label: 'Equipment', plan_inr: t.equipment_cost_inr || 0, spent_inr: spent('equipment_rent') },
-            { key: 'other', label: 'Transport, fees & extras', plan_inr: t.contingency_inr || 0, spent_inr: spent('transport', 'permit_fee', 'expense') },
+            { key: 'materials', label: T('Materials & finishing'), plan_inr: (t.material_cost_inr || 0) + (t.finishing_cost_inr || 0), spent_inr: spent('material_bill') },
+            { key: 'labour', label: T('Labour'), plan_inr: t.labour_cost_inr || 0, spent_inr: spent('labour_wage', 'subcontractor') },
+            { key: 'equipment', label: T('Equipment'), plan_inr: t.equipment_cost_inr || 0, spent_inr: spent('equipment_rent') },
+            { key: 'other', label: T('Transport, fees & extras'), plan_inr: t.contingency_inr || 0, spent_inr: spent('transport', 'permit_fee', 'expense') },
         ],
     };
 }
@@ -63,15 +65,15 @@ exports.profit = async (req, res) => {
     try {
         const LedgerEntry = require('../Model/LedgerEntry');
         const [p, cats] = await Promise.all([
-            profitFor(req.project),
+            profitFor(req.project, null, { lang: langOf(req) }),
             LedgerEntry.aggregate([
                 { $match: { project_id: req.project._id, is_delete: 0, direction: 'out', status: { $in: ['pending', 'settled'] } } },
                 { $group: { _id: '$category', p: { $sum: '$amount_paise' } } },
             ]),
         ]);
         p.by_category = cats.filter((c) => c.p > 0).sort((a, b) => b.p - a.p)
-            .map((c) => ({ category: c._id, label: LABEL[c._id] || c._id, inr: Math.round(c.p / 100) }));
-        p.estimate = await estimateAgainstSpend(req.project._id, cats);
+            .map((c) => ({ category: c._id, label: LABEL[c._id] ? tr(langOf(req), LABEL[c._id]) : c._id, inr: Math.round(c.p / 100) }));
+        p.estimate = await estimateAgainstSpend(req.project._id, cats, langOf(req));
         return ok(res, p);
     } catch (err) {
         console.error("profit error:", err);

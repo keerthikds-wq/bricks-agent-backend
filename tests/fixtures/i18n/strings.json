@@ -1,6 +1,1 @@
-[
- {"key":"Where the site is","origin":"server","kind":"label"},
- {"key":"{n} photos","origin":"server","kind":"label"},
- {"key":"Add where the site is","origin":"server","kind":"label"},
- {"key":"Add supplier","origin":"app","kind":"label"}
-]
+[{"key":"Keep the slab wet for 7 days","kind":"sentence","where":["Inspections › curing"],"as":["text on screen"]},{"key":"Heading for a {amount} loss","kind":"sentence"},{"key":" towards ","kind":"fragment"},{"key":"Owed to you","kind":"label"},{"key":"Done already","kind":"label"}]

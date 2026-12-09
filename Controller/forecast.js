@@ -35,6 +35,8 @@ const DEFAULT_PHASE_DAYS = 30;
 
 const paise = (rupees) => money.toPaise(String(rupees ?? 0));
 const rs = (p) => money.formatRupees(p).replace(/\.00$/, "");
+const { t: tr, L, langOf } = require("../Utils/i18n");
+const MON = [L("Jan"), L("Feb"), L("Mar"), L("Apr"), L("May"), L("Jun"), L("Jul"), L("Aug"), L("Sep"), L("Oct"), L("Nov"), L("Dec")];
 
 /** Days a phase takes at this site, from the phases it has already completed. */
 function paceOf(project) {
@@ -85,7 +87,8 @@ function daysBetween(a, b) {
  * The balance counts both (plus any cash in hand the builder types), and the
  * insights say which layer a number came from.
  */
-async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHand = 0 } = {}) {
+async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHand = 0, lang = "en" } = {}) {
+    const T = (x, v) => tr(lang, x, v);
     const now = Date.now();
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const b = new mongoose.Types.ObjectId(String(builderId));
@@ -114,7 +117,7 @@ async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHan
     let wagesOwed = 0;
     for (const e of pending) {
         const dir = e.direction === "in" ? "in" : "out";
-        const item = { site: name.get(String(e.project_id)), what: dir === "in" ? e.description || "Owner payment" : e.party_name || e.description || "Bill" };
+        const item = { site: name.get(String(e.project_id)), what: dir === "in" ? e.description || T("Owner payment") : e.party_name || e.description || T("Bill") };
         if (e.category === "labour_wage" && !e.due_date) wagesOwed += e.amount_paise;
         if (!e.due_date) { unscheduled[`${dir}_paise`] += e.amount_paise; continue; }
         if (daysBetween(today, e.due_date) < 0) { overdue[dir].push({ ...item, amount_paise: e.amount_paise, due: e.due_date }); continue; }
@@ -129,7 +132,7 @@ async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHan
         if (!e) continue;
         const proj = projects.find((x) => String(x._id) === String(p.project_id));
         // asked for when the phase completes; owners pay about a week after
-        add("likely", "in", e + WEEK, paise(p.amount), { site: name.get(String(p.project_id)), what: p.stage_name || p.purpose, phase: proj?.phases?.[p.phase_index]?.name, sure: "if work keeps pace" });
+        add("likely", "in", e + WEEK, paise(p.amount), { site: name.get(String(p.project_id)), what: p.stage_name || p.purpose, phase: proj?.phases?.[p.phase_index]?.name, sure: T("if work keeps pace") });
     }
 
     // ── likely: wages and site cash at their recent pace (last 4 weeks) ──
@@ -143,10 +146,10 @@ async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHan
     for (const r of [...att, ...meas]) rate.set(String(r._id), (rate.get(String(r._id)) || 0) + r.p);
     for (const [pid, p] of rate) {
         const weekly = Math.round(p / 4);
-        for (let i = 0; i < weeks; i++) add("likely", "out", W[i].from.getTime() + 5 * DAY, weekly, { site: name.get(pid), what: "Wages for the week (recent pace)", sure: "expected" });
+        for (let i = 0; i < weeks; i++) add("likely", "out", W[i].from.getTime() + 5 * DAY, weekly, { site: name.get(pid), what: T("Wages for the week (recent pace)"), sure: T("expected") });
     }
     const cashWeekly = Math.round((cash[0]?.p || 0) / 4);
-    for (let i = 0; i < weeks; i++) add("likely", "out", W[i].from.getTime() + 3 * DAY, cashWeekly, { what: "Site cash spending (recent pace)", sure: "expected" });
+    for (let i = 0; i < weeks; i++) add("likely", "out", W[i].from.getTime() + 3 * DAY, cashWeekly, { what: T("Site cash spending (recent pace)"), sure: T("expected") });
 
     // ── running balances: firm alone, and firm + likely ──
     let firm = cashInHand, all = cashInHand;
@@ -159,15 +162,16 @@ async function buildForecast(builderId, { weeks = 8, projectId = null, cashInHan
         w.closing_paise = all;
     }
 
-    const day = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+    // "7 Dec": the month in the language
+    const day = (d) => { const x = new Date(new Date(d).getTime() + 5.5 * 3600e3); return `${x.getUTCDate()} ${T(MON[x.getUTCMonth()])}`; };
     const insights = [];
     const short = W.find((w) => w.closing_paise < 0);
-    if (short) insights.push({ kind: "short", week: short.week, text: `Counting likely wages and stage payments, the week of ${day(short.from)} ends about ${rs(-short.closing_paise)} down${cashInHand ? "" : " (before the cash you already have)"}.` });
+    if (short) insights.push({ kind: "short", week: short.week, text: cashInHand ? T("Counting likely wages and stage payments, the week of {date} ends about {amount} down.", { date: day(short.from), amount: rs(-short.closing_paise) }) : T("Counting likely wages and stage payments, the week of {date} ends about {amount} down (before the cash you already have).", { date: day(short.from), amount: rs(-short.closing_paise) }) });
     const lateIn = overdue.in.reduce((t, x) => t + x.amount_paise, 0);
-    if (lateIn) insights.push({ kind: "chase", text: `${rs(lateIn)} is overdue from owners — ${overdue.in.slice(0, 3).map((x) => `${x.what}${x.site ? ` (${x.site})` : ""}`).join(", ")}.` });
+    if (lateIn) insights.push({ kind: "chase", text: T("{amount} is overdue from owners — {list}.", { amount: rs(lateIn), list: overdue.in.slice(0, 3).map((x) => `${x.what}${x.site ? ` (${x.site})` : ""}`).join(", ") }) });
     const lever = W.flatMap((w) => w.in).filter((x) => x.sure === "if work keeps pace").sort((a, c) => c.amount_paise - a.amount_paise)[0];
-    if (lever) insights.push({ kind: "lever", text: `Finishing ${lever.phase || lever.what} at ${lever.site} brings ${rs(lever.amount_paise)} — the biggest payment within reach.` });
-    if (wagesOwed) insights.push({ kind: "wages", text: `${rs(wagesOwed)} of wages already earned isn't paid yet.` });
+    if (lever) insights.push({ kind: "lever", text: T("Finishing {stage} at {site} brings {amount} — the biggest payment within reach.", { stage: lever.phase || lever.what, site: lever.site, amount: rs(lever.amount_paise) }) });
+    if (wagesOwed) insights.push({ kind: "wages", text: T("{amount} of wages already earned isn't paid yet.", { amount: rs(wagesOwed) }) });
 
     return {
         weeks: W, cash_in_hand_paise: cashInHand, insights,
@@ -188,7 +192,7 @@ exports.forecast = async (req, res) => {
             try { cash = money.toPaise(String(req.query.cash_in_hand)); } catch (e) { return fail(res, 400, `cash_in_hand: ${e.message}`); }
         }
         if (req.query.project_id && !mongoose.isValidObjectId(req.query.project_id)) return fail(res, 400, "Unknown site");
-        const f = await buildForecast(uid(req), { weeks, projectId: req.query.project_id || null, cashInHand: cash });
+        const f = await buildForecast(uid(req), { weeks, projectId: req.query.project_id || null, cashInHand: cash, lang: langOf(req) });
 
         if (req.query.advice === "1" && aiProvider.configured()) {
             const facts = [

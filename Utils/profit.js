@@ -21,6 +21,7 @@
  *
  * Builder-only — the builder's margin is never shown to an owner.
  */
+const { t: tr } = require("./i18n");
 const LedgerEntry = require("../Model/LedgerEntry");
 const AiArtifact = require("../Model/AiArtifact");
 const { progressOf } = require("./builderBook");
@@ -41,7 +42,8 @@ const lakh = (v) => {
  * @param project  a Project (lean) with budget, progress, status
  * @param pre      optional preloaded { rows, baseline, quote } (for many sites at once)
  */
-async function profitFor(project, pre = null) {
+async function profitFor(project, pre = null, { lang = "en" } = {}) {
+    const T = (p, v) => tr(lang, p, v);
     const pid = project._id;
     const [rows, baseline, quote] = pre ? [pre.rows, pre.baseline, pre.quote] : await Promise.all([
         LedgerEntry.aggregate([
@@ -105,12 +107,12 @@ async function profitFor(project, pre = null) {
     };
 
     if (!contract) {
-        out.reason = "No contract value yet — accept a quotation or make an estimate the budget to see the margin.";
+        out.reason = T("No contract value yet — accept a quotation or make an estimate the budget to see the margin.");
         out.fix = "estimate";
         return out;
     }
     if (projected == null) {
-        out.reason = `Too early to project at ${progress}% done — make an estimate the budget to track the margin from day one.`;
+        out.reason = T("Too early to project at {progress}% done — make an estimate the budget to track the margin from day one.", { progress });
         out.fix = "estimate";
         return out;
     }
@@ -118,28 +120,32 @@ async function profitFor(project, pre = null) {
     out.projected_margin_inr = margin;
     out.projected_margin_pct = pctOf(margin, revenue);
 
+    // two whole clauses, never English pieces: how the cost is known, against the contract — then the verdict
+    const cv = { spent: lakh(spent), progress, cost: lakh(projected), revenue: lakh(revenue) };
     const how = basis === "pace"
-        ? `${lakh(spent)} spent at ${progress}% done — at this pace the site costs ${lakh(projected)}`
-        : basis === "final" ? `the site cost ${lakh(projected)}` : `your estimate puts the cost at ${lakh(projected)}`;
-    const vs = `against ${lakh(revenue)}${tax ? " (before GST)" : ""}`;
+        ? (tax ? T("{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue} (before GST)", cv) : T("{spent} spent at {progress}% done — at this pace the site costs {cost} against {revenue}", cv))
+        : basis === "final"
+            ? (tax ? T("the site cost {cost} against {revenue} (before GST)", cv) : T("the site cost {cost} against {revenue}", cv))
+            : (tax ? T("your estimate puts the cost at {cost} against {revenue} (before GST)", cv) : T("your estimate puts the cost at {cost} against {revenue}", cv));
+    const said = (verdict) => T("{how}: {verdict}", { how, verdict });
     if (margin < 0) {
         out.state = "bad";
-        out.reason = `${how} ${vs}: a ${lakh(-margin)} loss.`;
+        out.reason = said(T("a {loss} loss.", { loss: lakh(-margin) }));
     } else if (quotedPct != null && out.projected_margin_pct < quotedPct - SLIP_POINTS) {
         out.state = "warn";
-        out.reason = `${how} ${vs}: ${out.projected_margin_pct}% margin, you planned ${quotedPct}%.`;
+        out.reason = said(T("{pct}% margin, you planned {planned}%.", { pct: out.projected_margin_pct, planned: quotedPct }));
     } else if (quotedPct == null && out.projected_margin_pct < THIN_PCT) {
         out.state = "warn";
-        out.reason = `${how} ${vs}: only ${out.projected_margin_pct}% margin.`;
+        out.reason = said(T("only {pct}% margin.", { pct: out.projected_margin_pct }));
     } else {
         out.state = "good";
-        out.reason = `${how} ${vs}: ${out.projected_margin_pct}% margin${quotedPct != null ? `, you planned ${quotedPct}%` : ""}.`;
+        out.reason = said(quotedPct != null ? T("{pct}% margin, you planned {planned}%.", { pct: out.projected_margin_pct, planned: quotedPct }) : T("{pct}% margin.", { pct: out.projected_margin_pct }));
     }
     return out;
 }
 
 /** Every site of a builder at once — three queries, not three per site. */
-async function profitForSites(projects) {
+async function profitForSites(projects, { lang = "en" } = {}) {
     const ids = projects.map((p) => p._id);
     if (!ids.length) return [];
     const [rows, baselines, quotes] = await Promise.all([
@@ -155,7 +161,7 @@ async function profitForSites(projects) {
         rows: rows.filter((r) => String(r._id.pid) === String(p._id)).map((r) => ({ _id: { d: r._id.d, s: r._id.s }, p: r.p })),
         baseline: first(baselines, p._id),
         quote: first(quotes, p._id),
-    })));
+    }, { lang })));
 }
 
 module.exports = { profitFor, profitForSites, lakh, MIN_PROGRESS };

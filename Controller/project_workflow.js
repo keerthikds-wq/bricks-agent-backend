@@ -8,7 +8,7 @@ const RFQ             = require("../Model/RFQ");
 const VendorLink      = require("../Model/VendorLink");
 const AiArtifact      = require("../Model/AiArtifact");
 const SiteCheck       = require("../Model/SiteCheck");
-const { t, langOf }   = require("../Utils/i18n");
+const { t: tr, langOf }   = require("../Utils/i18n");
 
 const ok   = (res, data) => res.status(200).json({ success: true, data });
 const fail = (res, s, m) => res.status(s).json({ success: false, message: m });
@@ -106,7 +106,7 @@ async function factsFor(project) {
  * figures, names and dates are filled in after, so nothing is guessed at run time.
  */
 function stepsFor(project, f, now, lang = "en") {
-    const T = (p, v) => t(lang, p, v);
+    const T = (p, v) => tr(lang, p, v);
     const N = (n, one, many) => T(n === 1 ? one : many, { n });
     const ago = (d) => { const n = daysAgo(d, now); return n <= 0 ? T("today") : n === 1 ? T("yesterday") : T("{n} days ago", { n }); };
     const prior  = new Set((project.catch_up && project.catch_up.prior_stages) || []);
@@ -243,7 +243,7 @@ const ACTION = (pid, T) => ({
 
 /** The whole journey for one caller. */
 async function workflowFor(project, role, now = new Date(), lang = "en") {
-    const T = (p, v) => t(lang, p, v);
+    const T = (p, v) => tr(lang, p, v);
     const pid = project._id;
     const f = await factsFor(project);
     const stages = stepsFor(project, f, now, lang);

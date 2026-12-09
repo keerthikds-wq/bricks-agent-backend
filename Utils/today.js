@@ -21,6 +21,8 @@ const { profitForSites, lakh } = require("./profit");
 const { bookFor } = require("./builderBook");
 const { siteWeather } = require("../Controller/weather");
 const { pricesFor } = require("../Controller/prices");
+const { t: tr, L } = require("./i18n");
+const MON = [L("Jan"), L("Feb"), L("Mar"), L("Apr"), L("May"), L("Jun"), L("Jul"), L("Aug"), L("Sep"), L("Oct"), L("Nov"), L("Dec")];
 
 const DAY = 864e5;
 const MAX_ITEMS = 5;
@@ -38,7 +40,8 @@ const TONE = {
     weather: "bad", price: "warn",
 };
 
-const fmtDay = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+// "7 Dec", the month in the language
+const fmtDay = (d, T = (x) => x) => { const x = new Date(new Date(d).getTime() + 5.5 * 3600e3); return `${x.getUTCDate()} ${T(MON[x.getUTCMonth()])}`; };
 const istMidnight = (now = Date.now()) => {
     const ist = new Date(now + 5.5 * 3600e3);
     return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 5.5 * 3600e3);
@@ -67,7 +70,7 @@ const NEEDS = [
 const needsOf = (stageName) => (NEEDS.find(([re]) => re.test(stageName || "")) || [null, []])[1];
 
 /** Things worth knowing from the builder's own records — never the market sample. */
-function factsFrom(book, profits, dayIndex) {
+function factsFrom(book, profits, dayIndex, T = (x, v) => tr("en", x, v)) {
     const facts = [];
     if (book) {
         for (const m of Object.values(book.materials)) {
@@ -75,23 +78,23 @@ function factsFrom(book, profits, dayIndex) {
             const s = m.suppliers || [];
             if (s.length >= 2 && s[s.length - 1].rate > s[0].rate) {
                 const gap = Math.round(((s[s.length - 1].rate - s[0].rate) / s[s.length - 1].rate) * 100);
-                if (gap >= 3) facts.push({ kind: "supplier", text: `${s[0].name} is your cheapest for ${m.material} — ₹${s[0].rate}/${m.unit}, ${gap}% under ${s[s.length - 1].name}.`, source: "your bills", n: m.rate.n });
+                if (gap >= 3) facts.push({ kind: "supplier", text: T("{supplier} is your cheapest for {material} — ₹{rate}/{unit}, {pct}% under {other}.", { supplier: s[0].name, material: T(m.material), rate: s[0].rate, unit: m.unit, pct: gap, other: s[s.length - 1].name }), source: "your bills", n: m.rate.n });
             }
         }
         const stages = (book.stages || []).filter((x) => x.days && x.days.value != null).sort((a, b) => b.days.value - a.days.value);
-        if (stages[0]) facts.push({ kind: "stage", text: `${stages[0].phase} is your longest stage — ${stages[0].days.value} days, typically.`, source: "your sites", n: stages[0].days.n });
+        if (stages[0]) facts.push({ kind: "stage", text: T("{stage} is your longest stage — {days} days, typically.", { stage: T(stages[0].phase), days: stages[0].days.value }), source: "your sites", n: stages[0].days.n });
         const all = book.cost_per_sqft && book.cost_per_sqft.all_in;
-        if (all && all.value != null && all.source === "your sites") facts.push({ kind: "cost", text: `Your sites cost ${rupees(all.value)} a sq ft, all in.`, source: "your sites", n: all.n });
+        if (all && all.value != null && all.source === "your sites") facts.push({ kind: "cost", text: T("Your sites cost {amount} a sq ft, all in.", { amount: rupees(all.value) }), source: "your sites", n: all.n });
         const lab = book.cost_per_sqft && book.cost_per_sqft.labour;
         if (all && lab && all.value > 0 && lab.value != null && lab.source === "your sites" && all.source === "your sites") {
-            facts.push({ kind: "labour_share", text: `Labour is ${Math.round((lab.value / all.value) * 100)}% of what your sites cost.`, source: "your sites", n: lab.n });
+            facts.push({ kind: "labour_share", text: T("Labour is {pct}% of what your sites cost.", { pct: Math.round((lab.value / all.value) * 100) }), source: "your sites", n: lab.n });
         }
         const trades = (book.labour && book.labour.trades) || [];
         const mason = trades.find((t) => /mason/i.test(t.trade) && t.day_rate && t.day_rate.value != null);
-        if (mason) facts.push({ kind: "wage", text: `You pay a mason ${rupees(mason.day_rate.value)} a day.`, source: "your wage rates", n: mason.day_rate.n });
+        if (mason) facts.push({ kind: "wage", text: T("You pay a mason {amount} a day.", { amount: rupees(mason.day_rate.value) }), source: "your wage rates", n: mason.day_rate.n });
     }
     const ranked = profits.filter((p) => p.projected_margin_pct != null && p.state !== "unknown").sort((a, b) => b.projected_margin_pct - a.projected_margin_pct);
-    if (ranked.length >= 2 && ranked[0].projected_margin_pct > 0) facts.push({ kind: "best_site", text: `${ranked[0].name} is your best margin right now — ${ranked[0].projected_margin_pct}%.`, source: "your sites", n: ranked.length });
+    if (ranked.length >= 2 && ranked[0].projected_margin_pct > 0) facts.push({ kind: "best_site", text: T("{site} is your best margin right now — {pct}%.", { site: ranked[0].name, pct: ranked[0].projected_margin_pct }), source: "your sites", n: ranked.length });
     if (!facts.length) return [];
     // a different few each day, the same all day
     const start = dayIndex % facts.length;
@@ -102,7 +105,9 @@ function factsFrom(book, profits, dayIndex) {
  * @param builderId
  * @param opts.now   for tests
  */
-async function todayFor(builderId, { now = Date.now() } = {}) {
+async function todayFor(builderId, { now = Date.now(), lang = "en" } = {}) {
+    const T = (x, v) => tr(lang, x, v);
+    const day = (d) => fmtDay(d, T);
     const b = new mongoose.Types.ObjectId(String(builderId));
     const projects = await Project.find({ builder_id: b, is_delete: 0, status: { $in: ["planning", "active", "on_hold"] } })
         .select("name budget status progress phases start_date area_sqft floors builder_id client_name pincode location address").lean();
@@ -115,15 +120,15 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
     const byId = new Map(projects.map((p) => [String(p._id), p]));
 
     const [health, profits, forecast, payments, book, weather, prices] = await Promise.all([
-        Promise.all(projects.map((p) => healthFor(p, { builder: true }).catch(() => null))),
-        profitForSites(projects),
-        buildForecast(b, { weeks: 4 }).catch(() => null),
+        Promise.all(projects.map((p) => healthFor(p, { builder: true, lang }).catch(() => null))),
+        profitForSites(projects, { lang }),
+        buildForecast(b, { weeks: 4, lang }).catch(() => null),
         ProjectPayment.find({ project_id: { $in: ids }, is_delete: 0, status: { $in: ["scheduled", "pending"] } })
             .select("project_id status amount purpose stage_name phase_index due_date raised_at").lean(),
         bookFor(b).catch(() => null),
         // the weather at sites being worked on (quiet when no key is set)
-        Promise.all(projects.map((p) => (p.status === "active" ? siteWeather(p, { now }).catch(() => null) : null))),
-        pricesFor(b).catch(() => null),
+        Promise.all(projects.map((p) => (p.status === "active" ? siteWeather(p, { now, lang }).catch(() => null) : null))),
+        pricesFor(b, { lang }).catch(() => null),
     ]);
 
     const items = [];
@@ -135,9 +140,11 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         const late = Math.max(1, Math.round((midnight - istMidnight(new Date(p.due_date).getTime())) / DAY));
         items.push(item("overdue", {
             site: site(pr), amount: p.amount,
-            title: `${rupees(p.amount)} is ${late} day${late > 1 ? "s" : ""} late`,
-            why: `${p.stage_name || p.purpose} at ${pr.name} was due ${fmtDay(p.due_date)}${pr.client_name ? ` from ${pr.client_name}` : ""}.`,
-            action: { type: "remind", label: "Send reminder", project_id: String(pr._id), payment_id: String(p._id) },
+            title: late > 1 ? T("{amount} is {n} days late", { amount: rupees(p.amount), n: late }) : T("{amount} is {n} day late", { amount: rupees(p.amount), n: late }),
+            why: pr.client_name
+                ? T("{stage} at {site} was due {date} from {client}.", { stage: p.stage_name || p.purpose, site: pr.name, date: day(p.due_date), client: pr.client_name })
+                : T("{stage} at {site} was due {date}.", { stage: p.stage_name || p.purpose, site: pr.name, date: day(p.due_date) }),
+            action: { type: "remind", label: T("Send reminder"), project_id: String(pr._id), payment_id: String(p._id) },
         }));
         // later ones rank a little higher
         items[items.length - 1].score += Math.min(6, late / 5);
@@ -150,9 +157,11 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         if (!ph || ph.status !== "completed") continue;
         items.push(item("raise", {
             site: site(pr), amount: p.amount,
-            title: `Ask for ${rupees(p.amount)} — ${ph.name} is done`,
-            why: `${ph.name} at ${pr.name} was finished${ph.completed_at ? ` on ${fmtDay(ph.completed_at)}` : ""}; the ${p.stage_name || "stage"} payment hasn't been asked for.`,
-            action: { type: "raise", label: "Ask the owner", project_id: String(pr._id), payment_id: String(p._id) },
+            title: T("Ask for {amount} — {stage} is done", { amount: rupees(p.amount), stage: T(ph.name) }),
+            why: ph.completed_at
+                ? T("{stage} at {site} was finished on {date}; the {payment} payment hasn't been asked for.", { stage: T(ph.name), site: pr.name, date: day(ph.completed_at), payment: p.stage_name || T("stage") })
+                : T("{stage} at {site} was finished; the {payment} payment hasn't been asked for.", { stage: T(ph.name), site: pr.name, payment: p.stage_name || T("stage") }),
+            action: { type: "raise", label: T("Ask the owner"), project_id: String(pr._id), payment_id: String(p._id) },
         }));
     }
 
@@ -164,9 +173,9 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         marginFlagged.add(String(pf.project_id));
         items.push(item(pf.state === "bad" ? "loss" : "slip", {
             site: site(pr), amount: pf.state === "bad" ? -pf.projected_margin_inr : Math.max(0, (pf.revenue_inr || 0) * ((pf.quoted_margin_pct || 0) - (pf.projected_margin_pct || 0)) / 100),
-            title: pf.state === "bad" ? `${pr.name} is heading for a loss` : `${pr.name}'s margin is slipping`,
+            title: pf.state === "bad" ? T("{site} is heading for a loss", { site: pr.name }) : T("{site}'s margin is slipping", { site: pr.name }),
             why: pf.reason,
-            action: { type: "site_money", label: "See where it goes", project_id: String(pr._id) },
+            action: { type: "site_money", label: T("See where it goes"), project_id: String(pr._id) },
         }));
     }
 
@@ -183,8 +192,8 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
             const it = item(kind, {
                 site: site(pr),
                 title: r.action,
-                why: `${pr.name}: ${r.reason}.`.replace(/\.\.$/, "."),
-                action: { type: kind === "approvals" ? "approvals" : kind === "quiet" ? "site_log" : kind === "budget" ? "site_money" : "site_stages", label: "Open the site", project_id: String(pr._id) },
+                why: T("{site}: {reason}.", { site: pr.name, reason: r.reason }).replace(/\.\.$/, "."),
+                action: { type: kind === "approvals" ? "approvals" : kind === "quiet" ? "site_log" : kind === "budget" ? "site_money" : "site_stages", label: T("Open the site"), project_id: String(pr._id) },
             });
             if (r.state === "bad") it.score += 6;
             items.push(it);
@@ -203,20 +212,20 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         if (ev) {
             it = item("weather", {
                 site: site(pr), tone: "bad", tag: ev.official ? `official:${ev.id}` : `${ev.kind}:${(ev.dates || [""])[0]}`,
-                title: ev.official ? `${ev.title} — official warning` : `${ev.title} ${ev.when}`,
-                why: ev.official ? (ev.headline || ev.source) : `${ev.peak ? `${ev.peak}. ` : ""}${ev.why}.`,
+                title: ev.official ? T("{title} — official warning", { title: ev.title }) : T("{title} {when}", { title: ev.title, when: ev.when }),
+                why: ev.official ? (ev.headline || ev.source) : ev.peak ? T("{peak}. {why}.", { peak: ev.peak, why: ev.why }) : T("{why}.", { why: ev.why }),
                 detail: ev.do, standard: ev.source,
-                action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
+                action: { type: "site_weather", label: T("What to do"), project_id: String(pr._id) },
             });
             if (ev.official) it.score += 10;    // a warning from IMD outranks everything else on the list
         } else if (top) {
             it = item("weather", {
                 site: site(pr), tone: top.tone, tag: `${top.kind}:${top.day}`,
                 title: top.title, why: top.why, detail: top.do, standard: top.standard,
-                action: { type: "site_weather", label: "What to do", project_id: String(pr._id) },
+                action: { type: "site_weather", label: T("What to do"), project_id: String(pr._id) },
             });
             if (top.tone === "warn") it.score -= 30;     // a warning ranks with the schedule, not above late money
-            if (top.when === "today") it.score += 4;
+            if (top.day === new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10)) it.score += 4;
         }
         if (it) {
             // the day's work plan rides along: "Pour only 6–11 am"
@@ -234,10 +243,10 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
         for (const m of prices.materials) {
             if (m.gap_pct != null && m.gap_pct >= 8) {
                 const v = m.verdict.find((x) => x.tone === "warn" && x.action) || m.verdict[0];
-                items.push(item("price", { title: `You pay ${m.gap_pct}% over the going rate for ${m.name.toLowerCase()}`, why: v.text, detail: v.action ? [v.action] : null, tag: `gap:${m.material}`, action: { type: "prices", label: "Compare prices" } }));
+                items.push(item("price", { title: T("You pay {pct}% over the going rate for {material}", { pct: m.gap_pct, material: lang === "en" ? m.name.toLowerCase() : m.name }), why: v.text, detail: v.action ? [v.action] : null, tag: `gap:${m.material}`, action: { type: "prices", label: T("Compare prices") } }));
             } else if (m.trend && m.trend.signal === "rising" && m.trend.change_3m_pct >= 5 && stageNeeds.has(m.material)) {
-                const v = m.verdict.find((x) => /Official index/.test(x.text));
-                items.push(item("price", { title: `${m.name} prices are rising — buy for the next stage now`, why: v ? v.text : "", detail: v && v.action ? [v.action] : null, tag: `rise:${m.material}`, action: { type: "prices", label: "Compare prices" } }));
+                const v = m.verdict.find((x) => x.kind === "index");
+                items.push(item("price", { title: T("{material} prices are rising — buy for the next stage now", { material: m.name }), why: v ? v.text : "", detail: v && v.action ? [v.action] : null, tag: `rise:${m.material}`, action: { type: "prices", label: T("Compare prices") } }));
             }
         }
     }
@@ -245,9 +254,9 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
     // ── cash across all sites ──
     if (forecast) {
         for (const ins of forecast.insights || []) {
-            if (ins.kind === "short") items.push(item("short", { title: "Cash runs short soon", why: ins.text, action: { type: "forecast", label: "See the weeks ahead" } }));
-            if (ins.kind === "wages") items.push(item("wages", { title: "Wages earned, not paid", why: ins.text, action: { type: "labour", label: "Pay the team" } }));
-            if (ins.kind === "lever") items.push(item("lever", { title: "The biggest payment within reach", why: ins.text, action: { type: "forecast", label: "See the plan" } }));
+            if (ins.kind === "short") items.push(item("short", { title: T("Cash runs short soon"), why: ins.text, action: { type: "forecast", label: T("See the weeks ahead") } }));
+            if (ins.kind === "wages") items.push(item("wages", { title: T("Wages earned, not paid"), why: ins.text, action: { type: "labour", label: T("Pay the team") } }));
+            if (ins.kind === "lever") items.push(item("lever", { title: T("The biggest payment within reach"), why: ins.text, action: { type: "forecast", label: T("See the plan") } }));
         }
     }
 
@@ -294,19 +303,20 @@ async function todayFor(builderId, { now = Date.now() } = {}) {
                 margin: { state: pf.state, pct: pf.projected_margin_pct, inr: pf.projected_margin_inr, reason: pf.reason },
             };
         }),
-        facts: factsFrom(book, profits, dayIndex),
+        facts: factsFrom(book, profits, dayIndex, T),
     };
 }
 
 /** The push line for the morning: the most important thing, and how many more. */
-function morningLine(t) {
-    if (!t || !t.items.length) return null;
-    const n = t.items.length + (t.more || 0);
-    const urgent = t.items.filter((i) => i.tone === "bad" || i.tone === "money" || i.tone === "warn").length;
+function morningLine(brief, lang = "en") {
+    const T = (x, v) => tr(lang, x, v);
+    if (!brief || !brief.items.length) return null;
+    const n = brief.items.length + (brief.more || 0);
+    const urgent = brief.items.filter((i) => i.tone === "bad" || i.tone === "money" || i.tone === "warn").length;
     if (!urgent) return null;   // nothing worth waking a phone for
     return {
-        title: n === 1 ? "One thing for today" : `${Math.min(n, 9)} things across your sites today`,
-        body: `${t.items[0].title}${t.items[0].site ? ` · ${t.items[0].site.name}` : ""}`,
+        title: n === 1 ? T("One thing for today") : T("{n} things across your sites today", { n: Math.min(n, 9) }),
+        body: brief.items[0].site ? T("{what} · {site}", { what: brief.items[0].title, site: brief.items[0].site.name }) : brief.items[0].title,
     };
 }
 

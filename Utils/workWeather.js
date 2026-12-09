@@ -23,7 +23,7 @@
  * nothing is glued from English pieces, so Telugu can order it its own way.
  * Pass { lang } to workPlan; English is the default.
  */
-const { t, L } = require("./i18n");
+const { t: tr, L } = require("./i18n");
 
 // each activity's own whole lines — "Best days to " + "pour" can't be translated
 const ACTIVITIES = {
@@ -54,7 +54,7 @@ function activityOf(stageName) {
 }
 
 const v = (verdict, label, why) => ({ verdict, label, why });
-const EN = (p, vars) => t("en", p, vars);
+const EN = (p, vars) => tr("en", p, vars);
 
 /** One hour, for one activity. */
 function hourVerdict(act, h, T = EN) {
@@ -239,7 +239,7 @@ function forecastEvents(days, today, T = EN) {
  * @returns { activity, today, tomorrow, days, best_days, best_days_text, events }
  */
 function workPlan(stageName, forecast, { now = Date.now(), lang = "en" } = {}) {
-    const T = (p, vars) => t(lang, p, vars);
+    const T = (p, vars) => tr(lang, p, vars);
     const act = activityOf(stageName);
     const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
     const hours = (forecast.hours || forecast.slots || []).map((h) => ({ ...h, ...hourVerdict(act.key, h, T) }));

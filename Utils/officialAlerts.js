@@ -15,6 +15,7 @@
  * what has been stored. SACHET_FEED_URL / SACHET_BASE_URL override the hosts
  * for tests.
  */
+const { t: tr, L } = require("./i18n");
 const https = require("https");
 const http = require("http");
 const { model, Schema, models } = require("mongoose");
@@ -150,19 +151,20 @@ async function refreshOfficial({ states = [], now = Date.now(), force = false } 
 /** Advice for a warning, by what kind of event it is. */
 function adviceFor(event) {
     const e = String(event || "").toLowerCase();
-    if (/cyclon|depression|storm surge/.test(e)) return ["Stop all work at height and lifting", "Lower and tie scaffolding sheets, shuttering and loose roofing", "Store cement and tools under cover; keep the team off site until it passes"];
-    if (/thunder|lightning|squall/.test(e)) return ["Stop work at height and on metal scaffolding", "Shelter in a building — not under trees or tin sheds", "Unplug site machines"];
-    if (/heat/.test(e)) return ["Work 6–11 am and after 4 pm; rest in shade 12–3 pm", "Water, ORS and shade for the team", "Pour only early morning; cure at once"];
-    if (/cold|frost/.test(e)) return ["Cover fresh concrete overnight", "Start mortar and plaster work after it warms up"];
-    if (/flood|rain|cloudburst/.test(e)) return ["No pours or open excavations", "Move cement, steel and tools to high, covered ground", "Clear the site drains; keep a pump ready"];
-    if (/landslide|avalanche/.test(e)) return ["Stop excavation and work near cut slopes", "Keep the team and vehicles away from slopes", "Watch for cracks in the slope above the site"];
-    if (/fog/.test(e)) return ["No crane lifts or reversing without a banksman", "Lights on site vehicles; drive slowly to site"];
-    if (/wind|gale/.test(e)) return ["Stop work at height", "Tie down sheets, shuttering and loose material"];
-    return ["Follow the authority's instructions"];
+    if (/cyclon|depression|storm surge/.test(e)) return [L("Stop all work at height and lifting"), L("Lower and tie scaffolding sheets, shuttering and loose roofing"), L("Store cement and tools under cover; keep the team off site until it passes")];
+    if (/thunder|lightning|squall/.test(e)) return [L("Stop work at height and on metal scaffolding"), L("Shelter in a building — not under trees or tin sheds"), L("Unplug site machines")];
+    if (/heat/.test(e)) return [L("Work 6–11 am and after 4 pm; rest in shade 12–3 pm"), L("Water, ORS and shade for the team"), L("Pour only early morning; cure at once")];
+    if (/cold|frost/.test(e)) return [L("Cover fresh concrete overnight"), L("Start mortar and plaster work after it warms up")];
+    if (/flood|rain|cloudburst/.test(e)) return [L("No pours or open excavations"), L("Move cement, steel and tools to high, covered ground"), L("Clear the site drains; keep a pump ready")];
+    if (/landslide|avalanche/.test(e)) return [L("Stop excavation and work near cut slopes"), L("Keep the team and vehicles away from slopes"), L("Watch for cracks in the slope above the site")];
+    if (/fog/.test(e)) return [L("No crane lifts or reversing without a banksman"), L("Lights on site vehicles; drive slowly to site")];
+    if (/wind|gale/.test(e)) return [L("Stop work at height"), L("Tie down sheets, shuttering and loose material")];
+    return [L("Follow the authority's instructions")];
 }
 
 /** The official warnings in force at a point. */
-async function alertsAt(lat, lon, { now = Date.now() } = {}) {
+async function alertsAt(lat, lon, { now = Date.now(), lang = "en" } = {}) {
+    const T = (p, v) => tr(lang, p, v);
     if (lat == null || lon == null) return [];
     const at = new Date(now);
     const cands = await OfficialAlert.find({
@@ -175,13 +177,14 @@ async function alertsAt(lat, lon, { now = Date.now() } = {}) {
             id: a.identifier,
             kind: "official",
             tone: /extreme|severe/i.test(a.severity) ? "bad" : /moderate/i.test(a.severity) ? "warn" : "info",
-            title: a.event || "Official warning",
+            // the event name as the authority wrote it — translated where it is a known one
+            title: a.event ? T(a.event) : T("Official warning"),
             headline: a.headline,
             severity: a.severity, urgency: a.urgency, certainty: a.certainty,
             from: a.effective, until: a.expires,
-            do: adviceFor(a.event),
+            do: adviceFor(a.event).map((x) => T(x)),
             instruction: a.instruction && !/^please follow/i.test(a.instruction) ? a.instruction : null,
-            source: a.sender ? `${a.sender} (via NDMA SACHET)` : "IMD / NDMA SACHET",
+            source: a.sender ? T("{sender} (via NDMA SACHET)", { sender: a.sender }) : "IMD / NDMA SACHET",
             official: true,
         }))
         .sort((x, y) => ({ bad: 0, warn: 1, info: 2 }[x.tone] - { bad: 0, warn: 1, info: 2 }[y.tone]));
