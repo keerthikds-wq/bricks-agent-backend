@@ -48,7 +48,12 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "hi
 // A phone's 3× screen at full resolution, with soft shadows, is what made walking crawl:
 // start at a sensible density for the device, then let the frame rate decide (see quality()).
 const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
-let dpr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2);
+// Sharpness: a phone's screen is 2–3× dense. 1× (where a slow frame used to push it, for good)
+// smears every edge; 2× is crisp on any phone. Never below 1.5× on a dense screen.
+const DEVICE_DPR = window.devicePixelRatio || 1;
+const DPR_MAX = Math.min(DEVICE_DPR, 2);
+const DPR_MIN = Math.min(DEVICE_DPR, 1.5);
+let dpr = DPR_MAX;
 renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -100,6 +105,18 @@ const walkLight = new THREE.PointLight("#FFF1DD", 0, 34, 1.6);
 walkLight.position.set(0, 1.6, 3.2);
 camera.add(walkLight);
 scene.add(camera);
+// indoors only: daylight through the windows, from one fixed direction (no shadows — cheap)
+const daylight = new THREE.DirectionalLight("#FFF3E4", 0);
+daylight.position.set(0.55, 1, 0.3);
+scene.add(daylight, daylight.target);
+// where a tap-to-walk is taking you: a ring on the floor
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(0.55, 0.85, 40),
+  new THREE.MeshBasicMaterial({ color: "#C8643B", transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+marker.rotation.x = -Math.PI / 2;
+marker.renderOrder = 10;
+marker.visible = false;
+scene.add(marker);
 // every level you can walk: the storeys, then the terrace (reached by the last stair)
 let levels = [];
 const walker = new Walker(camera, renderer.domElement, $("stick"), () => levels);
@@ -135,6 +152,9 @@ function load(scn, opts = {}) {
     const saved = PALETTES.find((p) => p.id === (opts.palette || localStorage.getItem("bricks3d.palette")));
     setPalette((saved || PALETTES[0]).id, false);
     resize();
+    // build every shader now, not in the first frames (they were 1.7 s, and read as "slow phone")
+    try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
+    settleUntil = performance.now() + 2500;
     playIntro();
     post({ type: "ready", floors: S.floors.length });
     return { ok: true };
@@ -378,9 +398,11 @@ function pickStartRoom(F) {
 let orbitSaved = null;
 /** Indoors you need about 65° side to side to read a room; a portrait phone is narrow, so open the lens up for it. */
 function walkFov() {
+  // a phone camera's lens, not a fish-eye: past ~75° the floor and the nearest
+  // furniture balloon at the edges and the room stops reading as a room
   const a = Math.max(0.3, camera.aspect);
-  const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(65) / 2) / a));
-  return Math.max(70, Math.min(92, v));
+  const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(60) / 2) / a));
+  return Math.max(55, Math.min(74, v));
 }
 function enterWalk(room = null, floorIndex = null) {
   mode = "walk";
@@ -402,7 +424,13 @@ function enterWalk(room = null, floorIndex = null) {
     camera.position.lerpVectors(orbitSaved.pos, new THREE.Vector3(cx, eyeY, cz), k);
     camera.fov = lerp(40, walkFov(), k); camera.updateProjectionMatrix();
   }, { done: () => { walker.enter(f, r, S.heights.eye); showWalkUI(); } });
-  tween(0.8, (k) => { walkLight.intensity = lerp(0, dusk ? 26 : 40, k); hemi.intensity = lerp(dusk ? 0.42 : 1.15, dusk ? 0.7 : 1.55, k); });
+  // indoors: daylight from one side (walls facing different ways get different tones — that is
+  // what makes a room read as 3D), a soft bounce from behind you, and only a little flat ambient
+  tween(0.8, (k) => {
+    walkLight.intensity = lerp(0, dusk ? 20 : 30, k);
+    hemi.intensity = lerp(dusk ? 0.42 : 1.15, dusk ? 0.6 : 1.0, k);
+    daylight.intensity = lerp(0, dusk ? 0.3 : 0.85, k);
+  });
   $("labels").innerHTML = "";
 }
 function showWalkUI() {
@@ -460,6 +488,8 @@ function exitWalkUI() {
   camera.fov = 40; camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   walkLight.intensity = 0;
+  daylight.intensity = 0;
+  marker.visible = false;
   hemi.intensity = dusk ? 0.42 : 1.15;
   if (orbitSaved) { camera.position.copy(orbitSaved.pos); controls.target.copy(orbitSaved.target); }
   controls.update();
@@ -508,10 +538,16 @@ function walkTap(u, v) {
     const back = ray.ray.direction.clone().multiplyScalar(-1.4);
     x += back.x; pz -= back.z;
   }
-  const to = walker.nearestFree(F, x, pz);
+  // stop where there is room to stand and look, never nose to a wall; and if the way you
+  // arrive faces a wall, turn to the most open view
+  const to = walker.roomySpot(F, x, pz);
   const route = walker.route(F, [p.x, -p.z], to);
-  if (route) walker.goTo(route);
-  else showHint("Can't get there from here");
+  if (!route) return showHint("Can't get there from here");
+  const arrive = () => {
+    const q = camera.position;
+    if (walker.sight(F, q.x, -q.z, walker.yaw) < 6) walker.turn = walker.bestView(F, q.x, -q.z);
+  };
+  if (!walker.goTo(route, arrive)) arrive();
 }
 
 /* ───────────────────────────── labels ───────────────────────────── */
@@ -726,15 +762,22 @@ function showHint(text) {
 /* ───────────────────────────── loop ───────────────────────────── */
 // Frame rate decides the screen density: under ~28 fps for a couple of seconds, step down
 // (to 1×); indoors the sun and the house stand still, so the shadow map is drawn once, not every frame.
-const fpsWin = { t: 0, n: 0 };
+// Only steady play is measured — never the intro, a fly-in or the seconds after loading, when
+// shaders and geometry are being made (that once pushed phones to a blurry 1× for good).
+// Two slow windows in a row step down a little, never below DPR_MIN; smooth again steps back up.
+const fpsWin = { t: 0, n: 0, slow: 0, fast: 0 };
+let settleUntil = 0;
 function quality(dt) {
   renderer.shadowMap.autoUpdate = !(mode === "walk" && walker.active) || !!walker.guiding;
-  if (intro) return;
+  if (intro || tweens.size || performance.now() < settleUntil || document.hidden) { fpsWin.t = 0; fpsWin.n = 0; return; }
   fpsWin.t += dt; fpsWin.n++;
   if (fpsWin.t < 2) return;
   const fps = fpsWin.n / fpsWin.t;
   fpsWin.t = 0; fpsWin.n = 0;
-  if (fps < 28 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); resize(); }
+  fpsWin.slow = fps < 26 ? fpsWin.slow + 1 : 0;
+  fpsWin.fast = fps > 52 ? fpsWin.fast + 1 : 0;
+  if (fpsWin.slow >= 2 && dpr > DPR_MIN) { dpr = Math.max(DPR_MIN, dpr - 0.25); fpsWin.slow = 0; renderer.setPixelRatio(dpr); resize(); }
+  else if (fpsWin.fast >= 3 && dpr < DPR_MAX) { dpr = Math.min(DPR_MAX, dpr + 0.25); fpsWin.fast = 0; renderer.setPixelRatio(dpr); resize(); }
 }
 const clock = new THREE.Clock();
 const perf = { frames: 0, cpuMs: 0, worstMs: 0 };
@@ -746,6 +789,13 @@ function frame() {
   if (built) {
     if (mode === "walk" && walker.active) {
       walker.update(dt);
+      // the ring shows where a tap-to-walk is going, and goes when you get there (or take over)
+      const dest = walker.destination;
+      marker.visible = !!dest;
+      if (dest) {
+        marker.position.set(dest[0], walker.floor.F.base + 0.06, -dest[1]);
+        marker.scale.setScalar(1 + 0.12 * Math.sin(performance.now() / 180));
+      }
       const here = walker.roomHere();
       setHere(walker.guiding ? "Staircase" : here ? here.name : "");
       const near = walker.nearStair();
@@ -780,6 +830,7 @@ window.bricks3d = {
   mode: (m) => setMode(m),
   palettes: PALETTES.map(({ id, name }) => ({ id, name })),
   // how hard the phone is working: draw calls, triangles, average and worst frame (CPU side)
+  quality: () => ({ dpr, min: DPR_MIN, max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1) }),
   stats: () => ({
     calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     frames: perf.frames, avgMs: perf.frames ? +(perf.cpuMs / perf.frames).toFixed(2) : 0, worstMs: +perf.worstMs.toFixed(2),

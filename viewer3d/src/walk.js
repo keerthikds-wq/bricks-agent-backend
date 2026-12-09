@@ -47,6 +47,34 @@ export class Walker {
     return [x, pz];
   }
 
+  /** How much room there is around a spot: the nearest wall or furniture, looking 8 ways (feet, to 3). */
+  clearance(F, x, pz) {
+    let c = 3;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      let d = 0.25;
+      while (d < c && this.free(F, x + dx * d, pz + dz * d)) d += 0.25;
+      c = Math.min(c, d);
+    }
+    return c;
+  }
+
+  /** A free spot near (x, pz) that you can stand in comfortably — not a step from a wall. */
+  roomySpot(F, x, pz) {
+    const [fx, fz] = this.nearestFree(F, x, pz);
+    let best = { x: fx, pz: fz, s: this.clearance(F, fx, fz) * 2 };
+    if (best.s >= 4) return [fx, fz];
+    for (let r = 0.5; r <= 3; r += 0.5) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        const tx = fx + Math.cos(a) * r, tz = fz + Math.sin(a) * r;
+        if (!this.free(F, tx, tz)) continue;
+        const sc = this.clearance(F, tx, tz) * 2 - r * 0.6;   // room around you, a little less for going further
+        if (sc > best.s) best = { x: tx, pz: tz, s: sc };
+      }
+    }
+    return [best.x, best.pz];
+  }
+
   /** Stand in a room, looking along the longest open line of sight (often through a doorway). */
   enter(floor, room, eye) {
     this.floor = floor;
@@ -176,6 +204,10 @@ export class Walker {
   }
 
   get walking() { return !!this.auto; }
+  /** Where a tap-to-walk is heading, in plan feet — for the ring on the floor. */
+  get destination() { return this.auto ? this.auto.route[this.auto.route.length - 1] : null; }
+  /** Stop any walk you didn't steer yourself: your finger on the screen always wins. */
+  stopAuto() { this.auto = null; this.turn = null; }
 
   _auto(dt) {
     const A = this.auto;
@@ -390,19 +422,29 @@ export class Walker {
 
   _look(dom) {
     let last = null;
-    dom.addEventListener("pointerdown", (e) => { if (this.active) last = [e.clientX, e.clientY, e.pointerId, e.clientX, e.clientY]; });
+    dom.addEventListener("pointerdown", (e) => {
+      if (!this.active) return;
+      // touching the house stops a walk that was taking you somewhere — you are in control
+      // (a quick tap then starts a new one, to where you tapped)
+      if (!this.guide) this.stopAuto();
+      last = [e.clientX, e.clientY, e.pointerId, e.clientX, e.clientY];
+    });
     dom.addEventListener("pointermove", (e) => {
       if (!this.active || !last || e.pointerId !== last[2] || this.guide) return;
-      // a real drag (not a tap) looks around; it does not stop a walk you asked for
-      if (Math.hypot(e.clientX - last[3], e.clientY - last[4]) < 6) return;
-      this.turn = null;
-      this.yaw -= (e.clientX - last[0]) * 0.006;
-      this.pitch = Math.max(-1.1, Math.min(1.1, this.pitch - (e.clientY - last[1]) * 0.005));
+      // a real drag (not a tap) looks around
+      if (Math.hypot(e.clientX - last[3], e.clientY - last[4]) < 6) { last[0] = e.clientX; last[1] = e.clientY; return; }
+      // touch-style, like Street View: you drag the room, so it follows your finger
+      // (the old mouse-style turn went the other way, and felt like no control at all)
+      const w = Math.max(320, dom.clientWidth || 360);
+      const k = 3.0 / w;   // a full swipe across the screen turns about 170°
+      this.yaw += (e.clientX - last[0]) * k;
+      this.pitch = Math.max(-0.85, Math.min(0.85, this.pitch + (e.clientY - last[1]) * k * 0.8));
       last = [e.clientX, e.clientY, e.pointerId, last[3], last[4]];
     });
     const end = () => { last = null; };
     dom.addEventListener("pointerup", end);
     dom.addEventListener("pointercancel", end);
+    dom.addEventListener("pointerleave", end);
   }
 
   _stick(el) {
@@ -416,12 +458,20 @@ export class Walker {
       const max = r.width / 2 - 14, len = Math.hypot(dx, dy);
       if (len > max) { dx *= max / len; dy *= max / len; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      this.move = { x: dx / max, y: dy / max };
+      // a small dead zone: resting a thumb on the stick doesn't creep you forward
+      const m = Math.hypot(dx, dy) / max;
+      this.move = m < 0.12 ? { x: 0, y: 0 } : { x: dx / max, y: dy / max };
     };
-    el.addEventListener("pointerdown", (e) => { id = e.pointerId; c = null; el.setPointerCapture(id); set(e); e.stopPropagation(); });
+    el.addEventListener("pointerdown", (e) => { id = e.pointerId; c = null; try { el.setPointerCapture(id); } catch (_) {} this.stopAuto(); set(e); e.stopPropagation(); });
     el.addEventListener("pointermove", (e) => { if (e.pointerId === id) set(e); });
-    const stop = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ""; this.move = { x: 0, y: 0 }; };
+    // let go of the stick → you stop. Every way a phone can lose the thumb counts, or you'd keep
+    // walking on your own: lifted, cancelled by the system, capture lost, app sent to the back.
+    const release = () => { id = null; knob.style.transform = ""; this.move = { x: 0, y: 0 }; };
+    const stop = (e) => { if (e.pointerId === id) release(); };
     el.addEventListener("pointerup", stop);
     el.addEventListener("pointercancel", stop);
+    el.addEventListener("lostpointercapture", stop);
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
   }
 }
