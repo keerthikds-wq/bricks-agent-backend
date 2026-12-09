@@ -135,6 +135,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
                     : String(j.input).replace(/\b(?!TKZ\d)[A-Za-z']+\b/g, 'పదం');
                 return rs.end(JSON.stringify({ translated_text: out }));
             }
+            calls.lastAuth = rq.headers.authorization; calls.lastModel = j.model;
             const prompt = j.messages[0].content;
             if (/^Translate each English line/.test(prompt)) {
                 calls.aiTranslate = (calls.aiTranslate || 0) + 1;
@@ -231,6 +232,20 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     const after = (await Translation.findOne({ key: 'Owed to you', lang: 'te' }).lean());
     check('a failed run never overwrites a line already translated', good && after && after.status === good.status && after.text === good.text, JSON.stringify({ good: good && good.status, after: after && after.status }));
     process.env.RAPIDROUTER_URL = savedRouter;
+
+    // translation's own paid key: used for translation only, with Gemma turbo; the rest of the app keeps its key
+    process.env.I18N_RAPIDROUTER_API_KEY = 'paid-test-only';
+    await pipelineMod.translateBatch('te', [{ key: 'Done already', kind: 'label' }]);
+    eq('translation uses its own key', calls.lastAuth, 'Bearer paid-test-only');
+    eq('and the fast paid Gemma by default', calls.lastModel, 'google/gemma-4-31b-it-turbo');
+    process.env.I18N_MODEL = 'google/gemma-4-31b-it:free';
+    await pipelineMod.translateBatch('te', [{ key: 'Done already', kind: 'label' }]);
+    eq('I18N_MODEL picks the model', calls.lastModel, 'google/gemma-4-31b-it:free');
+    const st3 = (await api.get('/api/i18n/status')).body.data.engines.translator;
+    check('status says translation has its own key, never the key', st3.own_key === true && !JSON.stringify(st3).includes('paid-test-only'), JSON.stringify(st3));
+    await require(path.join(REPO, 'Utils/aiProvider')).chat({ messages: [{ role: 'user', content: 'Translate each English line' + String.fromCharCode(10, 10) + '["x"]' }] });
+    eq('the rest of the app keeps the app key', calls.lastAuth, 'Bearer test-only');
+    delete process.env.I18N_RAPIDROUTER_API_KEY; delete process.env.I18N_MODEL;
 
     fs.writeFileSync(fixtureStrings, savedStrings);
     fake.close();

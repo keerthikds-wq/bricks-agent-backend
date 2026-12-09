@@ -65,11 +65,21 @@ const STYLE = {
  * engines were compared. The free model is often busy: wait and try again, three
  * times; if it still fails the line is left for the next run, never handed to another engine.
  */
+/**
+ * Translation can have its own RapidRouter key, kept apart from the rest of the app:
+ *   I18N_RAPIDROUTER_API_KEY  set → translation and judging use it (and only it)
+ *   I18N_MODEL                the model; with its own key the default is the paid, fast Gemma turbo
+ * Without its own key it uses the app's key and the free Gemma, as before.
+ */
+const i18nKey = () => String(process.env.I18N_RAPIDROUTER_API_KEY || "").trim();
+// "" = the app's own RapidRouter model and its free backup, as before
+const i18nModel = () => String(process.env.I18N_MODEL || "").trim() || (i18nKey() ? "google/gemma-4-31b-it-turbo" : "");
+
 async function gemma(opts) {
     const ai = require("../aiProvider");
     let last;
     for (let attempt = 0; attempt < 3; attempt++) {
-        try { return await ai.chat({ ...opts, only: "rapidrouter" }); } catch (e) {
+        try { return await ai.chat({ ...opts, model: opts.model || i18nModel() || undefined, key: i18nKey() || undefined, only: "rapidrouter" }); } catch (e) {
             last = e;
             // no credit, no key or no such model won't change by waiting
             if (/\b(401|402|404)\b|credit balance/i.test(String(e.message))) throw e;
@@ -328,4 +338,7 @@ async function compareModels(lang, models) {
     return { lang, samples: SAMPLES, columns: cols, at: new Date() };
 }
 
-module.exports = { compareModels, CANDIDATES, PROMPT_VERSION, CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };
+/** For the status endpoint: which model translates and whether it has its own key — never the key. */
+const translator = () => ({ model: i18nModel() || "app default (free Gemma)", own_key: !!i18nKey() });
+
+module.exports = { translator, compareModels, CANDIDATES, PROMPT_VERSION, CODES, NAMES, sarvam, sarvamReady, judge, translateBatch, compareEngines, SAMPLES };
