@@ -209,8 +209,10 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('the reader\'s file still wins', pack['Add supplier'] === 'సప్లయర్ ని చేర్చండి');
 
     // ?review=1: the held lines get one more try, with what was written and why it was marked down
+    const TrM = require(path.join(REPO, 'Model/Translation'));
+    await TrM.updateOne({ key: 'Keep the slab wet for 7 days', lang: 'te' }, { $set: { text: 'స్లాబ్‌ను 7 రోజులు বিপরীতে ఉంచండి' } });
     const rv = await api.post('/api/i18n/run/te?review=1');
-    eq('a review pass takes only the held lines (not the fragment)', rv.body.data.todo, 1);
+    eq('a review pass takes the held lines and any live line today\'s checks fail (not the fragment)', rv.body.data.todo, 2);
     for (let i = 0; i < 60; i++) { const pr = (await api.get('/api/i18n/run/te')).body.data; if (pr.job && !pr.job.running) break; await new Promise((r) => setTimeout(r, 200)); }
     check('and tells the translator its earlier try, the reason and the suggestion', /"earlier_try"/.test(calls.lastTranslatePrompt) && /marked_down_for/.test(calls.lastTranslatePrompt) && /మంచి లైన్/.test(calls.lastTranslatePrompt), (calls.lastTranslatePrompt || '').slice(-400));
     const { checkTranslation: chk } = require(path.join(REPO, 'Utils/i18n/protect'));

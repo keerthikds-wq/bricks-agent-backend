@@ -124,6 +124,14 @@ router.post("/run/:lang", async (req, res) => {
     // ?review=1: one more try at every line held for review, telling the translator what it wrote and why it was marked down
     const earlier = {};
     if (req.query.review) {
+        // first, every live line against today's checks: one that now fails leaves the app at once and is redone
+        const { checkTranslation, kindOf } = require("../Utils/i18n/protect");
+        const live = await Translation.find({ lang, status: "pass" }).select("key text").lean();
+        for (const r of live) {
+            const fails = checkTranslation(r.key, r.text, lang, kindOf(r.key));
+            if (fails.length) await Translation.updateOne({ key: r.key, lang }, { $set: { status: "review", why: fails } });
+        }
+        i18n.refreshDb(lang);
         const held = await Translation.find({ lang, status: "review", kind: { $ne: "fragment" } }).select("key text why suggestion").lean();
         for (const r of held) { have.delete(r.key); earlier[r.key] = { text: r.text, why: (r.why || []).join("; "), suggestion: r.suggestion || "" }; }
     }
