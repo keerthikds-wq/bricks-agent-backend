@@ -72,6 +72,14 @@ const projectSchema = new Schema(
 
         // ── Money (all INR) ──────────────────────────────────────────────────
         budget: { type: Number, default: 0 },
+
+        // ── The outside of the house (Utils/elevation): a style and what was changed from it ──
+        elevation: {
+            style:     { type: String, default: "" },
+            overrides: { type: Object, default: undefined },
+            source:    { type: String, enum: ["picker", "words", "photo", ""], default: "" },
+            note:      { type: String, default: "" },   // why this style, in a line (from a description or a photo)
+        },
         spent:  { type: Number, default: 0 },   // maintained by payment mark-paid
 
         // ── Schedule ─────────────────────────────────────────────────────────

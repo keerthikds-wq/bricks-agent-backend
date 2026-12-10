@@ -672,7 +672,11 @@ exports.planDollhouse = async (req, res) => {
     try {
         const p = await savedPlan(req);
         if (p.status) return fail(res, p.status, p.message);
-        return ok(res, { scene: dollhouse(p.floors, p.opts), viewer: "/viewer3d/" });
+        // in the project's chosen elevation (?style= previews another without saving it)
+        const { sceneFor } = require("../Utils/elevation");
+        const saved = req.project.elevation || {};
+        const choice = req.query.style ? { style: String(req.query.style) } : { style: saved.style, overrides: saved.overrides };
+        return ok(res, { scene: sceneFor(p.floors, p.opts, choice), viewer: "/viewer3d/", elevation: { ...saved, note: saved.note || "" } });
     } catch (err) {
         console.error("planDollhouse error:", err);
         return fail(res, 500, "Server error");
@@ -769,3 +773,95 @@ async function planBasis(req) {
 }
 
 exports._planInternals = { plotOf, planBasis };
+
+/* ─────────────────────────── the elevation (outside style) ─────────────────────────── */
+
+/**
+ * PUT /api/projects/:pid/elevation
+ *   { style }                    a style from the picker
+ *   { prompt }                   "grey contemporary with wooden louvers and a glass railing"
+ *   { image: "data:image/…" }    a reference photo of a house front
+ * The description or photo is turned into a style and overrides from a fixed
+ * list (Utils/elevation resolve), so nothing outside it can reach the scene.
+ */
+exports.setElevation = async (req, res) => {
+    try {
+        const E = require("../Utils/elevation");
+        const b = req.body || {};
+        let choice, source, note = "";
+        if (b.style) {
+            if (!E.STYLES.some((s) => s.id === b.style)) return fail(res, 400, "Unknown style");
+            choice = { style: b.style, overrides: b.overrides && typeof b.overrides === "object" ? b.overrides : undefined };
+            source = "picker";
+        } else if (typeof b.prompt === "string" && b.prompt.trim()) {
+            choice = await elevationFromWords(b.prompt.trim().slice(0, 400));
+            source = "words"; note = choice.note || "";
+        } else if (typeof b.image === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/.test(b.image)) {
+            if (b.image.length > 6 * 1024 * 1024) return fail(res, 413, "That photo is too large — under 4 MB please.");
+            const got = await elevationFromPhoto(b.image);
+            if (!got) return fail(res, 422, "Couldn't read a house front in that photo. Try a clear, straight-on picture of the front.");
+            choice = got; source = "photo"; note = got.note || "";
+        } else {
+            return fail(res, 400, "Send a style, a description or a photo.");
+        }
+        const st = E.resolve(choice);
+        await Project.updateOne({ _id: req.project._id }, { $set: { elevation: { style: st.id, overrides: choice.overrides || undefined, source, note } } });
+        return ok(res, { style: st.id, name: st.name, note, overrides: choice.overrides || null });
+    } catch (err) {
+        console.error("setElevation error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+/** What the AI may answer with: a style id and overrides from the fixed lists — nothing else. */
+function elevationSchemaText(E) {
+    return `Styles (id — what it is): ${E.STYLES.map((s) => `${s.id} — ${s.name}: ${s.blurb}`).join(" | ")}.\n` +
+        `Reply ONLY with JSON: {"style": one style id, "overrides": {` +
+        `"palette": {"wall":"#rrggbb","trim":"#rrggbb","accent":"#rrggbb","roofColor":"#rrggbb"} (only colours you are sure of), ` +
+        `"roof": ${JSON.stringify(E.ENUM.roof)}, "parapet": ${JSON.stringify(E.ENUM.parapet)}, "windows": ${JSON.stringify(E.ENUM.windows)}, ` +
+        `"frame": {"material": ${JSON.stringify(E.ENUM.frameMaterial)}} or null, "fins": {"material": ${JSON.stringify(E.ENUM.finMaterial)}} or null, ` +
+        `"clad": [{"material": ${JSON.stringify(E.ENUM.cladMaterial)}, "where": ${JSON.stringify(E.ENUM.cladWhere)}}], ` +
+        `"jaali": true or null, "portico": ${JSON.stringify(E.ENUM.portico)} or null, "verandah": ${JSON.stringify(E.ENUM.verandah)} or null, "cornice": true/false}, ` +
+        `"note": "one short line for the builder: what you picked and why"}. Leave out anything you are unsure of.`;
+}
+
+async function elevationFromWords(prompt) {
+    const E = require("../Utils/elevation");
+    const guess = E.fromWords(prompt);
+    try {
+        const aiProvider = require("../Utils/aiProvider");
+        if (!aiProvider.configured()) return { ...guess, note: "" };
+        const r = await aiProvider.chat({
+            messages: [{ role: "user", content: `A builder in India describes the front of a house they want: "${prompt}".\nPick the closest style and set only what the description asks for.\n${elevationSchemaText(E)}` }],
+            json: true, maxTokens: 700, temperature: 0.2, tier: "structured", timeoutMs: 60000,
+        });
+        const t = String(r.text || "");
+        const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+        if (!E.STYLES.some((s) => s.id === j.style)) return { ...guess, note: "" };
+        // what the words say outright wins over what the AI inferred
+        return { style: j.style, overrides: { ...(j.overrides || {}), ...guess.overrides }, note: String(j.note || "").slice(0, 160) };
+    } catch (_) {
+        return { ...guess, note: "" };
+    }
+}
+
+async function elevationFromPhoto(dataUrl) {
+    const E = require("../Utils/elevation");
+    try {
+        const aiProvider = require("../Utils/aiProvider");
+        const r = await aiProvider.chat({
+            vision: true, json: true, maxTokens: 800, temperature: 0.1, tier: "structured", timeoutMs: 90000,
+            messages: [{ role: "user", content: [
+                { type: "text", text: `This is a reference photo of a house front a builder in India likes. Read its style: roof shape, parapet, window treatment, cladding (stone, brick, wood), louvers, jaali, porch or verandah, and the main colours (walls, trim, accent, roof).\nIf the photo is not a building front, reply {"style": null}.\n${elevationSchemaText(E)}` },
+                { type: "image_url", image_url: { url: dataUrl } },
+            ] }],
+        });
+        const t = String(r.text || "");
+        const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+        if (!j || !E.STYLES.some((s) => s.id === j.style)) return null;
+        return { style: j.style, overrides: j.overrides || {}, note: String(j.note || "").slice(0, 160) };
+    } catch (e) {
+        console.error("elevationFromPhoto:", String(e.message).slice(0, 160));
+        return null;
+    }
+}

@@ -326,6 +326,8 @@ function dollhouse(floors, opts = {}) {
     const g0 = floors[0].geometry;
     const W = g0.width, D = g0.depth;
     const flat = opts.kind === "flat";
+    // a sloped roof (Kerala, Mangalorean, tropical…): no walkable terrace, so no flight up to one
+    const terrace = !flat && opts.terrace !== false;
     const plinth = flat ? 0.5 : PLINTH;
     const baseOf = (i) => plinth + i * FLOOR_H;
     const stairsReport = [];
@@ -376,7 +378,7 @@ function dollhouse(floors, opts = {}) {
     const designs = [];
     floors.forEach((fl, i) => {
         const g = fl.geometry, sr = g.rooms.find((r) => r.type === "stairs");
-        if (!sr || (i === floors.length - 1 && flat)) { designs.push(null); return; }
+        if (!sr || (i === floors.length - 1 && !terrace)) { designs.push(null); return; }
         const up = floors[i + 1] ? floors[i + 1].geometry.rooms : null;
         // each flight sits over the one below — never a flight under another's waist
         const prev = designs[i - 1], psr = i > 0 ? floors[i - 1].geometry.rooms.find((r) => r.type === "stairs") : null;
@@ -439,6 +441,11 @@ function dollhouse(floors, opts = {}) {
             free: [...(designs[i]?.footArea || []), ...(designs[i - 1]?.arrivalArea || [])],
         });
         F.stairRoom = sr ? { x: r2(sr.x), z: r2(sr.y), w: r2(sr.w), d: r2(sr.d) } : null;
+        // doors and windows as lines on the plan, for the Plan view's symbols (door swings, glass)
+        F.openings = [
+            ...g.doors.map((d) => ({ kind: d.open ? "gap" : "door", o: d.o, at: r2(d.at), a: r2(Math.min(d.a, d.b)), b: r2(Math.max(d.a, d.b)), main: !!d.main })),
+            ...g.windows.map((w) => ({ kind: "window", o: w.o, at: r2(w.at), a: r2(Math.min(w.a, w.b)), b: r2(Math.max(w.a, w.b)) })),
+        ];
         // the climb from this floor, for the walker (local frame + where to stand)
         F.stair = designs[i] ? { ...designs[i].walk, foot: designs[i].foot, head: designs[i].head, to: i + 1, report: stairsReport.find((x) => x.floor === fl.label) } : null;
         out.floors.push(F);
@@ -447,11 +454,11 @@ function dollhouse(floors, opts = {}) {
     // ── the roof: terrace slab, parapet, stair cabin, water tank ──
     const R = out.roof, top = baseOf(floors.length);
     const lastStair = floors[floors.length - 1].geometry.rooms.find((r) => r.type === "stairs");
-    const topDesign = flat ? null : designs[floors.length - 1];
-    const roofWell = flat ? null : topDesign ? topDesign.well : lastStair;
+    const topDesign = terrace ? designs[floors.length - 1] : null;
+    const roofWell = !terrace ? null : topDesign ? topDesign.well : lastStair;
     for (const rc of slabMinus({ x: 0, y: 0, w: W, d: D }, roofWell)) R.boxes.push(box(rc.x - 0.2, top - SLAB, rc.y - 0.2, rc.x + rc.w + 0.2, top, rc.y + rc.d + 0.2, "slab"));
     if (topDesign) R.boxes.push(...topDesign.upper);
-    if (!flat) {
+    if (terrace) {
         const p = [[0, 0, W, 0], [0, D, W, D], [0, 0, 0, D], [W, 0, W, D]];
         for (const [x0, z0, x1, z1] of p) {
             const h = z0 === z1;

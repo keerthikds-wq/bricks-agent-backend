@@ -5,12 +5,16 @@
 //   Outside   — orbit the finished house on its plot
 //   Dollhouse — roof off, floors lifted apart, the walls facing you lowered so
 //               every room is in view; tap a room (or its label) to step in
+//   Plan      — straight down, cut at sill height like an architect's plan: dark
+//               walls, windows and door swings, every room named and sized
 //   Walk in   — eye height inside, drag to look, thumb to walk, stairs between floors
+// plus the front elevation in an Indian style (Utils/elevation), chosen from a
+// list, a description or a photo (the app does the asking),
 // plus outside colour schemes and a day / evening switch.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { makeMaterials, applyPalette, PALETTES } from "./materials.js";
-import { buildScene, FACADE_NORMAL } from "./build.js";
+import { buildScene, buildPlan, FACADE_NORMAL } from "./build.js";
 import { Walker } from "./walk.js";
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +76,14 @@ controls.maxPolarAngle = 1.42;
 controls.enablePan = true;
 controls.screenSpacePanning = true;
 
+// the plan: an orthographic camera straight down, moved by its own touch handling
+// (pan with a finger, pinch to zoom) — no perspective, nothing leaning, every wall true
+const planCam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 2000);
+const plan = { center: new THREE.Vector3(), up: new THREE.Vector3(0, 0, -1), scale: 0.05, fit: 0.05, floor: 0, groups: new Map() };
+const PLAN_CUT = 4;                                       // feet above the floor: through the windows, under the lintels
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+let view = camera;                                        // the camera drawing the frame
+
 // sky: a painted gradient dome (no image downloads)
 const skyU = { top: { value: new THREE.Color("#7FB2E5") }, horizon: { value: new THREE.Color("#F4EADB") }, bottom: { value: new THREE.Color("#DCD3C3") } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
@@ -132,6 +144,7 @@ function resize() {
   camera.aspect = w / h;
   if (mode === "walk" && walker.active) camera.fov = walkFov();   // turning the phone re-opens the lens
   camera.updateProjectionMatrix();
+  if (mode === "plan" && S) fitPlan(true);
 }
 window.addEventListener("resize", resize);
 
@@ -139,7 +152,11 @@ window.addEventListener("resize", resize);
 function load(scn, opts = {}) {
   try {
     if (!scn || !Array.isArray(scn.floors) || !scn.floors.length) throw new Error("no floors");
+    // a new style for the same house: no intro, same view, same floor
+    const keep = !!(opts.keep && built && S);
     if (built) { scene.remove(built.root); dispose(built.root); }
+    for (const g of plan.groups.values()) { scene.remove(g); dispose(g); }
+    plan.groups.clear();
     S = scn;
     built = buildScene(S, M);
     scene.add(built.root);
@@ -149,13 +166,25 @@ function load(scn, opts = {}) {
     buildChips();
     $("name").textContent = opts.title || S.name || "Your house";
     $("sub").textContent = `${S.floors.length === 1 ? "1 floor" : `${S.floors.length} floors`} · ${Math.round(S.footprint.width)}' × ${Math.round(S.footprint.depth)}'`;
-    const saved = PALETTES.find((p) => p.id === (opts.palette || localStorage.getItem("bricks3d.palette")));
-    setPalette((saved || PALETTES[0]).id, false);
+    // the style's own colours lead; a colour picked by hand for this house still wins
+    const styleP = stylePalette();
+    const savedId = opts.palette || localStorage.getItem(`bricks3d.palette.${S.elevation?.id || ""}`);
+    const saved = PALETTES.find((p) => p.id === savedId);
+    setPalette(saved ? saved.id : styleP ? "style" : PALETTES[0].id, false);
+    buildPalettes();
+    showStyle();
     resize();
     // build every shader now, not in the first frames (they were 1.7 s, and read as "slow phone")
     try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
     settleUntil = performance.now() + 2500;
-    playIntro();
+    $("restyle").hidden = true;
+    clearTimeout(restyleTimer);
+    if (keep) {
+      $("loading").classList.add("gone");
+      hideUI(false);
+      setMode(mode === "walk" ? "outside" : mode, { fly: false });
+      if (S.elevation) showHint(`${S.elevation.name}${S.elevation.note ? " — " + S.elevation.note : ""}`);
+    } else playIntro();
     post({ type: "ready", floors: S.floors.length });
     return { ok: true };
   } catch (e) {
@@ -274,7 +303,7 @@ function playIntro() {
 }
 
 /* ───────────────────────────── modes ───────────────────────────── */
-const MODES = ["outside", "dollhouse", "walk"];
+const MODES = ["outside", "dollhouse", "plan", "walk"];
 /** The lens dial: slide its pill to the mode, and let the page know (the walk hides the house card, lift and tools). */
 function markMode(m) {
   const box = document.querySelector(".modes");
@@ -284,11 +313,16 @@ function markMode(m) {
   closeFan();
 }
 function setMode(m, { fly = true } = {}) {
+  const was = mode;
   mode = m;
   markMode(m);
   $("palettes").hidden = true;
+  $("styles").hidden = true;
+  setCaps(m === "dollhouse");
+  if (was === "plan" && m !== "plan") leavePlan();
   if (m === "walk") return enterWalk();
   exitWalkUI();
+  if (m === "plan") return enterPlan();
   controls.enabled = true;
   layoutFloors();
   if (fly) {
@@ -378,7 +412,113 @@ function focusFloor(i) {
     walker.enter(f, room, S.heights.eye);
     return;
   }
+  if (mode === "plan") return enterPlan();
   setMode(mode === "outside" && i >= 0 ? "dollhouse" : mode);
+}
+
+/* ───────────────────────────── plan ───────────────────────────── */
+/**
+ * Straight down on one floor, cut at sill height: the plan a builder reads.
+ * The floor is turned so its long side runs up a portrait phone, framed in the
+ * band between the top card and the dial, and drawn with the walls filled dark,
+ * glass lines in the window gaps, door swings and every room's size.
+ */
+function enterPlan() {
+  controls.enabled = false;
+  const fi = Math.max(0, Math.min(built.floors.length - 1, focus));
+  plan.floor = fi;
+  built.floors.forEach((f, i) => { f.group.visible = i === fi; f.group.position.y = 0; for (const g of Object.values(f.facades)) { g.scale.y = 1; facadeCut.set(g, 1); } });
+  built.roof.visible = false;
+  if (built.site.children[1]) built.site.children[1].visible = false;     // trees would be cut through
+  const F = built.floors[fi].F;
+  clipPlane.constant = F.base + PLAN_CUT;
+  renderer.clippingPlanes = [clipPlane];
+  for (const [i, g] of plan.groups) g.visible = i === fi;
+  if (!plan.groups.has(fi)) { const g = buildPlan(F, M, PLAN_CUT); scene.add(g); plan.groups.set(fi, g); }
+  fitPlan(false);
+  view = planCam;
+  $("scalebar").hidden = false;
+  if (!plan.told) { plan.told = true; showHint("Drag to move · pinch to zoom · tap a room to walk in"); }
+}
+function leavePlan() {
+  renderer.clippingPlanes = [];
+  for (const g of plan.groups.values()) g.visible = false;
+  if (built.site.children[1]) built.site.children[1].visible = true;
+  view = camera;
+  $("scalebar").hidden = true;
+}
+/** Frame the floor in the free band; `keep` holds the zoom and position (a resize). */
+function fitPlan(keep) {
+  const F = built.floors[plan.floor].F, W = S.footprint.width, D = S.footprint.depth;
+  const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+  const mini = document.body.classList.contains("mini");
+  const pad = { top: mini ? 24 : 118, bot: mini ? 24 : 104, left: 18, right: !mini && S.floors.length > 1 ? 74 : 18 };
+  const fw = w - pad.left - pad.right, fh = h - pad.top - pad.bot;
+  // the long side of the plan along the long side of the screen
+  const turn = (fh > fw) !== (D + 2 > W + 2);
+  plan.up.set(...(turn ? [1, 0, 0] : [0, 0, -1]));
+  const spanX = (turn ? D : W) + 3, spanY = (turn ? W : D) + 3;
+  plan.fit = Math.max(spanX / fw, spanY / fh);
+  if (!keep) {
+    plan.scale = plan.fit;
+    // the plan's middle at the middle of the free band
+    const mid = new THREE.Vector3(W / 2, F.base, -D / 2);
+    const right = new THREE.Vector3(0, -1, 0).cross(plan.up);
+    const dx = (pad.left + fw / 2) - w / 2, dy = (pad.top + fh / 2) - h / 2;
+    plan.center.copy(mid).addScaledVector(right, -dx * plan.scale).addScaledVector(plan.up, dy * plan.scale);
+  }
+  applyPlanCam();
+}
+function applyPlanCam() {
+  const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight), k = plan.scale;
+  planCam.left = (-w / 2) * k; planCam.right = (w / 2) * k; planCam.top = (h / 2) * k; planCam.bottom = (-h / 2) * k;
+  planCam.up.copy(plan.up);
+  planCam.position.set(plan.center.x, plan.center.y + 400, plan.center.z);
+  planCam.lookAt(plan.center);
+  planCam.updateProjectionMatrix();
+  // a 10-foot scale bar, as long on screen as 10 feet are
+  const px = 10 / k;
+  const bar = $("scalebar");
+  if (bar) { const ft = px > 160 ? 5 : px < 46 ? 20 : 10; bar.style.setProperty("--w", `${(ft / k).toFixed(0)}px`); bar.querySelector("b").textContent = `${ft} ft`; }
+}
+// one finger moves the plan, two pinch it; the wheel zooms on a computer
+{
+  const pts = new Map();
+  let pinch = 0;
+  const el = renderer.domElement;
+  const right = () => new THREE.Vector3(0, -1, 0).cross(plan.up);
+  const zoomBy = (f) => { plan.scale = Math.min(plan.fit * 1.6, Math.max(plan.fit / 6, plan.scale * f)); applyPlanCam(); };
+  el.addEventListener("pointerdown", (e) => { if (mode !== "plan") return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  el.addEventListener("pointermove", (e) => {
+    if (mode !== "plan" || !pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) {
+      plan.center.addScaledVector(right(), -(e.clientX - prev[0]) * plan.scale).addScaledVector(plan.up, (e.clientY - prev[1]) * plan.scale);
+      applyPlanCam();
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch > 0) zoomBy(pinch / d);
+      pinch = d;
+    }
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", (e) => { if (mode !== "plan") return; e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+}
+
+/** Wall tops dark in the dollhouse (each room outlined, like a model's cut walls); plaster everywhere else. */
+let capsDark = false;
+function setCaps(dark) {
+  if (dark === capsDark) return;
+  capsDark = dark;
+  M.capExt.userData.dark = dark;
+  const ink = new THREE.Color("#3A3531");
+  const e0 = M.capExt.color.clone(), i0 = M.capInt.color.clone();
+  const e1 = dark ? ink : M.ext.color.clone(), i1 = dark ? ink : new THREE.Color("#F6F2EA");
+  tween(0.45, (k) => { M.capExt.color.lerpColors(e0, e1, k); M.capInt.color.lerpColors(i0, i1, k); });
 }
 
 /* ───────────────────────────── walking ───────────────────────────── */
@@ -405,6 +545,8 @@ function walkFov() {
   return Math.max(55, Math.min(74, v));
 }
 function enterWalk(room = null, floorIndex = null) {
+  if (mode === "plan") leavePlan();
+  setCaps(false);
   mode = "walk";
   markMode("walk");
   const fi = floorIndex ?? Math.max(0, focus);
@@ -507,7 +649,7 @@ const ray = new THREE.Raycaster();
 let downAt = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
-  if (!downAt || intro) return;
+  if (!downAt || intro || mode === "plan") return;
   const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
   if (moved > 8 || performance.now() - downAt[2] > 450) return;
   const r = renderer.domElement.getBoundingClientRect();
@@ -561,10 +703,11 @@ const tmp = new THREE.Vector3();
  */
 function updateLabels() {
   const box = $("labels");
-  if (mode !== "dollhouse" || intro) { if (labelEls.size) { box.innerHTML = ""; labelEls.clear(); } return; }
+  if ((mode !== "dollhouse" && mode !== "plan") || intro) { if (labelEls.size) { box.innerHTML = ""; labelEls.clear(); } return; }
   const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
   const items = [];
-  const many = focus < 0 && built.floors.length > 1;
+  const many = mode === "dollhouse" && focus < 0 && built.floors.length > 1;
+  const inPlan = mode === "plan";
   for (const f of built.floors) {
     if (!f.group.visible) continue;
     if (many) {
@@ -573,7 +716,7 @@ function updateLabels() {
         at: [-1.5, f.group.position.y + f.F.base + 4.5, 1.5], prio: 0 });
       continue;
     }
-    if (focus >= 0 && f.F.index !== focus) continue;
+    if (inPlan ? f.F.index !== plan.floor : focus >= 0 && f.F.index !== focus) continue;
     if (f.F.stair && f.F.stairRoom) {
       const st = f.F.stair, sr = f.F.stairRoom, ok = st.report?.ok;
       items.push({ key: `stair|${f.F.index}`, text: `Staircase ${ok ? "✓" : "!"}`, sub: `${st.report?.risers} × ${st.report?.riser_mm} mm`, tap: () => openStairSheet(f.F.index), cls: `label stair ${ok ? "ok" : "warn"}`,
@@ -581,7 +724,7 @@ function updateLabels() {
     }
     for (const r of f.F.rooms) {
       if (r.type === "stairs" || r.area < 30) continue;
-      items.push({ key: `${f.F.index}|${r.name}|${r.x}|${r.z}`, text: r.name, sub: `${r.area} sq ft`, tap: () => enterWalk(r, f.F.index), cls: "label",
+      items.push({ key: `${inPlan ? "p" : "d"}${f.F.index}|${r.name}|${r.x}|${r.z}`, text: r.name, sub: inPlan ? `${feet(r.w)} × ${feet(r.d)}` : `${r.area} sq ft`, tap: () => { if (mode === "plan") leavePlan(); focus = f.F.index; enterWalk(r, f.F.index); }, cls: inPlan ? "label plan" : "label",
         at: [r.x + r.w / 2, f.group.position.y + f.F.base + 1.2, -(r.z + r.d / 2)], prio: -r.area });
     }
   }
@@ -600,7 +743,7 @@ function updateLabels() {
       box.appendChild(el);
       labelEls.set(it.key, el);
     }
-    tmp.set(it.at[0], it.at[1], it.at[2]).project(camera);
+    tmp.set(it.at[0], it.at[1], it.at[2]).project(view);
     const x = ((tmp.x + 1) / 2) * W, y = ((1 - tmp.y) / 2) * H;
     const w = el.offsetWidth || 90, h = el.offsetHeight || 26;
     const rect = [x - w / 2 - 4, y - h / 2 - 3, x + w / 2 + 4, y + h / 2 + 3];
@@ -614,6 +757,13 @@ function updateLabels() {
     el.style.top = `${y}px`;
   }
   for (const [k, el] of labelEls) if (!want.has(k)) { el.remove(); labelEls.delete(k); }
+}
+
+/** 12.5 → 12'6" */
+function feet(n) {
+  let f = Math.floor(n + 1e-6), i = Math.round((n - f) * 12);
+  if (i === 12) { f++; i = 0; }
+  return `${f}'${i ? i + '"' : ""}`;
 }
 
 /* ───────────────────────────── the staircase sheet ───────────────────────────── */
@@ -660,10 +810,15 @@ function updateCutaway(dt) {
 }
 
 /* ───────────────────────────── colour + light ───────────────────────────── */
+function stylePalette() {
+  const e = S && S.elevation;
+  return e && e.palette ? { id: "style", name: `${e.name} colours`, ...e.palette } : null;
+}
 function buildPalettes() {
   const list = $("palette-list");
   list.innerHTML = "";
-  for (const p of PALETTES) {
+  const sp = stylePalette();
+  for (const p of sp ? [sp, ...PALETTES] : PALETTES) {
     const b = document.createElement("button");
     b.dataset.id = p.id;
     b.innerHTML = `<i style="background:${p.wall};--trim:${p.trim}"></i>${p.name}`;
@@ -672,11 +827,13 @@ function buildPalettes() {
   }
 }
 function setPalette(id, tell = true) {
-  const p = PALETTES.find((x) => x.id === id) || PALETTES[0];
-  applyPalette(M, p);
+  const sp = stylePalette();
+  const p = (id === "style" && sp) || PALETTES.find((x) => x.id === id) || sp || PALETTES[0];
+  // a hand-picked scheme repaints the walls and trim; the style's accent, roof and details stay
+  applyPalette(M, sp && p !== sp ? { ...sp, ...p, accent: sp.accent, roofColor: sp.roofColor } : p);
   $("paint").querySelector(".swatch").style.background = p.wall;
   for (const b of $("palette-list").children) b.classList.toggle("on", b.dataset.id === p.id);
-  try { localStorage.setItem("bricks3d.palette", p.id); } catch (_) { /* private mode */ }
+  try { localStorage.setItem(`bricks3d.palette.${S?.elevation?.id || ""}`, p.id); } catch (_) { /* private mode */ }
   if (tell) post({ type: "palette", id: p.id });
 }
 // evening is blue hour, not brown: cool sky light on the walls, warm light in every window
@@ -711,6 +868,59 @@ for (const b of document.querySelectorAll(".modes button")) b.onclick = () => se
 $("explode").onclick = () => { explodeOn = !explodeOn; if (mode === "walk") return; layoutFloors(); };
 $("paint").onclick = () => { $("palettes").hidden = !$("palettes").hidden; closeFan(); };
 $("time").onclick = () => setTime(!dusk);
+
+/* ───────────────────────────── the front elevation ───────────────────────────── */
+// The styles come with the scene (Utils/elevation); choosing one, describing one or
+// sending a photo goes to the app, which asks the server and hands back the house
+// in its new front (load(scene, { keep: true })).
+function showStyle() {
+  const e = S && S.elevation;
+  $("style-line").hidden = !e;
+  if (e) $("style-name").textContent = e.name;
+}
+function openStyles() {
+  const e = S && S.elevation;
+  if (!e) return;
+  const list = $("style-list");
+  list.innerHTML = "";
+  for (const st of e.styles || []) {
+    const b = document.createElement("button");
+    b.className = `style-card${st.id === e.id ? " on" : ""}`;
+    b.innerHTML = `<span class="sw">${st.colors.map((c) => `<i style="background:${c}"></i>`).join("")}</span><b>${st.name}</b><small>${st.region}</small>`;
+    b.title = st.blurb;
+    b.onclick = () => chooseStyle({ style: st.id }, st.name);
+    list.appendChild(b);
+  }
+  $("styles").hidden = false;
+  closeFan();
+}
+let restyleTimer = null;
+function chooseStyle(req, label) {
+  $("styles").hidden = true;
+  $("restyle").hidden = false;
+  // an older app doesn't answer this message: stop waiting rather than spin for ever
+  clearTimeout(restyleTimer);
+  restyleTimer = setTimeout(() => {
+    if ($("restyle").hidden) return;
+    $("restyle").hidden = true;
+    showHint("Couldn't change the front — update the app, or try again on a better connection.");
+  }, req.photo ? 120000 : 45000);
+  $("restyle-text").textContent = label ? `Building the ${label} front…` : "Reading your idea…";
+  post({ type: "elevation", ...req });
+  // looking at the page on its own (a local preview): whatever the preview set up answers instead of the app.
+  // The page itself never fetches anything (tests/dollhouse.test.js holds it to that).
+  if (!window.BricksBridge && typeof window.__bricks3dRestyle === "function") window.__bricks3dRestyle(req);
+}
+$("style-line").onclick = openStyles;
+$("styles-btn").onclick = openStyles;
+$("styles-close").onclick = () => { $("styles").hidden = true; };
+$("style-describe").onsubmit = (ev) => {
+  ev.preventDefault();
+  const t = $("style-words").value.trim();
+  if (t.length < 3) return;
+  chooseStyle({ prompt: t.slice(0, 300) });
+};
+$("style-photo").onclick = () => chooseStyle({ photo: true });
 $("fan-toggle").onclick = () => {
   const open = !$("fan").classList.contains("open");
   $("fan").classList.toggle("open", open);
@@ -741,7 +951,7 @@ function closeFan() {
   $("fan-toggle").setAttribute("aria-expanded", "false");
 }
 // touching the house closes the fan and the colour sheet
-renderer.domElement.addEventListener("pointerdown", () => { closeFan(); $("palettes").hidden = true; });
+renderer.domElement.addEventListener("pointerdown", () => { closeFan(); $("palettes").hidden = true; $("styles").hidden = true; });
 buildPalettes();
 
 function hideUI(h) {
@@ -815,7 +1025,7 @@ function frame() {
     }
     updateLabels();
   }
-  renderer.render(scene, camera);
+  renderer.render(scene, view);
   const ms = performance.now() - t0;
   perf.frames++; perf.cpuMs += ms; perf.worstMs = Math.max(perf.worstMs, ms);
   requestAnimationFrame(frame);
@@ -828,6 +1038,8 @@ window.bricks3d = {
   setPalette: (id) => setPalette(id),
   setTime: (t) => setTime(t === "dusk"),
   mode: (m) => setMode(m),
+  // the app could not restyle (no network, a photo it couldn't read): stop waiting and say why
+  styleFailed: (msg) => { $("restyle").hidden = true; if (msg) showHint(String(msg)); },
   palettes: PALETTES.map(({ id, name }) => ({ id, name })),
   // how hard the phone is working: draw calls, triangles, average and worst frame (CPU side)
   quality: () => ({ dpr, min: DPR_MIN, max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1) }),

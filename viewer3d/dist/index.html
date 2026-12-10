@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title>Bricks Agent · 3D</title>
-  <link rel="stylesheet" href="viewer3d.css?v=84efcaf56e" />
+  <link rel="stylesheet" href="viewer3d.css?v=432e199af5" />
 </head>
 <body data-mode="outside">
   <div id="stage"></div>
@@ -20,6 +20,7 @@
   <header id="top" class="card title-card" hidden>
     <b id="name">Your house</b>
     <span id="sub"></span>
+    <button id="style-line" class="style-line" hidden><i>Front</i><span id="style-name"></span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </header>
 
   <!-- floors: a lift panel on the right edge, ground at the bottom like the building -->
@@ -31,6 +32,10 @@
 
   <!-- tools: one button that fans out -->
   <div id="fan" class="fan" hidden>
+    <button id="styles-btn" class="fan-item" style="--i:3" aria-label="Front elevation style">
+      <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/><path d="M8 13h.01M16 13h.01" stroke-width="2.6"/></svg>
+      <span>Elevation</span>
+    </button>
     <button id="explode" class="fan-item" style="--i:2" aria-label="Lift the floors apart">
       <svg viewBox="0 0 24 24"><path d="M12 3.5 20 7.5 12 11.5 4 7.5z"/><path d="M4 12.5 12 16.5 20 12.5"/><path d="M4 17 12 21 20 17"/></svg>
       <span>Lift floors</span>
@@ -61,6 +66,10 @@
         <svg viewBox="0 0 24 24"><path d="M3.5 8.2 12 4l8.5 4.2v8.6L12 21l-8.5-4.2z"/><path d="M3.5 8.2 12 12.4l8.5-4.2"/><path d="M12 12.4V21"/><path d="M7.7 10.3v5.4" opacity=".55"/></svg>
         <span>Dollhouse</span>
       </button>
+      <button data-mode="plan" role="tab">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 11h7v9M11 4v4M14 11h6M11 14h.01"/><path d="M14 4a5 5 0 0 0 5 5" opacity=".55"/></svg>
+        <span>Plan</span>
+      </button>
       <button data-mode="walk" role="tab">
         <svg viewBox="0 0 24 24"><path d="M8.2 3.2c1.6 0 2.4 1.9 2.2 4-.2 1.7-1 3.1-2.5 3.1S5.7 8.9 5.8 7.1C5.9 5 6.7 3.2 8.2 3.2z"/><path d="M6.2 12.9l3.5.4-.3 2.5a1.8 1.8 0 0 1-3.5-.4z"/><path d="M15.8 7.7c1.5 0 2.4 1.8 2.2 3.9-.2 1.7-1 3.1-2.5 3.1s-2.3-1.4-2.2-3.2c.1-2.1.9-3.8 2.5-3.8z"/><path d="M14 17.4l3.5-.4.3 2.5a1.8 1.8 0 0 1-3.5.4z"/></svg>
         <span>Walk in</span>
@@ -83,6 +92,36 @@
 
   <div id="stairsheet" class="card sheet stairsheet" hidden></div>
 
+  <!-- the front elevation: Indian styles, or describe one, or match a photo -->
+  <div id="styles" class="card sheet styles-sheet" hidden>
+    <div class="sheet-head">
+      <p class="sheet-title">Front elevation</p>
+      <button id="styles-close" class="sheet-x" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <form id="style-describe" class="describe" autocomplete="off">
+      <input id="style-words" maxlength="300" placeholder="Describe it — “grey modern with wooden louvers”" />
+      <button type="submit" aria-label="Make this front">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <button id="style-photo" class="photo-btn">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Match a photo of a front you like
+    </button>
+    <div id="style-list" class="style-list"></div>
+  </div>
+
+  <!-- while a new front is being built -->
+  <div id="restyle" class="restyle card" role="status" hidden>
+    <div class="bond" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p id="restyle-text">Building the new front…</p>
+  </div>
+
+  <!-- the plan's scale: as long on screen as the feet it says -->
+  <div id="scalebar" class="scalebar" hidden><span></span><b>10 ft</b></div>
+
   <!-- walking: where you are, where you can go, a thumb to move -->
   <div id="walkui" hidden>
     <button id="exit" hidden>Leave</button>
@@ -104,6 +143,6 @@
     <div id="stick" class="stick" aria-label="Walk"><div class="knob"></div></div>
   </div>
 
-  <script src="viewer3d.js?v=9042069f7b"></script>
+  <script src="viewer3d.js?v=1fe203caa1"></script>
 </body>
 </html>
