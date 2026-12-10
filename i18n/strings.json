@@ -153,6 +153,17 @@
   }
  },
  {
+  "key": "{area} sq ft",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "area": "Number(p.area_sqft).toLocaleString(\"en-IN\")"
+  }
+ },
+ {
   "key": "{area} sq ft · ground floor only",
   "origin": "server",
   "kind": "sentence",
@@ -174,6 +185,17 @@
    "area": "sqft(area)",
    "up": "floors - 1",
    "built": "sqft(area * floors)"
+  }
+ },
+ {
+  "key": "{area} sq ft of rooms",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "area": "builtUp.toLocaleString(\"en-IN\")"
   }
  },
  {
@@ -569,11 +591,37 @@
  },
  {
   "key": "{n} days ago",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet",
+   "project workflow"
+  ],
+  "slots": {
+   "n": "m ~/ (60 * 24)"
+  }
+ },
+ {
+  "key": "{n} floors",
   "origin": "server",
   "kind": "label",
   "where": [
-   "project workflow"
-  ]
+   "share"
+  ],
+  "slots": {
+   "n": "floors.length"
+  }
+ },
+ {
+  "key": "{n} h ago",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "n": "m ~/ 60"
+  }
  },
  {
   "key": "{n} log",
@@ -605,6 +653,17 @@
   ],
   "slots": {
    "n": "overdue.length"
+  }
+ },
+ {
+  "key": "{n} min ago",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "n": "m"
   }
  },
  {
@@ -892,6 +951,17 @@
   }
  },
  {
+  "key": "{rate} per sq ft",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "rate": "inr(q.cost_per_sqft_inr)"
+  }
+ },
+ {
   "key": "{rounded} recorded",
   "origin": "app",
   "kind": "label",
@@ -1069,6 +1139,17 @@
   "slots": {
    "stage": "T(stages[0].phase)",
    "days": "stages[0].days.value"
+  }
+ },
+ {
+  "key": "{style} front",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "style": "style.name"
   }
  },
  {
@@ -1560,6 +1641,14 @@
   }
  },
  {
+  "key": "1 floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "115.6–204.4 mm in a day (IMD: very heavy)",
   "origin": "server",
   "kind": "sentence",
@@ -1587,6 +1676,14 @@
   ]
  },
  {
+  "key": "3 months",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "3 or 4 photos of the plot — road side, corners, any slope or standing water. The owner sees them too.",
   "origin": "server",
   "kind": "sentence",
@@ -1595,14 +1692,39 @@
   ]
  },
  {
-  "key": "3D house",
+  "key": "30 days",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › ai › dollhouse page"
+   "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "3D",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "3D house",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › ai › dollhouse page",
+   "share"
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "3D house and its front",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -1651,6 +1773,14 @@
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "7 days",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -1785,12 +1915,31 @@
   ]
  },
  {
+  "key": "About 1 MB",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "about 1.5 kg per m² at 3 mm",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "calc › calculators › masonry"
   ]
+ },
+ {
+  "key": "About the {project} design",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "project": "p.name"
+  }
  },
  {
   "key": "Above 40 °C concrete sets too fast and cracks as it dries.",
@@ -1881,6 +2030,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Add a note (optional) — or we write a friendly one",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "hint inside an input box"
   ]
  },
  {
@@ -2329,7 +2489,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › ai › ai hub page"
+   "Projects › ai › ai hub page",
+   "Projects › project detail"
   ],
   "as": [
    "text on screen"
@@ -2449,6 +2610,14 @@
   ]
  },
  {
+  "key": "Always",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Amount received",
   "origin": "app",
   "kind": "label",
@@ -2498,6 +2667,17 @@
   "kind": "sentence",
   "where": [
    "Assistant › assistant page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Anyone who opens it will see that it is no longer shared. You can always send a new one.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
   ],
   "as": [
    "text on screen"
@@ -2735,6 +2915,14 @@
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "Ask your builder for a new link.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
   ]
  },
  {
@@ -3432,6 +3620,14 @@
   ]
  },
  {
+  "key": "Call",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Camera",
   "origin": "app",
   "kind": "label",
@@ -4093,6 +4289,17 @@
   ]
  },
  {
+  "key": "Copy link",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Cost impact (optional)",
   "origin": "app",
   "kind": "label",
@@ -4101,6 +4308,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Could not change the front just now. Try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › dollhouse page"
   ]
  },
  {
@@ -4214,6 +4429,14 @@
   ]
  },
  {
+  "key": "Could not open sharing just now. Try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Could not share: {x}",
   "origin": "app",
   "kind": "label",
@@ -4226,6 +4449,17 @@
   "slots": {
    "x": "'$e'.replaceFirst('Exception: '"
   }
+ },
+ {
+  "key": "Could not stop sharing just now. Try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "short message after an action"
+  ]
  },
  {
   "key": "Couldn't load your project",
@@ -4636,6 +4870,17 @@
   ]
  },
  {
+  "key": "Designed by {name}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "name": "builder.name"
+  }
+ },
+ {
   "key": "Details (optional)",
   "origin": "app",
   "kind": "label",
@@ -4771,6 +5016,22 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Draw a floor plan first",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Draw a site plan first",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -5161,6 +5422,14 @@
   ]
  },
  {
+  "key": "Every floor, with room sizes",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Every quality check, curing day and cube test on your house",
   "origin": "app",
   "kind": "sentence",
@@ -5316,6 +5585,14 @@
   ]
  },
  {
+  "key": "Expired",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Exterior paint needs a dry surface and a few dry hours after",
   "origin": "server",
   "kind": "sentence",
@@ -5468,6 +5745,23 @@
   "as": [
    "title",
    "name of a step in building a house"
+  ]
+ },
+ {
+  "key": "floor plans",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
+  "key": "Floor plans",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet",
+   "share"
   ]
  },
  {
@@ -6093,6 +6387,18 @@
   ]
  },
  {
+  "key": "Here is the design for {project}: {what}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "project": "req.project.name",
+   "what": "parts.join(\""
+  }
+ },
+ {
   "key": "Higher means more to fix. Based only on what the logs say.",
   "origin": "app",
   "kind": "sentence",
@@ -6303,6 +6609,14 @@
   "kind": "sentence",
   "where": [
    "insights"
+  ]
+ },
+ {
+  "key": "Inspections",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
   ]
  },
  {
@@ -6525,6 +6839,14 @@
   ]
  },
  {
+  "key": "just now",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Just their contact details — they do not need an account.",
   "origin": "app",
   "kind": "sentence",
@@ -6572,7 +6894,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › catch up page"
+   "Projects › catch up page",
+   "Projects › share design sheet"
   ],
   "as": [
    "text on screen"
@@ -6931,6 +7254,33 @@
   ]
  },
  {
+  "key": "Link copied — paste it anywhere",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
+  "key": "Links you have shared",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Live",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Loading",
   "origin": "app",
   "kind": "label",
@@ -7060,6 +7410,14 @@
   "slots": {
    "x": "_relative(_generatedAt!)"
   }
+ },
+ {
+  "key": "Make a quotation first",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
  },
  {
   "key": "Make report",
@@ -7473,6 +7831,25 @@
   "kind": "label",
   "where": [
    "BOQ › boq calculator"
+  ]
+ },
+ {
+  "key": "Namaste {name},",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "name": "link.to_name"
+  }
+ },
+ {
+  "key": "Namaste,",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -8130,6 +8507,14 @@
   ]
  },
  {
+  "key": "Not opened yet",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Nothing due",
   "origin": "app",
   "kind": "label",
@@ -8541,6 +8926,17 @@
   ]
  },
  {
+  "key": "One link that opens on any phone — no app needed.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "One number, one account. Your owner and site team join free.",
   "origin": "app",
   "kind": "sentence",
@@ -8623,6 +9019,22 @@
   }
  },
  {
+  "key": "Only the builder can change the front of the house.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › dollhouse page"
+  ]
+ },
+ {
+  "key": "Only the builder can share the design.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "only you see this",
   "origin": "app",
   "kind": "label",
@@ -8673,11 +9085,27 @@
   ]
  },
  {
+  "key": "Open it on your phone — no app needed.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Open payments",
   "origin": "server",
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Open the 3D house",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -8713,6 +9141,29 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Opened {n} times · last {ago}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "n": "views",
+   "ago": "_ago(l['last_viewed_at'])"
+  }
+ },
+ {
+  "key": "Opened once · {ago}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "ago": "_ago(l['last_viewed_at'])"
+  }
  },
  {
   "key": "Openings to deduct",
@@ -8801,6 +9252,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Other apps",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -8975,6 +9434,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Paid in stages, as the work reaches them",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
   ]
  },
  {
@@ -9333,6 +9800,14 @@
   ]
  },
  {
+  "key": "Plans",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Plans & estimates",
   "origin": "app",
   "kind": "label",
@@ -9398,6 +9873,18 @@
   ]
  },
  {
+  "key": "plot {w}' × {d}'",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "w": "sp.result.plot.width_ft",
+   "d": "sp.result.plot.depth_ft"
+  }
+ },
+ {
   "key": "Plot no., layout, area, city",
   "origin": "app",
   "kind": "sentence",
@@ -9417,6 +9904,14 @@
   ],
   "as": [
    "name of a step in building a house"
+  ]
+ },
+ {
+  "key": "Plot, setbacks and the road",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -9587,6 +10082,23 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "price",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
+  "key": "Price",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet",
+   "share"
   ]
  },
  {
@@ -9897,6 +10409,20 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Quoted on {date}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "date": "new Date(qt.createdAt).toLocaleDateString(\"en-IN\"",
+   "day": "\"numeric\"",
+   "month": "\"short\"",
+   "year": "\"numeric\""
+  }
  },
  {
   "key": "Quotes appear here as sellers send them. Pull down to refresh.",
@@ -10849,6 +11375,14 @@
   ]
  },
  {
+  "key": "see the floor plans",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "See the plan",
   "origin": "server",
   "kind": "label",
@@ -10924,6 +11458,17 @@
   ]
  },
  {
+  "key": "Send again on WhatsApp",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Send code",
   "origin": "app",
   "kind": "label",
@@ -10932,6 +11477,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Send on WhatsApp",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -10960,6 +11513,17 @@
   "where": [
    "project workflow"
   ]
+ },
+ {
+  "key": "Send to {name} on WhatsApp",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "name": "widget.clientName"
+  }
  },
  {
   "key": "Send to owner on WhatsApp",
@@ -11062,6 +11626,14 @@
   ]
  },
  {
+  "key": "Setbacks differ by city and road width; they are confirmed with the local authority before work starts.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Sets the contract value and lays out the stage payments, ready to ask for.",
   "origin": "app",
   "kind": "sentence",
@@ -11142,6 +11714,20 @@
   ]
  },
  {
+  "key": "Share the design",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › dollhouse page",
+   "Projects › project detail",
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "tooltip",
+   "text on screen"
+  ]
+ },
+ {
   "key": "Shared by several sites",
   "origin": "app",
   "kind": "label",
@@ -11151,6 +11737,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Shared with Bricks Agent",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -11211,6 +11805,14 @@
   ]
  },
  {
+  "key": "Site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Site address",
   "origin": "app",
   "kind": "label",
@@ -11257,6 +11859,7 @@
   "kind": "label",
   "where": [
    "Owner › owner timeline",
+   "Projects › project detail",
    "SiteLog › site log page"
   ],
   "as": [
@@ -11340,11 +11943,20 @@
   ]
  },
  {
+  "key": "site plan",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Site plan",
   "origin": "both",
   "kind": "label",
   "where": [
    "Projects › ai › ai hub page",
+   "Projects › share design sheet",
    "project workflow"
   ],
   "as": [
@@ -11507,6 +12119,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "So they can call or WhatsApp you",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -12022,6 +12642,28 @@
   ]
  },
  {
+  "key": "Stop sharing",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Stop sharing this link?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Stop work at height",
   "origin": "server",
   "kind": "label",
@@ -12060,6 +12702,14 @@
   "kind": "sentence",
   "where": [
    "siteWeather"
+  ]
+ },
+ {
+  "key": "Stopped",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
   ]
  },
  {
@@ -12282,6 +12932,14 @@
   ]
  },
  {
+  "key": "Tap a plan to open it full size and zoom in.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Tap any line to put in your own rate or quantity.",
   "origin": "app",
   "kind": "sentence",
@@ -12304,6 +12962,14 @@
   ]
  },
  {
+  "key": "Team",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ]
+ },
+ {
   "key": "Team size",
   "origin": "app",
   "kind": "label",
@@ -12323,6 +12989,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Terms",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -12433,6 +13107,14 @@
   ]
  },
  {
+  "key": "The link works for",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "The next 8 weeks",
   "origin": "app",
   "kind": "label",
@@ -12509,6 +13191,22 @@
   ]
  },
  {
+  "key": "The price",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
+  "key": "the price, stage by stage",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "THE QUOTES, CHEAPEST FIRST",
   "origin": "app",
   "kind": "label",
@@ -12533,6 +13231,14 @@
   "kind": "sentence",
   "where": [
    "profit"
+  ]
+ },
+ {
+  "key": "the site plan",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -12634,6 +13340,22 @@
   ]
  },
  {
+  "key": "This design link has expired.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
+  "key": "This design link is no longer shared.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "This invite can't be opened",
   "origin": "app",
   "kind": "sentence",
@@ -12643,6 +13365,20 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "This link works until {date}.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ],
+  "slots": {
+   "date": "new Date(l.expires_at).toLocaleDateString(\"en-IN\"",
+   "day": "\"numeric\"",
+   "month": "\"short\"",
+   "year": "\"numeric\""
+  }
  },
  {
   "key": "This request could not be loaded.",
@@ -13022,6 +13758,14 @@
   }
  },
  {
+  "key": "Total, with GST",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Totals are enough — you don't need every bill. From today the app keeps the books.",
   "origin": "app",
   "kind": "sentence",
@@ -13098,6 +13842,14 @@
   "kind": "label",
   "where": [
    "siteWeather"
+  ]
+ },
+ {
+  "key": "Turn it, look inside every floor, or walk through the rooms.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
   ]
  },
  {
@@ -13479,6 +14231,30 @@
   ]
  },
  {
+  "key": "Walk around it, look inside every floor",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "walk around the 3D house",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "share"
+  ]
+ },
+ {
+  "key": "Walk around the house",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Wall height",
   "origin": "app",
   "kind": "label",
@@ -13716,6 +14492,14 @@
   ]
  },
  {
+  "key": "What goes in",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "What happened?",
   "origin": "app",
   "kind": "sentence",
@@ -13869,6 +14653,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "WhatsApp",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -14466,6 +15258,14 @@
   }
  },
  {
+  "key": "Your builder",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
+  ]
+ },
+ {
   "key": "Your builder connects you to your house with an invite link. Open it after you sign up and the project appears here.",
   "origin": "app",
   "kind": "sentence",
@@ -14645,6 +15445,14 @@
   ]
  },
  {
+  "key": "Your phone number",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › share design sheet"
+  ]
+ },
+ {
   "key": "Your plan",
   "origin": "app",
   "kind": "label",
@@ -14662,6 +15470,17 @@
   "where": [
    "project workflow"
   ]
+ },
+ {
+  "key": "Your quotation, {total}, stage by stage — never your costs",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › share design sheet"
+  ],
+  "slots": {
+   "total": "_inr(_can['price_total'] as num)"
+  }
  },
  {
   "key": "Your rate is kept for this site and used every time you re-price. Economy and premium are worked out from it.",

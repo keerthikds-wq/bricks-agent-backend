@@ -62,6 +62,29 @@ app.use("/viewer3d", helmet({
     // the page is always fresh; its assets carry a content hash (viewer3d/stamp.js) and keep for a month
     setHeaders: (res, file) => res.setHeader("Cache-Control", file.endsWith(".html") ? "no-cache" : "public, max-age=2592000, immutable"),
 }));
+// Shared designs (Controller/share): a page anyone with the link can open — no
+// sign-in. Its own script and style only; pictures from here and Cloudinary; the
+// 3D viewer framed from this same site.
+const shareCtl = require("./Controller/share");
+app.use("/d", rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false }), helmet({
+    contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+            "script-src": ["'self'"],
+            "style-src": ["'self'"],
+            "img-src": ["'self'", "data:", "https://res.cloudinary.com"],
+            "frame-src": ["'self'"],
+            "connect-src": ["'self'"],
+        },
+    },
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: "no-referrer" },
+}));
+app.use("/d/_", express.static("share", { maxAge: "7d" }));
+app.get("/d/:token", shareCtl.page);
+app.get("/d/:token/scene.json", shareCtl.scene);
+app.get("/d/:token/floor/:i.svg", shareCtl.floorSvg);
+app.get("/d/:token/site.svg", shareCtl.siteSvg);
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10mb' }));
 app.use(session({

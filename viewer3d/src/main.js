@@ -22,6 +22,9 @@ const post = (msg) => {
   try { window.BricksBridge?.postMessage(JSON.stringify(msg)); } catch (_) { /* not inside the app */ }
 };
 const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// opened from a shared link (Controller/share): look, don't change — no restyling, nothing sent anywhere
+const SHARED = /[?&]shared(&|=|$)/.test(location.search);
+if (SHARED) document.body.classList.add("shared");
 
 /* ───────────────────────────── tweens ───────────────────────────── */
 const tweens = new Set();
@@ -880,7 +883,7 @@ function showStyle() {
 }
 function openStyles() {
   const e = S && S.elevation;
-  if (!e) return;
+  if (!e || SHARED) return;
   const list = $("style-list");
   list.innerHTML = "";
   for (const st of e.styles || []) {
@@ -1038,6 +1041,40 @@ window.bricks3d = {
   setPalette: (id) => setPalette(id),
   setTime: (t) => setTime(t === "dusk"),
   mode: (m) => setMode(m),
+  /**
+   * A picture of the house for a shared link's preview: 1200 × 630 (what WhatsApp
+   * shows), the house framed from the way you are looking at it now (from the
+   * road if you're in the plan or walking). JPEG data URL.
+   */
+  snapshot: (w = 1200, h = 630) => {
+    if (!built) return null;
+    const size = renderer.getSize(new THREE.Vector2()), dpr = renderer.getPixelRatio();
+    const cam = camera.clone();
+    cam.aspect = w / h; cam.fov = 40; cam.updateProjectionMatrix();
+    const dir = mode === "outside" || mode === "dollhouse" ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(0.42, 0.36, 0.86).normalize();
+    const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + 3;
+    const pts = [];
+    for (const x of [-4, W + 4]) for (const y of [0, H]) for (const z of [4, -D - 4]) pts.push(new THREE.Vector3(x, y, z));
+    const target = new THREE.Vector3(W / 2, H * 0.42, -D / 2);
+    const fits = (dist) => {
+      cam.position.copy(target).addScaledVector(dir, dist); cam.lookAt(target); cam.updateMatrixWorld();
+      return pts.every((q) => { const v = q.clone().project(cam); return Math.abs(v.x) < 0.86 && Math.abs(v.y) < 0.86; });
+    };
+    let lo = 5, hi = 3000;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    fits(hi);
+    const clip = renderer.clippingPlanes;
+    renderer.clippingPlanes = [];
+    renderer.setPixelRatio(1);
+    renderer.setSize(w, h, false);
+    renderer.render(scene, cam);
+    const url = renderer.domElement.toDataURL("image/jpeg", 0.86);
+    renderer.clippingPlanes = clip;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(size.x, size.y, false);
+    renderer.render(scene, view);
+    return url;
+  },
   // the app could not restyle (no network, a photo it couldn't read): stop waiting and say why
   styleFailed: (msg) => { $("restyle").hidden = true; if (msg) showHint(String(msg)); },
   palettes: PALETTES.map(({ id, name }) => ({ id, name })),

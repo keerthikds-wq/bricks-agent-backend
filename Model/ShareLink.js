@@ -1,0 +1,42 @@
+const { model, Schema } = require("mongoose");
+
+/**
+ * A design shared outside the app: one unguessable link (/d/<token>) that
+ * opens a page anyone can read on a phone — the 3D house in its front style,
+ * the floor plans, the site plan, and (only if the builder chose) the
+ * quotation. Never the builder's own costs.
+ *
+ * The link points at what was shared (the plan, site plan and quotation of
+ * that moment) but the 3D house and its front stay live: restyle the front
+ * and the link shows the new one.
+ */
+const shareLinkSchema = new Schema(
+    {
+        token:      { type: String, required: true, unique: true },
+        project_id: { type: Schema.Types.ObjectId, ref: "project", required: true, index: true },
+        created_by: { type: Schema.Types.ObjectId, ref: "user", required: true },
+        include: {
+            house3d:    { type: Boolean, default: true },
+            floorPlans: { type: Boolean, default: true },
+            sitePlan:   { type: Boolean, default: true },
+            price:      { type: Boolean, default: false },   // the quotation only
+            contact:    { type: Boolean, default: true },    // the builder's name and phone
+        },
+        // what was shared, pinned
+        floor_plan_id: { type: Schema.Types.ObjectId, default: null },
+        site_plan_id:  { type: Schema.Types.ObjectId, default: null },
+        quotation_id:  { type: Schema.Types.ObjectId, default: null },
+        cover_url:  { type: String, default: "" },          // a 3D snapshot, else the plan's picture
+        message:    { type: String, default: "" },
+        lang:       { type: String, default: "en" },        // the page opens in the builder's language
+        to_name:    { type: String, default: "" },
+        expires_at: { type: Date, default: null },
+        revoked:    { type: Boolean, default: false },
+        views:      { type: Number, default: 0 },
+        last_viewed_at: { type: Date, default: null },
+        last_told_at:   { type: Date, default: null },      // when the builder was last told it was opened
+    },
+    { timestamps: true }
+);
+
+module.exports = model("share_link", shareLinkSchema);

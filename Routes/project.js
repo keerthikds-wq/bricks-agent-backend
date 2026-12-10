@@ -185,5 +185,10 @@ router.get ("/:pid/ai/plan-wadi",     Auth, projectAccess("any"),     ai.planWad
 router.get ("/:pid/ai/plan-quantities", Auth, projectAccess("any"),   ai.planQuantities);
 router.get ("/:pid/ai/plan-dollhouse",  Auth, projectAccess("any"),   ai.planDollhouse);
 router.put ("/:pid/elevation",          Auth, projectAccess("builder"), ai.setElevation);
+// sharing the design: a link for WhatsApp (Controller/share)
+const shares = require("../Controller/share");
+router.post  ("/:pid/shares",       Auth, projectAccess("builder"), shares.create);
+router.get   ("/:pid/shares",       Auth, projectAccess("builder"), shares.list);
+router.delete("/:pid/shares/:sid",  Auth, projectAccess("builder"), shares.revoke);
 
 module.exports = router;
