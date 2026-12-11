@@ -1774,50 +1774,6 @@
   }
  },
  {
-  "key": "${levels[t]}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "${levels[tier]}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "${r[t]}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "${r[tier]}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "₹{amount} less than the highest quote.",
   "origin": "app",
   "kind": "sentence",
