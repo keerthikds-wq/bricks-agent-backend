@@ -43,6 +43,7 @@ router.post("/",          Auth, requireActivePlan("create_project"), ctrl.create
 router.get   ("/:pid",              Auth, projectAccess("any"),     ctrl.getProject);
 router.patch ("/:pid",              Auth, projectAccess("builder"), ctrl.updateProject);
 router.delete("/:pid",              Auth, projectAccess("builder"), ctrl.deleteProject);
+router.post  ("/:pid/reset",        Auth, projectAccess("builder"), ctrl.resetProject);
 router.put   ("/:pid/phase/:index", Auth, projectAccess("builder", "field_staff"),
                                           requireCapability("can_log_progress"), ctrl.updatePhase);
 

@@ -82,7 +82,10 @@ const projectSchema = new Schema(
             tier:           { type: String, default: "" },
             estimate_total: { type: Number, default: 0 },
             estimate_id:    { type: Schema.Types.ObjectId, default: null },
+            sqft:           { type: Number, default: 0 },     // the size the estimate was made for
         },
+        // an approval made before the lock existed has been looked at (Controller/project getProject)
+        budget_carried: { type: Boolean, default: false },
 
         // ── The outside of the house (Utils/elevation): a style and what was changed from it ──
         elevation: {

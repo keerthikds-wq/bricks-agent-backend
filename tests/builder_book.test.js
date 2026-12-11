@@ -325,6 +325,46 @@ const fake = () => new Promise((resolve) => {
     eq("a form can't move a locked budget (only the estimate can)", (await Project.findById(Bs._id).lean()).budget, before);
     await Project.updateOne({ _id: Bs._id }, { $set: { floors: 1 } });
 
+    console.log("\n--- a budget approved before the lock existed ---");
+    {
+        const Milestone = require(path.join(REPO, "Model/Milestone"));
+        const mk = async (name, sizeNow, madeFor) => {
+            const pr = await Project.create({ builder_id: B._id, name, status: "active", built_up_sqft: sizeNow, budget: 4200000 });
+            await AiArtifact.create({ project_id: pr._id, user_id: B._id, kind: "cost_estimate", input: { engine: "builder_book", baseline: true, baseline_tier: "standard" },
+                result: { basis: { built_up_sqft: madeFor }, tiers: { standard: { total_cost_inr: 4100000 } } } });
+            return pr;
+        };
+        const same = await mk("Old approval, same size", 4500, 4400);
+        const g1 = await api.get(`/api/projects/${same._id}`).set(tok(B));
+        eq("made for this size → carried over as the approved budget", [g1.body.data.budget_locked, g1.body.data.budget_basis.estimate_total, g1.body.data.budget_basis.sqft], [true, 4100000, 4400]);
+        const other = await mk("Old approval, another size", 4500, 720);
+        const g2 = await api.get(`/api/projects/${other._id}`).set(tok(B));
+        check("made for 720 sq ft on a 4,500 sq ft site → not an approval of this house: left open", g2.body.data.budget_locked === false && g2.body.data.budget === 4200000, JSON.stringify(g2.body.data.budget_basis));
+        check("…and looked at only once", (await Project.findById(other._id).lean()).budget_carried === true);
+        await api.post(`/api/projects/${other._id}/estimate`).set(tok(B)).send({});
+        const est = (await api.post(`/api/projects/${other._id}/estimate`).set(tok(B)).send({})).body.data;
+        const lk = await api.post(`/api/projects/${other._id}/estimate/adopt`).set(tok(B)).send({ tier: "standard", id: est.id });
+        eq("approving the fresh estimate locks it, with the size it was made for", [lk.status, (await Project.findById(other._id).lean()).budget_basis.sqft], [200, 4500]);
+
+        console.log("\n--- reset the stages, remove the project ---");
+        const ms = await Milestone.insertMany([1, 2, 3, 4].map((i) => ({ project_id: same._id, title: `Stage ${i}`, completed: i <= 3, completed_at: new Date() })));
+        void ms;
+        await Project.updateOne({ _id: same._id }, { $set: { progress: 75, "workflow.marked": ["site_plan"], "workflow.skipped": ["soil_test"] } });
+        const ProjectPayment = require(path.join(REPO, "Model/ProjectPayment"));
+        await ProjectPayment.create({ project_id: same._id, amount: 500000, purpose: "Foundation", status: "paid" });
+        eq("nothing to reset → asked what", (await api.post(`/api/projects/${same._id}/reset`).set(tok(B)).send({})).status, 400);
+        const rs = await api.post(`/api/projects/${same._id}/reset`).set(tok(B)).send({ stages: true, journey: true });
+        const after = await Project.findById(same._id).lean();
+        eq("every stage unticked, progress back to 0, the journey's marks cleared", [rs.status, await Milestone.countDocuments({ project_id: same._id, completed: true }), after.progress, after.workflow.marked.length, after.workflow.skipped.length], [200, 0, 0, 0, 0]);
+        eq("…the money untouched", (await ProjectPayment.findOne({ project_id: same._id }).lean()).status, "paid");
+        const N2 = await User.create({ name: "Other builder", phone: "9810000077", pincode: "560001", role: "builder" });
+        check("someone else can't reset it", [403, 404].includes((await api.post(`/api/projects/${same._id}/reset`).set(tok(N2)).send({ stages: true })).status));
+        check("…or remove it", [403, 404].includes((await api.delete(`/api/projects/${same._id}`).set(tok(N2))).status));
+        eq("the builder removes it", (await api.delete(`/api/projects/${same._id}`).set(tok(B))).status, 200);
+        check("…gone from the list", !((await api.get("/api/projects").set(tok(B))).body.data || []).some((x) => String(x._id) === String(same._id)));
+        eq("…and from its own page", (await api.get(`/api/projects/${same._id}`).set(tok(B))).status, 404);
+    }
+
     console.log("\n--- only the site's builder ---");
     const no = await api.post(`/api/projects/${Bs._id}/estimate`).set(tok(other)).send({});
     check("another builder cannot price this site", [403, 404].includes(no.status), no.status);

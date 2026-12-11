@@ -212,6 +212,20 @@
   }
  },
  {
+  "key": "{area} sq ft in all",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "area": "fmt.format(area)"
+  }
+ },
+ {
   "key": "{area} sq ft of rooms",
   "origin": "server",
   "kind": "sentence",
@@ -832,7 +846,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "People › people page"
+   "People › people page",
+   "Projects › project edit sheet"
   ],
   "as": [
    "short message after an action"
@@ -2101,6 +2116,14 @@
   }
  },
  {
+  "key": "About the project",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Above 40 °C concrete sets too fast and cracks as it dries.",
   "origin": "server",
   "kind": "sentence",
@@ -2529,17 +2552,6 @@
   ]
  },
  {
-  "key": "Address, plot size, floors, budget, handover date",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › project detail"
-  ],
-  "as": [
-   "line under a title"
-  ]
- },
- {
   "key": "Adds 3–4 curing days (IS 456 cl 13.5.1)",
   "origin": "app",
   "kind": "sentence",
@@ -2782,6 +2794,17 @@
   "kind": "label",
   "where": [
    "pdf › bricks docs"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Another size",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ],
   "as": [
    "text on screen"
@@ -3838,11 +3861,26 @@
   ]
  },
  {
+  "key": "Built-up area saved — every tool uses it now",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "Built-up area, all floors",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › estimate page",
    "Projects › project edit sheet"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -4238,6 +4276,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › project edit sheet",
    "copilot"
   ],
   "as": [
@@ -4304,6 +4343,22 @@
   ]
  },
  {
+  "key": "Clear the site journey",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Clear the site journey?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Clients, suppliers & team",
   "origin": "app",
   "kind": "label",
@@ -4348,6 +4403,14 @@
   "kind": "label",
   "where": [
    "l10n › language picker"
+  ]
+ },
+ {
+  "key": "Commercial",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -4413,6 +4476,14 @@
    "n": "i['n']",
    "x": "i['source'] == 'your bills' ? 'of your bills' : 'of your oth"
   }
+ },
+ {
+  "key": "Completed",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
  },
  {
   "key": "Concrete",
@@ -5652,22 +5723,23 @@
   ]
  },
  {
-  "key": "Edit project details",
+  "key": "Edit supplier",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project detail"
+   "People › people page"
   ],
   "as": [
    "title"
   ]
  },
  {
-  "key": "Edit supplier",
+  "key": "Edit the project",
   "origin": "app",
   "kind": "label",
   "where": [
-   "People › people page"
+   "Projects › project detail",
+   "Projects › project edit sheet"
   ],
   "as": [
    "title"
@@ -5854,6 +5926,25 @@
   "as": [
    "title"
   ]
+ },
+ {
+  "key": "Every stage is unticked — progress is back to 0%",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Every stage of {name} goes back to not done and progress to 0%. Payments already raised or paid are not changed.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "slots": {
+   "name": "widget.project.name"
+  }
  },
  {
   "key": "Every step this site needs is done",
@@ -6585,6 +6676,17 @@
   ]
  },
  {
+  "key": "Give the project a name",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "Glazed vitrified 4'×2' — Kajaria, Somany, Johnson",
   "origin": "server",
   "kind": "sentence",
@@ -7043,6 +7145,19 @@
   ]
  },
  {
+  "key": "How big is the whole building? The site says {area} sq ft — this estimate took that per floor: {area} × {floors} = {total} sq ft.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "area": "fmt.format(area)",
+   "floors": "floors",
+   "total": "fmt.format(total)"
+  }
+ },
+ {
   "key": "HOW IT IS WORKED OUT",
   "origin": "app",
   "kind": "sentence",
@@ -7185,6 +7300,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Industrial",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -7335,6 +7458,36 @@
   "kind": "sentence",
   "where": [
    "siteWeather"
+  ]
+ },
+ {
+  "key": "Is the building {total} sq ft in all (every floor)? Confirm it, and the estimate is priced for it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "total": "fmt.format(total)"
+  }
+ },
+ {
+  "key": "It leaves your list and everyone else's on the project. Type the project name to confirm.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "It leaves your list and everyone else's. Its records are kept — ask us to bring it back.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -8538,6 +8691,17 @@
   ]
  },
  {
+  "key": "Name, owner, address, size, floors, budget, dates · start over or remove",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
   "key": "NDMA heat-wave guidelines",
   "origin": "server",
   "kind": "label",
@@ -9219,6 +9383,14 @@
   ]
  },
  {
+  "key": "Notes about the project (optional)",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Nothing due",
   "origin": "app",
   "kind": "label",
@@ -9597,6 +9769,14 @@
   "kind": "label",
   "where": [
    "officialAlerts"
+  ]
+ },
+ {
+  "key": "On hold",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -10100,7 +10280,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "label or button"
@@ -10145,7 +10326,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "label or button"
@@ -10544,9 +10726,10 @@
  },
  {
   "key": "Planning",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › project edit sheet",
    "project workflow"
   ],
   "as": [
@@ -11046,6 +11229,14 @@
   ]
  },
  {
+  "key": "Progress goes back to 0%. Payments already raised or paid stay as they are.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Progress report",
   "origin": "app",
   "kind": "label",
@@ -11086,9 +11277,6 @@
   "kind": "label",
   "where": [
    "Projects › project edit sheet"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -11107,7 +11295,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "label or button"
@@ -11688,7 +11877,8 @@
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "People › people page"
+   "People › people page",
+   "Projects › project edit sheet"
   ],
   "as": [
    "text on screen"
@@ -11745,6 +11935,22 @@
   ],
   "as": [
    "tooltip"
+  ]
+ },
+ {
+  "key": "Remove this project",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Renovation",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -11830,6 +12036,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Residential",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -12075,7 +12289,8 @@
   "kind": "label",
   "where": [
    "Calculators › calculator screen",
-   "Profile › builder profile"
+   "Profile › builder profile",
+   "Projects › ai › estimate page"
   ],
   "as": [
    "label or button",
@@ -13090,6 +13305,14 @@
   ]
  },
  {
+  "key": "sq ft",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Sri Cement Agencies",
   "origin": "app",
   "kind": "label",
@@ -13309,6 +13532,14 @@
   ]
  },
  {
+  "key": "Start date",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Start late — frost",
   "origin": "server",
   "kind": "label",
@@ -13337,14 +13568,23 @@
   ]
  },
  {
-  "key": "Started {date}",
-  "origin": "server",
+  "key": "Start over or remove",
+  "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Started {date}",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet",
    "project workflow"
   ],
   "slots": {
-   "date": "dayLabel(f.firstUpdate.createdAt)"
+   "date": "DateFormat('d MMM yyyy').format(_start!)"
   }
  },
  {
@@ -13468,6 +13708,22 @@
    "length": "_steps.length",
    "x2": "_steps[_step]"
   }
+ },
+ {
+  "key": "Steps you marked done or skipped come back, so the app asks for them again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Steps you marked done or skipped come back, so the app asks for them again. Nothing you recorded is deleted.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
  },
  {
   "key": "STILL TO SETTLE ON THIS SITE",
@@ -14112,6 +14368,17 @@
   ]
  },
  {
+  "key": "The owner's phone is a 10-digit mobile number",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "The people you buy cement, steel and sand from. Price requests go to them on WhatsApp — they don't need the app.",
   "origin": "server",
   "kind": "sentence",
@@ -14198,6 +14465,14 @@
   "kind": "sentence",
   "where": [
    "profit"
+  ]
+ },
+ {
+  "key": "The site journey starts again",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -14299,6 +14574,17 @@
   ]
  },
  {
+  "key": "This budget was approved against an estimate for {made} sq ft; the site is now {size} sq ft. Re-estimate and approve it again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "This channel is used for important notifications.",
   "origin": "app",
   "kind": "sentence",
@@ -14379,20 +14665,6 @@
   "as": [
    "text on screen"
   ]
- },
- {
-  "key": "This size is the site's area × {floors} floors. If the building is a different size, put its built-up area (all floors) in the site's details.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "floors": "_n(basis['floors'])"
-  }
  },
  {
   "key": "Thu",
@@ -14894,6 +15166,14 @@
   ]
  },
  {
+  "key": "Under construction",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Under way",
   "origin": "server",
   "kind": "label",
@@ -14965,6 +15245,30 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Untick all",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Untick every stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Untick every stage?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -15830,6 +16134,17 @@
   ]
  },
  {
+  "key": "Where the work is",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "WHERE THESE NUMBERS COME FROM",
   "origin": "app",
   "kind": "sentence",
@@ -16186,6 +16501,20 @@
   "as": [
    "title"
   ]
+ },
+ {
+  "key": "Yes, {total} sq ft",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "total": "fmt.format(total)"
+  }
  },
  {
   "key": "yesterday",

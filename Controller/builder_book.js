@@ -117,7 +117,7 @@ exports.adopt = async (req, res) => {
         const below_pct = Math.round(((t.total_cost_inr - budget) / t.total_cost_inr) * 1000) / 10;
         await Project.updateOne({ _id: req.project._id }, { $set: {
             budget, budget_locked: true, budget_locked_at: new Date(),
-            budget_basis: { tier, estimate_total: t.total_cost_inr, estimate_id: art._id },
+            budget_basis: { tier, estimate_total: t.total_cost_inr, estimate_id: art._id, sqft: Math.round(Number(art.result?.basis?.built_up_sqft) || 0) },
         } });
         art.input = { ...(art.input || {}), baseline: true, baseline_tier: tier, boq_id: boq._id, adopted_at: new Date() };
         art.markModified("input");

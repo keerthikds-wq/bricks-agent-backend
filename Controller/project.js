@@ -123,10 +123,41 @@ exports.listProjects = async (req, res) => {
     }
 };
 
+/**
+ * A budget made from an estimate before the lock existed (adopt set only the
+ * amount): carry it over as the approved budget — but only when that estimate
+ * was made for this site's size. One made for another size (a 720 sq ft floor
+ * plan on a 4,500 sq ft site) is not an approval of this house: it stays open,
+ * and the estimate screen prices the site afresh. Looked at once per site.
+ */
+async function carryOldApproval(p) {
+    if (p.budget_locked || p.budget_carried || !(p.budget > 0)) return null;
+    const AiArtifact = require("../Model/AiArtifact");
+    const base = await AiArtifact.findOne({ project_id: p._id, kind: "cost_estimate", is_delete: 0, "input.baseline": true }).sort({ createdAt: -1 }).lean();
+    const set = { budget_carried: true };
+    if (base) {
+        const { siteSize } = require("../Utils/siteSize");
+        const size = siteSize(p).sqft;
+        const made = Number(base.result?.basis?.built_up_sqft) || 0;
+        const tier = base.input?.baseline_tier || "standard";
+        const total = Number(base.result?.tiers?.[tier]?.total_cost_inr) || 0;
+        if (size > 0 && made > 0 && Math.abs(made - size) / size <= 0.15 && total > 0) {
+            Object.assign(set, { budget_locked: true, budget_locked_at: base.updatedAt || base.createdAt || new Date(),
+                budget_basis: { tier, estimate_total: total, estimate_id: base._id, sqft: Math.round(made) } });
+        }
+    }
+    await Project.updateOne({ _id: p._id }, { $set: set });
+    return set;
+}
+
 // GET /api/projects/:pid   (projectAccess("any"))
 exports.getProject = async (req, res) => {
     try {
         const p = req.project.toObject();
+        if (req.projectRole === "builder") {
+            const carried = await carryOldApproval(p).catch(() => null);
+            if (carried) Object.assign(p, carried);
+        }
         p.my_role       = req.projectRole;
         p.my_capabilities = req.membership
             ? {
@@ -192,6 +223,34 @@ exports.deleteProject = async (req, res) => {
         return ok(res, { deleted: true });
     } catch (err) {
         console.error("deleteProject error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+// POST /api/projects/:pid/reset   { stages?: true, journey?: true }   (builder only)
+// Start the site's progress over: every stage unticked (progress worked out again)
+// and the site journey's marks and skips cleared. Money is never touched — a
+// payment already raised or paid stays exactly as it is.
+exports.resetProject = async (req, res) => {
+    try {
+        const b = req.body || {};
+        if (!b.stages && !b.journey) return fail(res, 400, "Say what to reset: stages, journey or both.");
+        const out = {};
+        if (b.stages) {
+            await Milestone.updateMany({ project_id: req.project._id, is_delete: 0 }, { $set: { completed: false, completed_at: null, completed_by: null } });
+            const phases = (req.project.phases || []).map((ph) => ({ ...(ph.toObject ? ph.toObject() : ph), status: "pending", completed_at: undefined }));
+            await Project.updateOne({ _id: req.project._id }, { $set: { phases, progress: 0 } });
+            const { recomputeProgress } = require("./project_collab");
+            out.progress = (await recomputeProgress(req.project._id)) ?? 0;
+            emitToProject(req.project._id, "project:reset", { stages: true, progress: out.progress });
+        }
+        if (b.journey) {
+            await Project.updateOne({ _id: req.project._id }, { $set: { "workflow.skipped": [], "workflow.marked": [] } });
+            out.journey = true;
+        }
+        return ok(res, out);
+    } catch (err) {
+        console.error("resetProject error:", err);
         return fail(res, 500, "Server error");
     }
 };
