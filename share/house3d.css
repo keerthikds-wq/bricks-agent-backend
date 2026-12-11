@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e9eef2; }
+iframe { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; border: 0; display: block; }
+.err { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; padding: 14px 18px; border-radius: 14px; background: rgba(31, 42, 55, .9); color: #fff; font: 600 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; z-index: 2; }
+.err a { color: #f0a477; }

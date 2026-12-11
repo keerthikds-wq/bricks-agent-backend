@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title>Bricks Agent · 3D</title>
-  <link rel="stylesheet" href="viewer3d.css?v=2f9351ac53" />
+  <link rel="stylesheet" href="viewer3d.css?v=78966815fa" />
 </head>
 <body data-mode="outside">
   <div id="stage"></div>
@@ -23,12 +23,24 @@
     <button id="style-line" class="style-line" hidden><i>Front</i><span id="style-name"></span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </header>
 
+  <!-- the guided tour: round the outside, floor by floor, then room to room -->
+  <button id="tour" class="tour-btn" hidden aria-label="Play a guided tour of the house">
+    <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+    <span>Tour</span>
+  </button>
+  <div id="tourcap" class="tourcap card" role="status" aria-live="polite" hidden>
+    <div class="tc-text"><small id="tc-sub"></small><b id="tc-title"></b></div>
+    <button id="tour-stop" class="tc-stop" aria-label="Stop the tour"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+    <i class="tc-bar"><i id="tc-fill"></i></i>
+  </div>
+
   <!-- floors: a lift panel on the right edge, ground at the bottom like the building -->
   <nav id="floors" class="lift" aria-label="Floors" hidden></nav>
 
   <div id="labels" aria-hidden="true"></div>
 
   <div id="hint" class="toast" role="status" hidden></div>
+  <div id="flash" class="flash" aria-hidden="true"></div>
 
   <!-- tools: one button that fans out -->
   <div id="fan" class="fan" hidden>
@@ -43,6 +55,10 @@
     <button id="paint" class="fan-item" style="--i:1" aria-label="Outside colour">
       <i class="swatch"></i>
       <span>Colour</span>
+    </button>
+    <button id="photo" class="fan-item" style="--i:4" aria-label="Save a picture of this view">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span>Save picture</span>
     </button>
     <button id="time" class="fan-item" style="--i:0" aria-label="Day or evening">
       <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -125,6 +141,10 @@
   <!-- walking: where you are, where you can go, a thumb to move -->
   <div id="walkui" hidden>
     <button id="exit" hidden>Leave</button>
+    <button id="gyro" class="gyro-btn" hidden aria-pressed="false" aria-label="Look around by moving the phone">
+      <svg viewBox="0 0 24 24"><rect x="7.5" y="3" width="9" height="18" rx="2.2"/><path d="M3.5 9.5a9 9 0 0 0 0 5M20.5 9.5a9 9 0 0 1 0 5"/></svg>
+      <span>Move phone</span>
+    </button>
     <div class="here-card card" aria-live="polite">
       <small>You're in</small>
       <b id="here"></b>
@@ -143,6 +163,6 @@
     <div id="stick" class="stick" aria-label="Walk"><div class="knob"></div></div>
   </div>
 
-  <script src="viewer3d.js?v=67fed2bcaf"></script>
+  <script src="viewer3d.js?v=f6da45a3b0"></script>
 </body>
 </html>

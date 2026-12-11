@@ -169,6 +169,7 @@ const bookCtl = require("../Controller/builder_book");
 router.get ("/:pid/book",             Auth, projectAccess("builder"), bookCtl.projectBook);
 router.post("/:pid/estimate",         Auth, projectAccess("builder"), bookCtl.estimate);
 router.post("/:pid/estimate/adopt",   Auth, projectAccess("builder"), bookCtl.adopt);
+router.post("/:pid/estimate/unlock",  Auth, projectAccess("builder"), bookCtl.unlock);
 router.get ("/:pid/insights",         Auth, projectAccess("builder"), bookCtl.insights);
 router.get ("/:pid/profit",           Auth, projectAccess("builder"), require("../Controller/today").profit);
 router.get ("/:pid/weather",          Auth, projectAccess("any"), require("../Controller/weather").weather);
@@ -190,5 +191,8 @@ const shares = require("../Controller/share");
 router.post  ("/:pid/shares",       Auth, projectAccess("builder"), shares.create);
 router.get   ("/:pid/shares",       Auth, projectAccess("builder"), shares.list);
 router.delete("/:pid/shares/:sid",  Auth, projectAccess("builder"), shares.revoke);
+// the 3D house in a browser: your own private link (anyone on the project who can see the plan)
+router.post  ("/:pid/view3d-link",  Auth, projectAccess("any"),     shares.selfLink);
+router.put   ("/:pid/ai/plan-preview", Auth, projectAccess("builder"), shares.savePreview);
 
 module.exports = router;

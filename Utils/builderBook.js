@@ -53,7 +53,7 @@ const median = (xs) => {
 const bucketOf = (name) => { const b = classify(name); return b === "tmt_bars" ? "steel" : b; };
 
 /** Built-up area of a site: the area on record is one floor's. */
-const builtUp = (p) => (Number(p.area_sqft) || 0) * Math.max(1, Number(p.floors) || 1);
+const builtUp = (p) => require("./siteSize").siteSize(p).sqft;
 
 /** How far along a site is, 0–100: done if completed, else its recorded progress. */
 const progressOf = (p) => (p.status === "completed" ? 100 : Math.max(0, Math.min(100, Number(p.progress) || 0)));
@@ -261,7 +261,7 @@ function stageDurations(projects) {
  */
 async function bookFor(builderId, { projects = null, pincode = "" } = {}) {
     const sites = projects || await Project.find({ builder_id: builderId, is_delete: 0, status: { $ne: "archived" } })
-        .select("name area_sqft floors progress status phases start_date builder_id").lean();
+        .select("name area_sqft built_up_sqft floors progress status phases start_date builder_id").lean();
     const ids = sites.map((p) => p._id);
     const [own, market, labour, costs, used] = await Promise.all([
         materialRates(ids), marketRates({ pincode }), labourRates(builderId), siteCosts(sites), consumption(sites),

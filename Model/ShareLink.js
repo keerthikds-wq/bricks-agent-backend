@@ -35,6 +35,9 @@ const shareLinkSchema = new Schema(
         views:      { type: Number, default: 0 },
         last_viewed_at: { type: Date, default: null },
         last_told_at:   { type: Date, default: null },      // when the builder was last told it was opened
+        // a link for yourself — "open the 3D house in the browser": never listed with
+        // the shared links, never counted, no "someone opened it" message
+        self:       { type: Boolean, default: false },
     },
     { timestamps: true }
 );

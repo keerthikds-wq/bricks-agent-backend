@@ -99,3 +99,5 @@ footer p { margin: 4px 0; }
   body { max-width: 640px; margin: 0 auto; }
   .stage { aspect-ratio: 4 / 3; }
 }
+.open3d { margin: -4px 0 10px; font-size: 14px; font-weight: 700; }
+.open3d a { color: #b4532a; text-decoration: none; }

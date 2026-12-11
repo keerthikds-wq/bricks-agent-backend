@@ -168,15 +168,37 @@ const fake = () => new Promise((resolve) => {
         footprint: { width_ft: planned.footprint.width, depth_ft: planned.footprint.depth }, plot: { width_ft: 30, depth_ft: 40 }, setbacks_ft: { front: 5, rear: 5, side: 3 } } });
     const rp = await api.post(`/api/projects/${Bs._id}/estimate`).set(tok(B)).send({});
     const EP = rp.body.data.estimate;
-    eq("basis: the plan's footprint × its floors", [EP.basis.from, EP.basis.built_up_sqft, EP.basis.floors], ["floor plan", planned.footprint.width * planned.footprint.depth * 2, 2]);
-    const pb = EP.tiers.standard.lines.find((l) => l.material === "Red Clay Bricks (Modular)");
+    // the site's declared size wins: a plan that draws a different house never changes it
+    const planSqft = planned.footprint.width * planned.footprint.depth * 2;
+    eq("the declared size wins over a plan of a different size", [EP.basis.from, EP.basis.built_up_sqft, EP.basis.plan_sqft, EP.basis.plan_matches], ["site details", 1000, planSqft, false]);
+    const pbx = EP.tiers.standard.lines.find((l) => l.material === "Red Clay Bricks (Modular)");
+    check("…and its walls aren't used for a house it doesn't draw", pbx.qty_source !== "your floor plan", JSON.stringify(pbx));
+    // when the plan draws this house, its measured walls are used
+    await Project.updateOne({ _id: Bs._id }, { $set: { built_up_sqft: planSqft, floors: 2 } });
+    const rp2 = await api.post(`/api/projects/${Bs._id}/estimate`).set(tok(B)).send({});
+    const EP2 = rp2.body.data.estimate;
+    eq("a plan that matches the declared size", [EP2.basis.built_up_sqft, EP2.basis.floors, EP2.basis.plan_matches], [planSqft, 2, true]);
+    const pb = EP2.tiers.standard.lines.find((l) => l.material === "Red Clay Bricks (Modular)");
     check("bricks are measured from the plan's walls", pb.qty_source === "your floor plan" && pb.qty > 1000, JSON.stringify(pb));
+    check("every level comes with what it means: materials and brands for each part", EP2.specs.rows.length >= 10 && EP2.specs.rows.every((r) => r.economy && r.standard && r.premium) && /UltraTech/.test(JSON.stringify(EP2.specs)));
+    check("…and where its money goes, by part, from its own lines", ["economy", "standard", "premium"].every((t) => EP2.by_category[t].Structural > 0 && EP2.by_category[t].Labour > 0) && EP2.by_category.premium["Finishing & Flooring"] > EP2.by_category.economy["Finishing & Flooring"]);
+    await Project.updateOne({ _id: Bs._id }, { $set: { built_up_sqft: 0, floors: 1 } });
 
     console.log("\n--- making it the budget ---");
     const ad = await api.post(`/api/projects/${Bs._id}/estimate/adopt`).set(tok(B)).send({ tier: "standard", id: rp.body.data.id });
     eq("adopt the standard tier", ad.status, 200);
     const fresh = await Project.findById(Bs._id).lean();
     eq("the site's budget is that tier's total", fresh.budget, EP.tiers.standard.total_cost_inr);
+    eq("…locked, against that estimate", [fresh.budget_locked, fresh.budget_basis.tier, fresh.budget_basis.estimate_total], [true, "standard", EP.tiers.standard.total_cost_inr]);
+    // the approved figure is the builder's: a little under the estimate is allowed, and measured
+    const lower = Math.round(EP.tiers.standard.total_cost_inr * 0.9);
+    const ad2 = await api.post(`/api/projects/${Bs._id}/estimate/adopt`).set(tok(B)).send({ tier: "standard", id: rp.body.data.id, budget: lower });
+    eq("an approved budget 10% under the estimate is kept, and says how far under", [ad2.body.data.budget, ad2.body.data.below_pct], [lower, 10]);
+    eq("…the site works to it", (await Project.findById(Bs._id).lean()).budget, lower);
+    eq("an approved budget of nothing is refused", (await api.post(`/api/projects/${Bs._id}/estimate/adopt`).set(tok(B)).send({ tier: "standard", id: rp.body.data.id, budget: 0 })).status, 400);
+    eq("unlock to re-estimate", (await api.post(`/api/projects/${Bs._id}/estimate/unlock`).set(tok(B)).send({})).status, 200);
+    eq("…the budget stays until a new one is locked", [(await Project.findById(Bs._id).lean()).budget_locked, (await Project.findById(Bs._id).lean()).budget], [false, lower]);
+    await api.post(`/api/projects/${Bs._id}/estimate/adopt`).set(tok(B)).send({ tier: "standard", id: rp.body.data.id });
     const boq = await BOQ.findOne({ project_id: Bs._id }).lean();
     check("a BOQ is saved on the site, with labour and each line's source", boq && boq.items.some((i) => i.material === "Labour") && boq.items.some((i) => /your bills/.test(i.note || "")), JSON.stringify(boq && boq.items.slice(0, 3)));
     const base = await AiArtifact.findById(rp.body.data.id).lean();
@@ -292,6 +314,16 @@ const fake = () => new Promise((resolve) => {
     reply = "{}";
     const ob = await api.post(`/api/projects/${Bs._id}/estimate`).set(tok(Ow)).send({});
     check("…and the owner cannot price the site", [403, 404].includes(ob.status), ob.status);
+    const op = await api.get(`/api/projects/${Bs._id}`).set(tok(Ow));
+    check("…and the owner sees the approved budget, never the estimate it was locked against", op.status === 200 && op.body.data.budget > 0 && op.body.data.budget_basis === undefined, JSON.stringify(op.body.data.budget_basis));
+    const ol = await api.get("/api/projects").set(tok(Ow));
+    check("…not in the site list either", (ol.body.data || []).every((x) => x.budget_basis === undefined), ol.status);
+    const bp = await api.get(`/api/projects/${Bs._id}`).set(tok(B));
+    check("the builder sees what it was locked against", bp.body.data.budget_locked === true && bp.body.data.budget_basis.estimate_total > 0);
+    const before = bp.body.data.budget;
+    await api.patch(`/api/projects/${Bs._id}`).set(tok(B)).send({ budget: 1, floors: 2 });
+    eq("a form can't move a locked budget (only the estimate can)", (await Project.findById(Bs._id).lean()).budget, before);
+    await Project.updateOne({ _id: Bs._id }, { $set: { floors: 1 } });
 
     console.log("\n--- only the site's builder ---");
     const no = await api.post(`/api/projects/${Bs._id}/estimate`).set(tok(other)).send({});
@@ -309,7 +341,7 @@ const fake = () => new Promise((resolve) => {
     eq("its book: no own materials, no wage rates, no costed sites", [nb.body.data.own_share.materials, nb.body.data.own_share.has_wage_rates, nb.body.data.own_share.costed_sites], [0, false, 0]);
     const noArea = await Project.create({ builder_id: N._id, name: "No size", status: "active" });
     const na = await api.post(`/api/projects/${noArea._id}/estimate`).set(tok(N)).send({});
-    check("no area and no plan → a clear 400, not a guess", na.status === 400 && /plot size|floor plan/.test(na.body.message || ""), JSON.stringify(na.body));
+    check("no area and no plan → a clear 400, not a guess", na.status === 400 && /built-up area/.test(na.body.message || ""), JSON.stringify(na.body));
 
     console.log("\n" + "=".repeat(60));
     console.log(`  ${pass} passed, ${fail} failed`);

@@ -40,6 +40,44 @@ const RULE_MATERIAL = {
 
 /** Labour contract rates by spec, ₹ per sq ft built-up — used only when the builder's own sites can't say. */
 const TYPICAL_LABOUR = { economy: 300, standard: 360, premium: 450 };
+/**
+ * What each level means — the materials and the brands a builder in India
+ * typically uses at that spec, so an owner can see what the difference in price
+ * buys. They are examples of the grade (a builder picks their own brands); the
+ * prices in the estimate come from the builder's bills and the market, never
+ * from this table. `category` ties each row to the estimate's own lines, so the
+ * app can say how much that part adds at each level.
+ */
+const SPECS = {
+    levels: {
+        economy: "Sound and durable for a budget: standard grades, plain finishes, the trusted value brands.",
+        standard: "What most owners choose: branded materials throughout, better tiles and fittings, UPVC windows.",
+        premium: "Top grades and premium brands: large-format flooring, designer fittings, solid teak, system windows.",
+    },
+    rows: [
+        { area: "Cement", category: "Structural", economy: "PPC cement — Ramco, Dalmia, Chettinad", standard: "OPC 53 grade — UltraTech, ACC, Ramco Supergrade", premium: "OPC 53 premium — UltraTech Premium, ACC Gold" },
+        { area: "Steel", category: "Structural", economy: "Fe 500 TMT, ISI marked", standard: "Fe 500D TMT — JSW Neosteel, Vizag (RINL), Kamdhenu", premium: "Fe 550D TMT — TATA Tiscon, JSW Neosteel" },
+        { area: "Walls", category: "Structural", economy: "Red clay bricks or solid concrete blocks", standard: "Wire-cut bricks or AAC blocks", premium: "AAC blocks (Magicrete, Renacon) — lighter, cooler walls" },
+        { area: "Waterproofing", category: "Structural", economy: "Dr. Fixit LW+ in roof concrete", standard: "Dr. Fixit coatings on roof and bathrooms", premium: "Membrane waterproofing on the roof and every wet area" },
+        { area: "Flooring", category: "Finishing & Flooring", economy: "Vitrified tiles 2'×2' — Kajaria, Somany value ranges", standard: "Glazed vitrified 4'×2' — Kajaria, Somany, Johnson", premium: "Italian marble or large slabs 4'×8', granite on stairs" },
+        { area: "Paint", category: "Finishing & Flooring", economy: "Asian Paints Tractor Emulsion inside, Ace outside", standard: "Asian Apcolite or Berger Easy Clean inside, Apex outside", premium: "Asian Royale or Dulux Velvet Touch inside, Apex Ultima outside" },
+        { area: "Kitchen", category: "Finishing & Flooring", economy: "Granite platform, stainless steel sink", standard: "Granite platform with basic modular units", premium: "Quartz counter, full modular kitchen" },
+        { area: "Bathroom fittings", category: "Plumbing & Electrical", economy: "Hindware or Parryware basic range", standard: "Jaquar Continental or Cera", premium: "Kohler, Grohe or Jaquar Artize, concealed cisterns" },
+        { area: "Pipes", category: "Plumbing & Electrical", economy: "PVC pipes — Supreme, Finolex", standard: "CPVC hot and cold lines — Astral, Ashirvad", premium: "CPVC with pressure pumps and a hot water line to every bath" },
+        { area: "Wiring & switches", category: "Plumbing & Electrical", economy: "FR wires — Finolex, Polycab; Anchor switches", standard: "FR-LSH wires — Havells, Polycab; Havells or Legrand switches", premium: "FRLS-HF wires; Legrand Arteor or Schneider, automation-ready" },
+        { area: "Doors & windows", category: "Doors, Windows & Wood", economy: "Sal wood frames, flush doors, aluminium or MS windows", standard: "Teak main door, laminated flush doors, UPVC windows", premium: "Solid teak doors, UPVC or aluminium system windows (Fenesta class)" },
+    ],
+    note: "Brands are examples of each grade — the builder picks the final makes. The prices come from the builder's own bills and the market.",
+};
+
+/** One level's money by part: the estimate's own lines summed by category, and labour. */
+function byCategory(t) {
+    const out = {};
+    for (const l of t.lines || []) out[l.category] = (out[l.category] || 0) + l.amount;
+    out.Labour = t.labour ? t.labour.amount : 0;
+    return out;
+}
+
 const EQUIPMENT_SHARE = 0.03;   // scaffolding, mixer, vibrator, small tools
 const CONTINGENCY = 0.05;
 
@@ -61,16 +99,24 @@ function plausible(rate, typical) {
 function estimateFor(project, book, { plan = null, margin_pct = 10, overrides = null } = {}) {
     // the builder's own changes: a rate (for the standard spec), a quantity, the labour rate
     const ov = cleanOverrides(overrides);
-    const floors = (plan && plan.floors) || Math.max(1, Number(project.floors) || 1);
-    const builtUp = (plan && plan.built_up_sqft) || (Number(project.area_sqft) || 0) * floors;
+    // The site's size is what the builder declared (Utils/siteSize) — a drawn floor
+    // plan never overrides it. It once did: a 4,500 sq ft site was estimated at the
+    // 720 sq ft its first plan happened to draw. The plan only adds its measured
+    // walls and paint, and only when it draws the same house (within 15%).
+    const size = require("./siteSize").siteSize(project);
+    const planSqft = (plan && plan.built_up_sqft) || 0;
+    const planMatches = !!(planSqft && size.sqft && Math.abs(planSqft - size.sqft) / size.sqft <= 0.15);
+    const builtUp = size.sqft || planSqft;
+    const usePlan = !!plan && (planMatches || !size.sqft);
+    const floors = Math.max(1, Number(project.floors) || (plan && plan.floors) || 1);
     if (!(builtUp >= 100)) {
-        const e = new Error("Add the site's plot size (sq ft per floor) or draw its floor plan first — an estimate needs the area.");
+        const e = new Error("Add the site's built-up area (all floors) in its details — an estimate needs the size.");
         e.status = 400;
         throw e;
     }
-    // what the plan says about masonry and paint, when there is one
+    // what the plan says about masonry and paint, when it draws this house
     const fromPlan = {};
-    if (plan && plan.walls && Array.isArray(plan.walls.materials)) {
+    if (usePlan && plan.walls && Array.isArray(plan.walls.materials)) {
         let bricks = 0, paintIn = 0, paintOut = 0;
         for (const m of plan.walls.materials) {
             if (m.expected && m.expected.bricks) bricks += m.expected.bricks;
@@ -181,7 +227,18 @@ function estimateFor(project, book, { plan = null, margin_pct = 10, overrides = 
     if (count.floor_plan) notes.push("Bricks and paint are measured from this site's floor plan.");
     else notes.push("Quantities are per-sq-ft thumb rules — draw the floor plan to measure the walls.");
     return {
-        basis: { built_up_sqft: Math.round(builtUp), floors, from: plan ? "floor plan" : "site details", margin_pct: Number(margin_pct) || 0 },
+        basis: {
+            built_up_sqft: Math.round(builtUp), floors,
+            from: size.sqft ? "site details" : "floor plan",
+            // "declared" = the built-up area the builder gave; "per floor" = worked out as area × floors
+            size_from: size.sqft ? size.from : "floor plan",
+            // the drawn plan, when there is one: its size, and whether it draws this house
+            ...(plan ? { plan_sqft: Math.round(planSqft), plan_matches: planMatches || !size.sqft } : {}),
+            margin_pct: Number(margin_pct) || 0,
+        },
+        // what each level means in materials and brands, and where its money goes
+        specs: SPECS,
+        by_category: Object.fromEntries(TIERS.map((tier) => [tier, byCategory(tiers[tier])])),
         overrides: ov.any ? { rates: ov.rates, qtys: ov.qtys, ...(ov.labour != null ? { labour_per_sqft: ov.labour } : {}) } : null,
         tiers,
         provenance: count,

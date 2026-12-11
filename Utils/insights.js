@@ -27,7 +27,7 @@ async function insightsFor(project, { lang = "en" } = {}) {
     const mat = (key) => T(NAMES[key] || key);
     const Mat = (key) => (lang === "en" ? cap(NAMES[key] || key) : mat(key));
     const all = await Project.find({ builder_id: project.builder_id, is_delete: 0, status: { $ne: "archived" } })
-        .select("name area_sqft floors progress status phases start_date builder_id").lean();
+        .select("name area_sqft built_up_sqft floors progress status phases start_date builder_id").lean();
     const here = all.find((p) => String(p._id) === String(project._id)) || project;
     const others = all.filter((p) => String(p._id) !== String(project._id));
     if (!others.length) return { insights: [], others: 0, note: T("Insights compare this site with your others — they start with your second site.") };

@@ -103,8 +103,31 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check("…the builder's own words, escaped", /Please see &amp; tell me &lt;b&gt;soon&lt;\/b&gt;/.test(pp.text));
     check("…and they replace the default message", priced.body.data.whatsapp_text.startsWith("Please see & tell me"));
 
+    console.log("\n--- the 3D house in a browser: your own link ---");
+    const me3d = await api.post(`${P}/view3d-link`).set(tok(builder)).send({});
+    check("the builder gets a private link to the 3D house", me3d.status === 200 && /^https:\/\/bricks\.test\/d\/[A-Za-z0-9_-]+\/3d$/.test(me3d.body.data.url), JSON.stringify(me3d.body));
+    const again = await api.post(`${P}/view3d-link`).set(tok(builder)).send({});
+    eq("…the same link while it lasts", again.body.data.url, me3d.body.data.url);
+    const owner3d = await api.post(`${P}/view3d-link`).set(tok(owner)).send({});
+    check("the owner gets one of their own", owner3d.status === 200 && owner3d.body.data.url !== me3d.body.data.url);
+    const st = me3d.body.data.url.split("/d/")[1].split("/")[0];
+    const full = await api.get(`/d/${st}/3d`).set("User-Agent", "Mozilla/5.0");
+    check("it opens the viewer full screen, nothing else on the page", full.status === 200 && /<iframe id="v"[^>]+src="\/viewer3d\/\?shared"/.test(full.text) && /house3d\.js/.test(full.text) && !/31,23,457|45,67,891|9500000001/.test(full.text));
+    check("…the project's name escaped", !/<script>alert/.test(full.text) && /&lt;script&gt;/.test(full.text));
+    check("…under the strict page policy", /script-src 'self'/.test(full.headers["content-security-policy"] || ""));
+    eq("…its house loads", (await api.get(`/d/${st}/scene.json`)).status, 200);
+    eq("…but none of the drawings (only the 3D)", (await api.get(`/d/${st}/floor/0.svg`)).status, 404);
+    eq("the room page of a private link goes to the 3D", (await api.get(`/d/${st}`)).status, 302);
+    eq("…and opening it is never counted or told", (await ShareLink.findOne({ token: st }).lean()).views, 0);
+    eq("a shared link can open full screen too", (await api.get(`/d/${token}/3d`).set("User-Agent", "Mozilla/5.0")).status, 200);
+    eq("…and that visit counts", (await ShareLink.findOne({ token }).lean()).views, 2);
+    const stranger = await User.create({ name: "Stranger", phone: "9500000009", pincode: "560001", role: "builder" });
+    check("someone not on the project can't get one", [403, 404].includes((await api.post(`${P}/view3d-link`).set(tok(stranger)).send({})).status));
+    eq("a picture of the 3D house must be a picture", (await api.put(`${P}/ai/plan-preview`).set(tok(builder)).send({ image: "javascript:alert(1)" })).status, 400);
+    eq("…and only the builder sets it", (await api.put(`${P}/ai/plan-preview`).set(tok(owner)).send({ image: "data:image/jpeg;base64,AAAA" })).status, 403);
+
     const list = await api.get(`${P}/shares`).set(tok(builder));
-    eq("the builder sees both links, newest first, with visits", [list.status, list.body.data.links.length, list.body.data.links[1].views], [200, 2, 1]);
+    eq("the builder sees both links, newest first, with visits", [list.status, list.body.data.links.length, list.body.data.links[1].views], [200, 2, 2]);
     eq("…and what can be shared", list.body.data.can, { house3d: true, floorPlans: true, sitePlan: true, price: true, price_total: 4567891 });
 
     eq("the builder withdraws the first", (await api.delete(`${P}/shares/${d.id}`).set(tok(builder))).status, 200);

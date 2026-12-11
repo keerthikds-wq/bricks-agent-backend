@@ -114,6 +114,8 @@ function stepsFor(project, f, now, lang = "en") {
     const skipped = new Set((project.workflow && project.workflow.skipped) || []);
     const area = Number(project.area_sqft) || 0;
     const floors = Math.max(1, Number(project.floors) || 1);
+    // the site's size, the one every feature uses (Utils/siteSize)
+    const size = require("../Utils/siteSize").siteSize(project);
     const phases = project.phases || [];
     const building = f.updateCount > 0 || f.logCount > 0 || (project.progress || 0) > 0 ||
         phases.some((p) => p.status === "in_progress" || p.status === "completed");
@@ -131,7 +133,11 @@ function stepsFor(project, f, now, lang = "en") {
             ? { done, detail: [place || (pinned ? T("Map spot set") : ""), pin && !place.includes(pin) ? `PIN ${pin}` : ""].filter(Boolean).join(" · ") }
             : { done, detail: T("Add the address, PIN or map spot — weather, local prices and the site plan all use it.") };
     }
-    s.plot = area > 0
+    s.plot = size.from === "declared"
+        ? { done: true, detail: floors === 1
+            ? T("{built} sq ft built-up · ground floor only", { built: sqft(size.sqft) })
+            : T("{built} sq ft built-up · G+{up}", { built: sqft(size.sqft), up: floors - 1 }) }
+        : area > 0
         ? { done: true, detail: floors === 1
             ? T("{area} sq ft · ground floor only", { area: sqft(area) })
             : T("{area} sq ft a floor · G+{up} · {built} sq ft built", { area: sqft(area), up: floors - 1, built: sqft(area * floors) }) }
@@ -156,8 +162,8 @@ function stepsFor(project, f, now, lang = "en") {
         const TIER = { economy: T("Economy build"), standard: T("Standard build"), premium: T("Premium build") };
         if (b && total) s.boq = { done: true, done_at: (b.input && b.input.adopted_at) || b.createdAt, detail: `${TIER[tier] || TIER.standard} · ${T("{amount} budget · set {date}", { amount: lakh(total), date: dayLabel((b.input && b.input.adopted_at) || b.createdAt) })}` };
         else if (f.boq) s.boq = { done: true, done_at: f.boq.createdAt, detail: T("BOQ of {amount} · {date}", { amount: lakh(f.boq.final_estimate), date: dayLabel(f.boq.createdAt) }) };
-        else s.boq = { done: false, detail: area > 0
-            ? T("{area} sq ft priced from your own bills — economy, standard and premium, every price with its source.", { area: sqft(area * floors) })
+        else s.boq = { done: false, detail: size.sqft > 0
+            ? T("{area} sq ft priced from your own bills — economy, standard and premium, every price with its source.", { area: sqft(size.sqft) })
             : T("Priced from your own bills — economy, standard and premium, every price with its source.") };
     }
     {

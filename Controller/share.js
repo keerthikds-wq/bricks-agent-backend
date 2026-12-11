@@ -7,6 +7,9 @@
  *   DELETE /api/projects/:pid/shares/:sid     withdraw one
  *   GET    /d/:token                          the page (Design Room)
  *   GET    /d/:token/scene.json               the 3D house, in its current front
+ *   GET    /d/:token/3d                       the 3D house alone, full screen (any browser)
+ *   POST   /api/projects/:pid/view3d-link     your own link to it, to open in a browser
+ *   PUT    /api/projects/:pid/ai/plan-preview a picture of the 3D house (the app takes it)
  *   GET    /d/:token/floor/:i.svg, /site.svg  the drawings
  *
  * What can be on the page: the 3D house, the floor plans, the site plan, the
@@ -67,7 +70,8 @@ exports.create = async (req, res) => {
                 cover = up.secure_url;
             } catch (e) { console.error("share cover upload (non-fatal):", e.message || e); }
         }
-        if (!cover) cover = (include.house3d || include.floorPlans ? fp?.image_url : "") || sp?.image_url || "";
+        // else the house as the 3D viewer last drew it, else the plan's picture
+        if (!cover) cover = (include.house3d || include.floorPlans ? fp?.result?.preview3d || fp?.image_url : "") || sp?.image_url || "";
         const link = await ShareLink.create({
             token: crypto.randomBytes(16).toString("base64url"),
             project_id: req.project._id,
@@ -113,7 +117,7 @@ function view(l, req) {
 
 exports.list = async (req, res) => {
     try {
-        const links = await ShareLink.find({ project_id: req.project._id }).sort({ createdAt: -1 }).limit(30).lean();
+        const links = await ShareLink.find({ project_id: req.project._id, self: { $ne: true } }).sort({ createdAt: -1 }).limit(30).lean();
         const { fp, sp, qt } = await available(req.project._id);
         return ok(res, {
             links: links.map((l) => ({ ...view(l, req), whatsapp_text: whatsappText(l, { ...req, project: req.project }) })),
@@ -147,7 +151,7 @@ async function live(token) {
 
 /** Counted once per visit (not for the preview robots), and the builder told — at most every six hours. */
 async function counted(req, l, p) {
-    if (BOTS.test(req.get("user-agent") || "")) return;
+    if (l.self || BOTS.test(req.get("user-agent") || "")) return;
     const now = new Date();
     await ShareLink.updateOne({ _id: l._id }, { $inc: { views: 1 }, $set: { last_viewed_at: now } });
     if (l.last_told_at && now - l.last_told_at < 6 * 3600e3) return;
@@ -197,6 +201,7 @@ exports.page = async (req, res) => {
     try {
         const { l, p, why } = await live(req.params.token);
         if (!l || why) return closed(res, why, l?.lang);
+        if (l.self) return res.redirect(302, `/d/${l.token}/3d`);
         const lang = req.query.lang === "en" ? "en" : l.lang || "en";
         const T = (x, v) => tr(lang, x, v);
         const [builder, fp, sp, qt] = await Promise.all([
@@ -237,6 +242,7 @@ exports.page = async (req, res) => {
             sec.push(`<section id="house" class="block">
   <h2>${esc(T("Walk around the house"))}</h2>
   <p class="sub">${esc(T("Turn it, look inside every floor, or walk through the rooms."))}</p>
+  <p class="open3d"><a href="/d/${esc(l.token)}/3d">${esc(T("Open it full screen"))} →</a></p>
   <div class="stage" data-scene="/d/${esc(l.token)}/scene.json" data-title="${esc(p.name)}">
     ${l.cover_url ? `<img src="${esc(l.cover_url)}" alt="">` : ""}
     <button class="play" type="button"><span class="ring"></span><b>${esc(T("Open the 3D house"))}</b><small>${esc(T("About 1 MB"))}</small></button>
@@ -330,5 +336,99 @@ exports.scene = async (req, res) => {
     } catch (err) {
         console.error("share scene error:", err);
         return res.status(500).json({ success: false });
+    }
+};
+
+/* ───────────────────────────── the 3D house in a browser ───────────────────────────── */
+
+// POST /api/projects/:pid/view3d-link
+// Your own link to the 3D house, to open in a phone's browser or on a computer — full
+// screen, the guided tour, a picture to save. Private: never listed with the shared links,
+// never counted, no "someone opened it" message. A week long; while it has a day left and
+// the plan hasn't changed, the same link comes back.
+exports.selfLink = async (req, res) => {
+    try {
+        const fp = await latest(req.project._id, "floor_plan");
+        if (!fp || !(fp.result?.floors || []).some((f) => f.geometry)) return fail(res, 400, "Draw a floor plan first — the 3D house is built from it.");
+        const me = req.user.id || req.user._id;
+        let link = await ShareLink.findOne({
+            project_id: req.project._id, created_by: me, self: true, revoked: false,
+            floor_plan_id: fp._id, expires_at: { $gt: new Date(Date.now() + 864e5) },
+        }).sort({ createdAt: -1 });
+        if (!link) {
+            link = await ShareLink.create({
+                token: crypto.randomBytes(16).toString("base64url"),
+                project_id: req.project._id, created_by: me, self: true,
+                include: { house3d: true, floorPlans: false, sitePlan: false, price: false, contact: false },
+                floor_plan_id: fp._id, cover_url: fp.result?.preview3d || "",
+                expires_at: new Date(Date.now() + 7 * 864e5),
+            });
+        }
+        return ok(res, { url: `${baseUrl(req)}/d/${link.token}/3d`, expires_at: link.expires_at });
+    } catch (err) {
+        console.error("view3d link error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+// GET /d/:token/3d — the viewer, full screen, with nothing round it. The page fetches the
+// house and hands it to the viewer (which itself never fetches anything).
+exports.house3d = async (req, res) => {
+    try {
+        const { l, p, why } = await live(req.params.token);
+        if (!l || why) return closed(res, why, l?.lang);
+        if (!l.include.house3d || !l.floor_plan_id) return closed(res, "gone", l.lang);
+        await counted(req, l, p);
+        const fp = await latest(p._id, "floor_plan", l.floor_plan_id);
+        const image = l.cover_url || fp?.result?.preview3d || "";
+        const title = `${p.name} · 3D`;
+        res.set("Cache-Control", "no-store");
+        return res.type("html").send(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#151E25">
+<title>${esc(title)}</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="Walk around the house in 3D — every floor, every room.">
+${image ? `<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">` : ""}
+<link rel="stylesheet" href="/d/_/house3d.css?v=1">
+</head>
+<body>
+<iframe id="v" title="${esc(title)}" allow="fullscreen" src="/viewer3d/?shared" data-scene="/d/${esc(l.token)}/scene.json" data-title="${esc(p.name)}"></iframe>
+<p id="err" class="err" hidden>Couldn't open the 3D house. <a href="">Try again</a></p>
+<script src="/d/_/house3d.js?v=1"></script>
+</body>
+</html>`);
+    } catch (err) {
+        console.error("house3d page error:", err);
+        return res.status(500).type("text").send("Something went wrong.");
+    }
+};
+
+// PUT /api/projects/:pid/ai/plan-preview   { image: "data:image/jpeg;base64,…" }
+// A picture of the 3D house as the viewer drew it (the app takes it once the house has
+// built itself): the 3D card in the app, and the picture a shared link shows on WhatsApp.
+exports.savePreview = async (req, res) => {
+    try {
+        const img = req.body && req.body.image;
+        if (typeof img !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 3 * 1024 * 1024) {
+            return fail(res, 400, "Send the picture as a JPEG, PNG or WebP under 2 MB.");
+        }
+        const fp = await latest(req.project._id, "floor_plan");
+        if (!fp) return fail(res, 400, "Draw a floor plan first — the 3D house is built from it.");
+        const { cloudinary } = require("../config");
+        const up = await cloudinary.uploader.upload(img, {
+            folder: `bricksagent/projects/${req.project._id}/preview3d`, resource_type: "image", format: "jpg",
+            transformation: [{ width: 1200, height: 630, crop: "fill", gravity: "center" }],
+        });
+        await AiArtifact.updateOne({ _id: fp._id }, { $set: { "result.preview3d": up.secure_url, "result.preview3d_at": new Date(), "result.preview3d_style": req.project.elevation?.style || "" } });
+        return ok(res, { url: up.secure_url });
+    } catch (err) {
+        console.error("plan preview error:", err.message || err);
+        return fail(res, 502, "The picture could not be saved just now.");
     }
 };

@@ -23,7 +23,7 @@ exports.createProject = async (req, res) => {
     try {
         const builderId = callerId(req);
         const {
-            name, description, address, pincode, project_type, area_sqft, floors,
+            name, description, address, pincode, project_type, area_sqft, built_up_sqft, floors,
             budget, start_date, expected_end_date, cover_image,
             client_phone, client_name, longitude, latitude,
         } = req.body;
@@ -38,6 +38,7 @@ exports.createProject = async (req, res) => {
             pincode,
             project_type,
             area_sqft,
+            built_up_sqft: Number(built_up_sqft) > 0 ? Number(built_up_sqft) : 0,
             floors,
             budget,
             start_date,
@@ -104,9 +105,14 @@ exports.listProjects = async (req, res) => {
 
         // Vendors have no business seeing budgets on projects they supply to.
         const isVendor = req.user?.role === "vendor";
+        // The estimate a budget was locked against is the builder's own cost —
+        // only the builder sees it (owners see the budget, never the cost).
+        const me = String(req.user?._id || req.user?.id || "");
         const shaped = projects.map((p) => {
-            if (!isVendor) return p;
-            const { budget, spent, ...safe } = p;
+            const { budget_basis, ...rest } = p;
+            const q = String(p.builder_id) === me ? p : rest;
+            if (!isVendor) return q;
+            const { budget, spent, ...safe } = q;
             return safe;
         });
 
@@ -134,6 +140,7 @@ exports.getProject = async (req, res) => {
             delete p.budget;
             delete p.spent;
         }
+        if (req.projectRole !== "builder" && req.projectRole !== "admin") delete p.budget_basis;
         return ok(res, p);
     } catch (err) {
         console.error("getProject error:", err);
@@ -146,11 +153,13 @@ exports.updateProject = async (req, res) => {
     try {
         const allowed = [
             "name", "description", "address", "pincode", "project_type",
-            "area_sqft", "floors", "budget", "start_date", "expected_end_date",
+            "area_sqft", "built_up_sqft", "floors", "budget", "start_date", "expected_end_date",
             "cover_image", "status", "client_phone", "client_name",
         ];
         const updates = {};
         for (const k of allowed) if (req.body[k] !== undefined) updates[k] = req.body[k];
+        // a locked approved budget changes only from the estimate (estimate/adopt), never a form
+        if (req.project.budget_locked) delete updates.budget;
 
         if (req.body.longitude !== undefined || req.body.latitude !== undefined) {
             updates.location = {

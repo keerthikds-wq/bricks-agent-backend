@@ -76,9 +76,11 @@ exports.estimate = async (req, res) => {
     }
 };
 
-// POST /api/projects/:pid/estimate/adopt   { id, tier }
-// The chosen tier becomes the site's budget and its BOQ — the baseline that
-// what the site actually spends is checked against from now on.
+// POST /api/projects/:pid/estimate/adopt   { id, tier, budget? }
+// The approved budget is locked: the figure agreed for this site (the builder's
+// call — a little above or below the estimate), against the chosen tier. Its BOQ
+// becomes the baseline what the site spends is checked against from now on.
+// below_pct says how far under the estimate it is (the app warns past 5%).
 exports.adopt = async (req, res) => {
     try {
         const tier = String(req.body.tier || "standard");
@@ -109,16 +111,30 @@ exports.adopt = async (req, res) => {
             contingency_pct: 5,
             final_estimate: t.total_cost_inr,
         });
-        await Project.updateOne({ _id: req.project._id }, { $set: { budget: t.total_cost_inr } });
+        const asked = Number(req.body.budget);
+        if (req.body.budget != null && !(asked > 0)) return fail(res, 400, "The approved budget must be an amount above zero.");
+        const budget = asked > 0 ? Math.round(asked) : t.total_cost_inr;
+        const below_pct = Math.round(((t.total_cost_inr - budget) / t.total_cost_inr) * 1000) / 10;
+        await Project.updateOne({ _id: req.project._id }, { $set: {
+            budget, budget_locked: true, budget_locked_at: new Date(),
+            budget_basis: { tier, estimate_total: t.total_cost_inr, estimate_id: art._id },
+        } });
         art.input = { ...(art.input || {}), baseline: true, baseline_tier: tier, boq_id: boq._id, adopted_at: new Date() };
         art.markModified("input");
         await art.save();
-        return ok(res, { budget: t.total_cost_inr, tier, boq_id: boq._id, estimate_id: art._id });
+        return ok(res, { budget, tier, estimate_total: t.total_cost_inr, below_pct, locked: true, boq_id: boq._id, estimate_id: art._id });
     } catch (err) {
         if (err.name === "ValidationError") return fail(res, 400, err.message);
         console.error("adopt estimate error:", err);
         return fail(res, 500, "Server error");
     }
+};
+
+// POST /api/projects/:pid/estimate/unlock
+// Re-estimating: the approved budget stays as it is until a new one is locked.
+exports.unlock = async (req, res) => {
+    await Project.updateOne({ _id: req.project._id }, { $set: { budget_locked: false } });
+    return ok(res, { locked: false });
 };
 
 // GET /api/projects/:pid/insights

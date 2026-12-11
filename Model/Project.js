@@ -68,10 +68,21 @@ const projectSchema = new Schema(
 
         // ── Scope ────────────────────────────────────────────────────────────
         area_sqft: { type: Number, default: 0 },
+        // the site's size as the builder declared it: built-up area, ALL floors (Utils/siteSize)
+        built_up_sqft: { type: Number, default: 0 },
         floors:    { type: Number, default: 1 },
 
         // ── Money (all INR) ──────────────────────────────────────────────────
         budget: { type: Number, default: 0 },
+        // the approved budget, locked against an estimate: once locked the site
+        // works to it, and the estimate is history (Controller/builder_book adopt)
+        budget_locked:    { type: Boolean, default: false },
+        budget_locked_at: { type: Date, default: null },
+        budget_basis: {
+            tier:           { type: String, default: "" },
+            estimate_total: { type: Number, default: 0 },
+            estimate_id:    { type: Schema.Types.ObjectId, default: null },
+        },
 
         // ── The outside of the house (Utils/elevation): a style and what was changed from it ──
         elevation: {

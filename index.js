@@ -83,6 +83,7 @@ app.use("/d", rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, 
 app.use("/d/_", express.static("share", { maxAge: "7d" }));
 app.get("/d/:token", shareCtl.page);
 app.get("/d/:token/scene.json", shareCtl.scene);
+app.get("/d/:token/3d", shareCtl.house3d);
 app.get("/d/:token/floor/:i.svg", shareCtl.floorSvg);
 app.get("/d/:token/site.svg", shareCtl.siteSvg);
 app.use(express.urlencoded({ extended: true }));
