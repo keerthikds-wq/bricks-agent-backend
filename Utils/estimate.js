@@ -48,27 +48,32 @@ const TYPICAL_LABOUR = { economy: 300, standard: 360, premium: 450 };
  * from this table. `category` ties each row to the estimate's own lines, so the
  * app can say how much that part adds at each level.
  */
+const { L } = require("./i18n");
 const SPECS = {
     levels: {
-        economy: "Sound and durable for a budget: standard grades, plain finishes, the trusted value brands.",
-        standard: "What most owners choose: branded materials throughout, better tiles and fittings, UPVC windows.",
-        premium: "Top grades and premium brands: large-format flooring, designer fittings, solid teak, system windows.",
+        economy: L("Sound and durable for a budget: standard grades, plain finishes, the trusted value brands."),
+        standard: L("What most owners choose: branded materials throughout, better tiles and fittings, UPVC windows."),
+        premium: L("Top grades and premium brands: large-format flooring, designer fittings, solid teak, system windows."),
     },
     rows: [
-        { area: "Cement", category: "Structural", economy: "PPC cement — Ramco, Dalmia, Chettinad", standard: "OPC 53 grade — UltraTech, ACC, Ramco Supergrade", premium: "OPC 53 premium — UltraTech Premium, ACC Gold" },
-        { area: "Steel", category: "Structural", economy: "Fe 500 TMT, ISI marked", standard: "Fe 500D TMT — JSW Neosteel, Vizag (RINL), Kamdhenu", premium: "Fe 550D TMT — TATA Tiscon, JSW Neosteel" },
-        { area: "Walls", category: "Structural", economy: "Red clay bricks or solid concrete blocks", standard: "Wire-cut bricks or AAC blocks", premium: "AAC blocks (Magicrete, Renacon) — lighter, cooler walls" },
-        { area: "Waterproofing", category: "Structural", economy: "Dr. Fixit LW+ in roof concrete", standard: "Dr. Fixit coatings on roof and bathrooms", premium: "Membrane waterproofing on the roof and every wet area" },
-        { area: "Flooring", category: "Finishing & Flooring", economy: "Vitrified tiles 2'×2' — Kajaria, Somany value ranges", standard: "Glazed vitrified 4'×2' — Kajaria, Somany, Johnson", premium: "Italian marble or large slabs 4'×8', granite on stairs" },
-        { area: "Paint", category: "Finishing & Flooring", economy: "Asian Paints Tractor Emulsion inside, Ace outside", standard: "Asian Apcolite or Berger Easy Clean inside, Apex outside", premium: "Asian Royale or Dulux Velvet Touch inside, Apex Ultima outside" },
-        { area: "Kitchen", category: "Finishing & Flooring", economy: "Granite platform, stainless steel sink", standard: "Granite platform with basic modular units", premium: "Quartz counter, full modular kitchen" },
-        { area: "Bathroom fittings", category: "Plumbing & Electrical", economy: "Hindware or Parryware basic range", standard: "Jaquar Continental or Cera", premium: "Kohler, Grohe or Jaquar Artize, concealed cisterns" },
-        { area: "Pipes", category: "Plumbing & Electrical", economy: "PVC pipes — Supreme, Finolex", standard: "CPVC hot and cold lines — Astral, Ashirvad", premium: "CPVC with pressure pumps and a hot water line to every bath" },
-        { area: "Wiring & switches", category: "Plumbing & Electrical", economy: "FR wires — Finolex, Polycab; Anchor switches", standard: "FR-LSH wires — Havells, Polycab; Havells or Legrand switches", premium: "FRLS-HF wires; Legrand Arteor or Schneider, automation-ready" },
-        { area: "Doors & windows", category: "Doors, Windows & Wood", economy: "Sal wood frames, flush doors, aluminium or MS windows", standard: "Teak main door, laminated flush doors, UPVC windows", premium: "Solid teak doors, UPVC or aluminium system windows (Fenesta class)" },
+        { area: L("Cement"), category: "Structural", economy: L("PPC cement — Ramco, Dalmia, Chettinad"), standard: L("OPC 53 grade — UltraTech, ACC, Ramco Supergrade"), premium: L("OPC 53 premium — UltraTech Premium, ACC Gold") },
+        { area: L("Steel"), category: "Structural", economy: L("Fe 500 TMT, ISI marked"), standard: L("Fe 500D TMT — JSW Neosteel, Vizag (RINL), Kamdhenu"), premium: L("Fe 550D TMT — TATA Tiscon, JSW Neosteel") },
+        { area: L("Walls"), category: "Structural", economy: L("Red clay bricks or solid concrete blocks"), standard: L("Wire-cut bricks or AAC blocks"), premium: L("AAC blocks (Magicrete, Renacon) — lighter, cooler walls") },
+        { area: L("Waterproofing"), category: "Structural", economy: L("Dr. Fixit LW+ in roof concrete"), standard: L("Dr. Fixit coatings on roof and bathrooms"), premium: L("Membrane waterproofing on the roof and every wet area") },
+        { area: L("Flooring"), category: "Finishing & Flooring", economy: L("Vitrified tiles 2'×2' — Kajaria, Somany value ranges"), standard: L("Glazed vitrified 4'×2' — Kajaria, Somany, Johnson"), premium: L("Italian marble or large slabs 4'×8', granite on stairs") },
+        { area: L("Paint"), category: "Finishing & Flooring", economy: L("Asian Paints Tractor Emulsion inside, Ace outside"), standard: L("Asian Apcolite or Berger Easy Clean inside, Apex outside"), premium: L("Asian Royale or Dulux Velvet Touch inside, Apex Ultima outside") },
+        { area: L("Kitchen"), category: "Finishing & Flooring", economy: L("Granite platform, stainless steel sink"), standard: L("Granite platform with basic modular units"), premium: L("Quartz counter, full modular kitchen") },
+        { area: L("Bathroom fittings"), category: "Plumbing & Electrical", economy: L("Hindware or Parryware basic range"), standard: L("Jaquar Continental or Cera"), premium: L("Kohler, Grohe or Jaquar Artize, concealed cisterns") },
+        { area: L("Pipes"), category: "Plumbing & Electrical", economy: L("PVC pipes — Supreme, Finolex"), standard: L("CPVC hot and cold lines — Astral, Ashirvad"), premium: L("CPVC with pressure pumps and a hot water line to every bath") },
+        { area: L("Wiring & switches"), category: "Plumbing & Electrical", economy: L("FR wires — Finolex, Polycab; Anchor switches"), standard: L("FR-LSH wires — Havells, Polycab; Havells or Legrand switches"), premium: L("FRLS-HF wires; Legrand Arteor or Schneider, automation-ready") },
+        { area: L("Doors & windows"), category: "Doors, Windows & Wood", economy: L("Sal wood frames, flush doors, aluminium or MS windows"), standard: L("Teak main door, laminated flush doors, UPVC windows"), premium: L("Solid teak doors, UPVC or aluminium system windows (Fenesta class)") },
     ],
-    note: "Brands are examples of each grade — the builder picks the final makes. The prices come from the builder's own bills and the market.",
+    note: L("Brands are examples of each grade — the builder picks the final makes. The prices come from the builder's own bills and the market."),
 };
+
+// the names of the estimate's parts, as the app shows them (marked so they get translated)
+const PART_NAMES = [L("Structural"), L("Finishing & Flooring"), L("Plumbing & Electrical"), L("Doors, Windows & Wood"), L("Labour")];
+void PART_NAMES;
 
 /** One level's money by part: the estimate's own lines summed by category, and labour. */
 function byCategory(t) {

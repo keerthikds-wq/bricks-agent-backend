@@ -91,6 +91,30 @@
   }
  },
  {
+  "key": "{amount} less than {other}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "amount": "_compact.format(catAt(other",
+   "other": "_tl(other)"
+  }
+ },
+ {
+  "key": "{amount} more than {other}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "amount": "_compact.format(catAt(tier",
+   "other": "_tl(other)"
+  }
+ },
+ {
   "key": "{amount} net position",
   "origin": "server",
   "kind": "label",
@@ -206,7 +230,7 @@
    "project workflow"
   ],
   "slots": {
-   "area": "sqft(area * floors)"
+   "area": "sqft(size.sqft)"
   }
  },
  {
@@ -221,6 +245,29 @@
   ],
   "slots": {
    "builderName": "builderName"
+  }
+ },
+ {
+  "key": "{built} sq ft built-up · G+{up}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "project workflow"
+  ],
+  "slots": {
+   "built": "sqft(size.sqft)",
+   "up": "floors - 1"
+  }
+ },
+ {
+  "key": "{built} sq ft built-up · ground floor only",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "project workflow"
+  ],
+  "slots": {
+   "built": "sqft(size.sqft)"
   }
  },
  {
@@ -809,6 +856,30 @@
   }
  },
  {
+  "key": "{own} of {all} prices from your own bills · labour at a typical rate",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "own": "own",
+   "all": "priced"
+  }
+ },
+ {
+  "key": "{own} of {all} prices from your own bills · labour from your sites",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "own": "own",
+   "all": "priced"
+  }
+ },
+ {
   "key": "{p}% thunderstorm chance",
   "origin": "server",
   "kind": "label",
@@ -817,6 +888,44 @@
   ],
   "slots": {
    "p": "d.thunder"
+  }
+ },
+ {
+  "key": "{pct}% above your estimate of {estimate}.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "pct": "diff.toStringAsFixed(1)",
+   "estimate": "_inr.format(est)"
+  }
+ },
+ {
+  "key": "{pct}% below your estimate",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "pct": "below.toStringAsFixed(1)"
+  }
+ },
+ {
+  "key": "{pct}% below your estimate of {estimate}.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "pct": "(-diff).toStringAsFixed(1)",
+   "estimate": "_inr.format(est)"
   }
  },
  {
@@ -962,6 +1071,20 @@
   }
  },
  {
+  "key": "{rate}/sq ft",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "rate": "_inr.format(p.siteSqft > 0 ? p.budget / p.siteSqft : 0)"
+  }
+ },
+ {
   "key": "{rounded} recorded",
   "origin": "app",
   "kind": "label",
@@ -1030,6 +1153,44 @@
   ],
   "slots": {
    "site": "pr.name"
+  }
+ },
+ {
+  "key": "{size} sq ft built-up · {n} floors",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "size": "NumberFormat.decimalPattern('en_IN').format(_n(basis['built_",
+   "n": "_n(basis['floors'])"
+  }
+ },
+ {
+  "key": "{size} sq ft built-up · {tier} spec",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "size": "NumberFormat.decimalPattern('en_IN').format(p.siteSqft.round",
+   "tier": "_tl(tier)"
+  }
+ },
+ {
+  "key": "{size} sq ft built-up · 1 floor",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "size": "NumberFormat.decimalPattern('en_IN').format(_n(basis['built_"
   }
  },
  {
@@ -1536,7 +1697,7 @@
    "text on screen"
   ],
   "slots": {
-   "x": "_tierLabel[_tier]"
+   "x": "_tl(_tier)"
   }
  },
  {
@@ -1552,20 +1713,6 @@
   "slots": {
    "x": "_signed(s.net",
    "plus": "true)"
-  }
- },
- {
-  "key": "{x} is now the site's budget — spending is checked against it as work goes on.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › ai › estimate page"
-  ],
-  "as": [
-   "short message after an action"
-  ],
-  "slots": {
-   "x": "_tierLabel[_tier]"
   }
  },
  {
@@ -1625,6 +1772,50 @@
   "slots": {
    "x": "_approvals.length - 2"
   }
+ },
+ {
+  "key": "${levels[t]}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "${levels[tier]}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "${r[t]}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "${r[tier]}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "₹{amount} less than the highest quote.",
@@ -1704,7 +1895,11 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › ai tool page",
    "Projects › share design sheet"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -1912,6 +2107,14 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "AAC blocks (Magicrete, Renacon) — lighter, cooler walls",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -2728,6 +2931,69 @@
   ]
  },
  {
+  "key": "Approve the budget",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Approved budget",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Approved budget {amount} — locked. Change it from the estimate.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "amount": "NumberFormat.currency(locale: 'en_IN'",
+   "symbol": "'₹'",
+   "decimalDigits": "0).format(widget.project.budget)"
+  }
+ },
+ {
+  "key": "Approved budget {amount} is still locked.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "amount": "_inr.format(_project!.budget)"
+  }
+ },
+ {
+  "key": "Approved budget locked — spending is checked against it as work goes on.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "Apr",
   "origin": "server",
   "kind": "label",
@@ -2754,17 +3020,6 @@
   "kind": "label",
   "where": [
    "calc › calculators › steel finishing"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
-  "key": "Area (sqft)",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › project create"
   ],
   "as": [
    "label or button"
@@ -2801,6 +3056,30 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "Asian Apcolite or Berger Easy Clean inside, Apex outside",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Asian Paints Tractor Emulsion inside, Ace outside",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Asian Royale or Dulux Velvet Touch inside, Apex Ultima outside",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -3012,6 +3291,17 @@
   ]
  },
  {
+  "key": "Back to it",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "balance {x}",
   "origin": "app",
   "kind": "label",
@@ -3071,6 +3361,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Bathroom fittings",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -3310,6 +3608,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Brands are examples of each grade — the builder picks the final makes. The prices come from the builder's own bills and the market.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -3576,6 +3882,25 @@
   ]
  },
  {
+  "key": "Built-up area, all floors",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Built-up area, all floors (sq ft)",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project create"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
   "key": "Business name (optional)",
   "origin": "app",
   "kind": "label",
@@ -3741,7 +4066,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "prices"
+   "prices",
+   "estimate"
   ]
  },
  {
@@ -3819,6 +4145,17 @@
   "kind": "sentence",
   "where": [
    "Projects › project detail"
+  ]
+ },
+ {
+  "key": "Change the amount",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -4080,6 +4417,17 @@
   ]
  },
  {
+  "key": "Compare all three",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Compare prices",
   "origin": "server",
   "kind": "label",
@@ -4193,6 +4541,14 @@
   ]
  },
  {
+  "key": "Contingency",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Continue",
   "origin": "app",
   "kind": "label",
@@ -4251,6 +4607,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Contract value and handover",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Contract value with the owner",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -4621,6 +4993,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "CPVC hot and cold lines — Astral, Ashirvad",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "CPVC with pressure pumps and a hot water line to every bath",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -5008,6 +5396,38 @@
   ]
  },
  {
+  "key": "Doors & windows",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Doors, Windows & Wood",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Dr. Fixit coatings on roof and bathrooms",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Dr. Fixit LW+ in roof concrete",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Drainage, entrance, sunlight, plinth and access advice",
   "origin": "app",
   "kind": "sentence",
@@ -5024,6 +5444,14 @@
   "kind": "sentence",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Draw a floor plan first — the 3D house is built from it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › dollhouse page"
   ]
  },
  {
@@ -5230,11 +5658,30 @@
   ]
  },
  {
+  "key": "Economy",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Economy build",
   "origin": "server",
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Economy, Standard and Premium",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -5371,9 +5818,10 @@
  },
  {
   "key": "Equipment",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › ai › estimate page",
    "today"
   ]
  },
@@ -5574,6 +6022,14 @@
   ]
  },
  {
+  "key": "Expected handover date",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Experience (years)",
   "origin": "app",
   "kind": "label",
@@ -5663,6 +6119,30 @@
   ]
  },
  {
+  "key": "Fe 500 TMT, ISI marked",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Fe 500D TMT — JSW Neosteel, Vizag (RINL), Kamdhenu",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Fe 550D TMT — TATA Tiscon, JSW Neosteel",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Feb",
   "origin": "server",
   "kind": "label",
@@ -5711,6 +6191,14 @@
   ]
  },
  {
+  "key": "Finishing",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Finishing {stage} at {site} brings {amount} — the biggest payment within reach.",
   "origin": "server",
   "kind": "sentence",
@@ -5722,6 +6210,14 @@
    "site": "lever.site",
    "amount": "rs(lever.amount_paise)"
   }
+ },
+ {
+  "key": "Finishing & Flooring",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
+  ]
  },
  {
   "key": "First-floor slab, east half",
@@ -5740,6 +6236,7 @@
   "kind": "label",
   "where": [
    "Projects › ai › ai hub page",
+   "Projects › ai › ai tool page",
    "project workflow"
   ],
   "as": [
@@ -5760,8 +6257,20 @@
   "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › ai › ai tool page",
    "Projects › share design sheet",
    "share"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Flooring",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -5770,7 +6279,8 @@
   "kind": "label",
   "where": [
    "Projects › ai › ai tool page",
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "text on screen"
@@ -5890,6 +6400,22 @@
   ]
  },
  {
+  "key": "FR wires — Finolex, Polycab; Anchor switches",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "FR-LSH wires — Havells, Polycab; Havells or Legrand switches",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Free — only builders pay",
   "origin": "app",
   "kind": "sentence",
@@ -5933,6 +6459,14 @@
   ]
  },
  {
+  "key": "FRLS-HF wires; Legrand Arteor or Schneider, automation-ready",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "from {x}",
   "origin": "app",
   "kind": "label",
@@ -5955,6 +6489,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "From your floor plan",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
@@ -5996,6 +6538,17 @@
   "kind": "label",
   "where": [
    "work weather"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Full screen",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ],
   "as": [
    "text on screen"
@@ -6073,6 +6626,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Glazed vitrified 4'×2' — Kajaria, Somany, Johnson",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -6214,6 +6775,30 @@
   ]
  },
  {
+  "key": "Granite platform with basic modular units",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Granite platform, stainless steel sink",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Ground only",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "GSTIN {gstin}",
   "origin": "app",
   "kind": "label",
@@ -6277,6 +6862,17 @@
   ],
   "slots": {
    "g": "d.gust_kmh"
+  }
+ },
+ {
+  "key": "Handover by {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "slots": {
+   "date": "DateFormat('d MMM yyyy').format(_end!)"
   }
  },
  {
@@ -6410,6 +7006,14 @@
   ]
  },
  {
+  "key": "Hindware or Parryware basic range",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Home",
   "origin": "app",
   "kind": "label",
@@ -6464,6 +7068,22 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "How big is the building?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "How big is the plot?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -6541,6 +7161,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "I'm at the site: use where I'm standing",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -6765,6 +7393,14 @@
   ]
  },
  {
+  "key": "Italian marble or large slabs 4'×8', granite on stairs",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Its money entries and the owner's dues it added are removed. Stages and papers stay.",
   "origin": "app",
   "kind": "sentence",
@@ -6783,6 +7419,14 @@
    "forecast",
    "prices",
    "today"
+  ]
+ },
+ {
+  "key": "Jaquar Continental or Cera",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -6966,6 +7610,22 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Kitchen",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Kohler, Grohe or Jaquar Artize, concealed cisterns",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -7349,6 +8009,47 @@
   ]
  },
  {
+  "key": "Lock it anyway",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Lock the approved budget",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Locked",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Locked on {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "date": "DateFormat('d MMM yyyy').format(p.budgetLockedAt!.toLocal())"
+  }
+ },
+ {
   "key": "Log in to join",
   "origin": "app",
   "kind": "label",
@@ -7429,9 +8130,10 @@
  },
  {
   "key": "Make the estimate",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › ai › estimate page",
    "project workflow"
   ]
  },
@@ -7540,6 +8242,14 @@
   ]
  },
  {
+  "key": "Market sample",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Mason — per day (₹)",
   "origin": "app",
   "kind": "sentence",
@@ -7579,7 +8289,7 @@
   "where": [
    "BottomBar › bottom nav bar",
    "More › more page",
-   "intelligence"
+   "Projects › ai › estimate page"
   ],
   "as": [
    "label or button",
@@ -7613,6 +8323,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Membrane waterproofing on the roof and every wet area",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -8023,6 +8741,17 @@
   ]
  },
  {
+  "key": "No browser opened — the link is copied, paste it into one",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › dollhouse page"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "No budget set for this project",
   "origin": "server",
   "kind": "sentence",
@@ -8284,6 +9013,14 @@
   ]
  },
  {
+  "key": "No prices from your bills yet — record material bills with their items and this is priced at what you pay.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "No products listed yet",
   "origin": "app",
   "kind": "label",
@@ -8436,6 +9173,17 @@
   ],
   "slots": {
    "date": "DateFormat('d MMM"
+  }
+ },
+ {
+  "key": "Not given: the estimate uses the plot area × floors = {x} sq ft.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
+  ],
+  "slots": {
+   "x": "NumberFormat.decimalPattern('en_IN').format(((area ?? 0) * _"
   }
  },
  {
@@ -9046,12 +9794,39 @@
   ]
  },
  {
+  "key": "OPC 53 grade — UltraTech, ACC, Ramco Supergrade",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "OPC 53 premium — UltraTech Premium, ACC Gold",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Open",
   "origin": "app",
   "kind": "label",
   "where": [
    "Tools › tools page",
    "workflow card"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Open 3D",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ],
   "as": [
    "text on screen"
@@ -9082,6 +9857,27 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Open in browser",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page",
+   "Projects › ai › dollhouse page"
+  ],
+  "as": [
+   "text on screen",
+   "tooltip"
+  ]
+ },
+ {
+  "key": "Open it full screen",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "share"
   ]
  },
  {
@@ -9457,7 +10253,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "prices"
+   "prices",
+   "estimate"
   ]
  },
  {
@@ -9736,7 +10533,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "label or button"
@@ -9762,6 +10560,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Pipes",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -9885,6 +10691,14 @@
   }
  },
  {
+  "key": "Plot area",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project edit sheet"
+  ]
+ },
+ {
   "key": "Plot no., layout, area, city",
   "origin": "app",
   "kind": "sentence",
@@ -9912,6 +10726,14 @@
   "kind": "sentence",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Plumbing & Electrical",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -10066,6 +10888,14 @@
   ]
  },
  {
+  "key": "PPC cement — Ramco, Dalmia, Chettinad",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Preliminary",
   "origin": "app",
   "kind": "label",
@@ -10074,6 +10904,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Premium",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
@@ -10135,6 +10973,14 @@
   ]
  },
  {
+  "key": "Price this build from your own numbers.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Priced from your own bills — economy, standard and premium, every price with its source.",
   "origin": "server",
   "kind": "sentence",
@@ -10178,6 +11024,14 @@
   ],
   "as": [
    "name of a step in building a house"
+  ]
+ },
+ {
+  "key": "Pricing…",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
@@ -10359,6 +11213,14 @@
   ]
  },
  {
+  "key": "PVC pipes — Supreme, Finolex",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Quantities and rates are PWD thumb rules for ${_qualities.firstWhere((q) => q.$1 == _conType).$2.toLowerCase()} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.",
   "origin": "app",
   "kind": "sentence",
@@ -10367,6 +11229,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Quartz counter, full modular kitchen",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -10595,6 +11465,28 @@
   ]
  },
  {
+  "key": "Re-estimate",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Re-estimate this site?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Re-price",
   "origin": "app",
   "kind": "label",
@@ -10790,6 +11682,14 @@
   "slots": {
    "x": "missing.join(\""
   }
+ },
+ {
+  "key": "Red clay bricks or solid concrete blocks",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
  },
  {
   "key": "Reducing-balance EMI on the monthly rate. Banks add processing fees, insurance and GST on top — ask for the total cost, not just the rate.",
@@ -11122,17 +12022,6 @@
   ]
  },
  {
-  "key": "Rotate",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › ai tool page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Rough totals are fine — leave a line blank if it doesn't apply.",
   "origin": "app",
   "kind": "sentence",
@@ -11160,6 +12049,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Sal wood frames, flush doors, aluminium or MS windows",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -11817,7 +12714,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › project create"
+   "Projects › project create",
+   "Projects › project edit sheet"
   ],
   "as": [
    "label or button"
@@ -11907,6 +12805,14 @@
   "as": [
    "title",
    "text on screen"
+  ]
+ },
+ {
+  "key": "Site location set — the app will know when you are here",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -12130,6 +13036,14 @@
   ]
  },
  {
+  "key": "Solid teak doors, UPVC or aluminium system windows (Fenesta class)",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Something needs your input — take a quick look.",
   "origin": "server",
   "kind": "sentence",
@@ -12138,11 +13052,30 @@
   ]
  },
  {
+  "key": "Sound and durable for a budget: standard grades, plain finishes, the trusted value brands.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Specification, brand, budget",
   "origin": "app",
   "kind": "label",
   "where": [
    "RFQ › create rfq"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Spending on this site is checked against this budget as work goes on.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
   ],
   "as": [
    "text on screen"
@@ -12341,6 +13274,14 @@
   ]
  },
  {
+  "key": "Standard",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Standard build",
   "origin": "server",
   "kind": "label",
@@ -12496,7 +13437,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "prices"
+   "prices",
+   "estimate"
   ]
  },
  {
@@ -12737,6 +13679,14 @@
   ]
  },
  {
+  "key": "Structural",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Subcontractors",
   "origin": "server",
   "kind": "label",
@@ -12962,6 +13912,14 @@
   ]
  },
  {
+  "key": "Teak main door, laminated flush doors, UPVC windows",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Team",
   "origin": "app",
   "kind": "label",
@@ -13000,6 +13958,29 @@
   ]
  },
  {
+  "key": "The 3D house could not be opened just now. Try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › dollhouse page"
+  ]
+ },
+ {
+  "key": "The amount agreed for this site. It can be a little above or below your {tier} estimate of {estimate}.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "tier": "_tl(_tier)",
+   "estimate": "_inr.format(estimate)"
+  }
+ },
+ {
   "key": "THE ANSWER",
   "origin": "app",
   "kind": "label",
@@ -13027,6 +14008,17 @@
   "kind": "sentence",
   "where": [
    "Inspections › site checks page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "The approved budget stays locked as it is until you approve a new one.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
   ],
   "as": [
    "text on screen"
@@ -13093,6 +14085,14 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "The estimate, the plans and every tool use this size.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -13216,6 +14216,17 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "The same as your estimate of {estimate}.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "estimate": "_inr.format(est)"
+  }
  },
  {
   "key": "the site cost {cost} for an income of {revenue}",
@@ -13356,6 +14367,17 @@
   ]
  },
  {
+  "key": "This floor has no drawing",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "This invite can't be opened",
   "origin": "app",
   "kind": "sentence",
@@ -13401,6 +14423,20 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "This size is the site's area × {floors} floors. If the building is a different size, put its built-up area (all floors) in the site's details.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "floors": "_n(basis['floors'])"
+  }
  },
  {
   "key": "Thu",
@@ -13730,6 +14766,14 @@
   ]
  },
  {
+  "key": "Top grades and premium brands: large-format flooring, designer fittings, solid teak, system windows.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Top of the chart: {x}",
   "origin": "app",
   "kind": "sentence",
@@ -13883,6 +14927,14 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Typical",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
@@ -14146,6 +15198,14 @@
   ]
  },
  {
+  "key": "Vitrified tiles 2'×2' — Kajaria, Somany value ranges",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "Wage rates",
   "origin": "app",
   "kind": "label",
@@ -14220,17 +15280,6 @@
   ]
  },
  {
-  "key": "Walk around in 3D",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › ai › ai tool page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Walk around it, look inside every floor",
   "origin": "app",
   "kind": "sentence",
@@ -14252,6 +15301,25 @@
   "kind": "label",
   "where": [
    "share"
+  ]
+ },
+ {
+  "key": "Walk through every room · {n} floors · a guided tour",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "slots": {
+   "n": "floors"
+  }
+ },
+ {
+  "key": "Walk through every room · a guided tour",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -14285,6 +15353,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Walls",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -14353,6 +15429,14 @@
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Waterproofing",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -14440,6 +15524,17 @@
   ]
  },
  {
+  "key": "What {tier} gets you",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "tier": "_tl(tier)"
+  }
+ },
+ {
   "key": "What a construction loan really costs",
   "origin": "app",
   "kind": "sentence",
@@ -14522,6 +15617,14 @@
   ]
  },
  {
+  "key": "What most owners choose: branded materials throughout, better tiles and fittings, UPVC windows.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
   "key": "What needs approving?",
   "origin": "app",
   "kind": "sentence",
@@ -14552,6 +15655,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "What this budget builds",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "title"
   ]
  },
  {
@@ -14727,6 +15841,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Where is the site?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project edit sheet"
   ]
  },
  {
@@ -14967,6 +16089,22 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Wire-cut bricks or AAC blocks",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "estimate"
+  ]
+ },
+ {
+  "key": "Wiring & switches",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "estimate"
   ]
  },
  {
@@ -15258,6 +16396,58 @@
   }
  },
  {
+  "key": "Your {tier} estimate for this site is {estimate}. Approving {budget} leaves {gap} less than it is likely to cost you — your margin and contingency may not cover it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "tier": "_tl(_tier)",
+   "estimate": "_inr.format(estimate)",
+   "budget": "_inr.format(amount)",
+   "gap": "_inr.format(estimate - amount)"
+  }
+ },
+ {
+  "key": "Your bill",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Your bill is in another unit",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Your bills",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Your bills ×{n}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "slots": {
+   "n": "n"
+  }
+ },
+ {
   "key": "Your builder",
   "origin": "server",
   "kind": "label",
@@ -15353,6 +16543,36 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Your floor plan",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Your floor plan draws {plan} sq ft, but this site is {size} sq ft. The estimate uses the site's {size} sq ft — redraw the floor plan at this size to measure walls from it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Your house in 3D",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -15472,6 +16692,14 @@
   ]
  },
  {
+  "key": "Your quantity",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
+ },
+ {
   "key": "Your quotation, {total}, stage by stage — never your costs",
   "origin": "app",
   "kind": "sentence",
@@ -15481,6 +16709,14 @@
   "slots": {
    "total": "_inr(_can['price_total'] as num)"
   }
+ },
+ {
+  "key": "Your rate",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
+  ]
  },
  {
   "key": "Your rate is kept for this site and used every time you re-price. Economy and premium are worked out from it.",
@@ -15507,6 +16743,14 @@
   "kind": "sentence",
   "where": [
    "More › more page"
+  ]
+ },
+ {
+  "key": "Your sites",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › estimate page"
   ]
  },
  {
