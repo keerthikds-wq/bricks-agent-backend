@@ -38,4 +38,7 @@ const projectDocumentSchema = new Schema(
 
 projectDocumentSchema.index({ project_id: 1, createdAt: -1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+projectDocumentSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("projectdocument", projectDocumentSchema);

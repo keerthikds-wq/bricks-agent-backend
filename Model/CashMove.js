@@ -37,4 +37,7 @@ const cashMoveSchema = new Schema(
     { timestamps: true }
 );
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+cashMoveSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("cash_move", cashMoveSchema);

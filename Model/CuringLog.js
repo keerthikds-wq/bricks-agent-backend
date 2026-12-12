@@ -36,8 +36,12 @@ const curingLogSchema = new Schema(
         watered: { type: [String], default: [] },
         cubes: { type: [CubeSchema], default: [] },
         created_by: { type: Schema.Types.ObjectId, ref: "user" },
+        is_delete: { type: Number, enum: [0, 1], default: 0 },   // older logs have no flag: read as live
     },
     { timestamps: true }
 );
+
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+curingLogSchema.plugin(require("./plugins/editable"));
 
 module.exports = model("curing_log", curingLogSchema);

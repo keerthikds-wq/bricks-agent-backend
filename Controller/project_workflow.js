@@ -85,7 +85,7 @@ async function factsFor(project) {
         RFQ.find({ project_id: pid, is_delete: 0 }).select("material_name quotes createdAt").lean(),
         DailyLog.countDocuments({ project_id: pid, is_delete: 0 }),
         DailyLog.findOne({ project_id: pid, is_delete: 0 }).sort({ log_date: -1 }).select("log_date").lean(),
-        SiteCheck.find({ project_id: pid, status: "done" }).sort({ completed_at: -1 }).select("title completed_at updatedAt").limit(20).lean(),
+        SiteCheck.find({ project_id: pid, status: "done", is_delete: { $ne: 1 } }).sort({ completed_at: -1 }).select("title completed_at updatedAt").limit(20).lean(),
     ]);
     const latest = (kind, extra = () => true) => arts.find((a) => a.kind === kind && extra(a)) || null;
     return {

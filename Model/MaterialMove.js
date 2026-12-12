@@ -46,4 +46,7 @@ const materialMoveSchema = new Schema(
 
 materialMoveSchema.index({ project_id: 1, material: 1, is_delete: 1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+materialMoveSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("material_move", materialMoveSchema);

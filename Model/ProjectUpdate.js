@@ -42,4 +42,7 @@ const projectUpdateSchema = new Schema(
 
 projectUpdateSchema.index({ project_id: 1, createdAt: -1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+projectUpdateSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("projectupdate", projectUpdateSchema);

@@ -148,9 +148,10 @@ exports.acceptQuotation = async (req, res) => {
         const billing = require("./billing");
         let plan = null;
         if (!hasPlan) {
+            const items = billing.templateFor(await require("../Utils/stageStore").ensureStages(req.project));
             plan = await new Promise((resolve) => {
                 const fake = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(b) { resolve({ code: this.statusCode, body: b }); } };
-                billing.setPlan({ ...req, project: req.project, body: { contract_value: art.result.total_inr, items: billing.TEMPLATE.map((x) => ({ ...x, phase_index: x.phase_index != null && x.phase_index < (req.project.phases || []).length ? x.phase_index : null })) } }, fake);
+                billing.setPlan({ ...req, project: req.project, body: { contract_value: art.result.total_inr, items } }, fake);
             });
             if (plan.code >= 400) return fail(res, plan.code, plan.body.message || "Could not lay out the payment plan");
         } else {

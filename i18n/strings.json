@@ -43,6 +43,21 @@
   }
  },
  {
+  "key": "{amount} — from its {n} item(s)",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "amount": "e.amount.full",
+   "n": "e.lineItems.length"
+  }
+ },
+ {
   "key": "{amount} budget · set {date}",
   "origin": "server",
   "kind": "sentence",
@@ -285,6 +300,18 @@
   }
  },
  {
+  "key": "{check} passed {date}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stageSignals"
+  ],
+  "slots": {
+   "check": "c.title",
+   "date": "day(c.completed_at)"
+  }
+ },
+ {
   "key": "{client} owns {site}. Record it there instead?",
   "origin": "app",
   "kind": "sentence",
@@ -377,6 +404,18 @@
   ]
  },
  {
+  "key": "{done} of {total} stages done",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "done": "view.done",
+   "total": "view.total"
+  }
+ },
+ {
   "key": "{done} of {total} steps done — last: {step}, {date}.",
   "origin": "server",
   "kind": "sentence",
@@ -413,6 +452,18 @@
    "done": "doneCount",
    "total": "active.length",
    "step": "byKey(nextKey).label"
+  }
+ },
+ {
+  "key": "{done}/{n} checks",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "done": "s.checkpoints.where((c) => c.completed).length",
+   "n": "s.checkpoints.length"
   }
  },
  {
@@ -663,6 +714,42 @@
   }
  },
  {
+  "key": "{n} days behind plan",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "n": "stage.lateDays"
+  }
+ },
+ {
+  "key": "{n} days on your other sites",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "st.usualDays"
+  }
+ },
+ {
+  "key": "{n} days past the planned finish — the next stages' dates stay as planned; plan them again if they move.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "st.lateDays"
+  }
+ },
+ {
   "key": "{n} floors",
   "origin": "server",
   "kind": "label",
@@ -682,6 +769,17 @@
   ],
   "slots": {
    "n": "m ~/ 60"
+  }
+ },
+ {
+  "key": "{n} item(s)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "slots": {
+   "n": "v.length"
   }
  },
  {
@@ -728,9 +826,35 @@
   }
  },
  {
+  "key": "{n} of {total} left — they tick themselves as you add them",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "n": "openCount",
+   "total": "steps.length"
+  }
+ },
+ {
   "key": "{n} photo",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} photo(s)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "slots": {
+   "n": "v.length"
+  }
  },
  {
   "key": "{n} photos",
@@ -797,6 +921,28 @@
   "key": "{n} updates so far",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} workers",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteLog › site log page"
+  ],
+  "slots": {
+   "n": "workers"
+  }
+ },
+ {
+  "key": "{n}d late",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "s.lateDays"
+  }
  },
  {
   "key": "{name} added",
@@ -1239,6 +1385,20 @@
   ]
  },
  {
+  "key": "{stage} added",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
+  ],
+  "slots": {
+   "stage": "n"
+  }
+ },
+ {
   "key": "{stage} at {site} was due {date} from {client}.",
   "origin": "server",
   "kind": "sentence",
@@ -1293,6 +1453,32 @@
   }
  },
  {
+  "key": "{stage} done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "stage": "tr(st.name)"
+  }
+ },
+ {
+  "key": "{stage} done · {amount} asked of the owner",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
+  ],
+  "slots": {
+   "stage": "tr(st.name)",
+   "amount": "_inr.format(amount)"
+  }
+ },
+ {
   "key": "{stage} has run {n} days so far — it usually takes you {usual}.",
   "origin": "server",
   "kind": "sentence",
@@ -1306,6 +1492,20 @@
   }
  },
  {
+  "key": "{stage} is done?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "stage": "tr(st.name)"
+  }
+ },
+ {
   "key": "{stage} is your longest stage — {days} days, typically.",
   "origin": "server",
   "kind": "sentence",
@@ -1315,6 +1515,42 @@
   "slots": {
    "stage": "T(stages[0].phase)",
    "days": "stages[0].days.value"
+  }
+ },
+ {
+  "key": "{stage} looks done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "stage": "tr(sg.name)"
+  }
+ },
+ {
+  "key": "{stage} looks started",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "stage": "tr(sg.name)"
+  }
+ },
+ {
+  "key": "{stage} started",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
+  ],
+  "slots": {
+   "stage": "tr(st.name)"
   }
  },
  {
@@ -1563,6 +1799,21 @@
   "slots": {
    "what": "brief.items[0].title",
    "site": "brief.items[0].site.name"
+  }
+ },
+ {
+  "key": "{what} deleted",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "short message after an action",
+   "text on screen"
+  ],
+  "slots": {
+   "what": "what"
   }
  },
  {
@@ -2168,6 +2419,17 @@
   ]
  },
  {
+  "key": "Add",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Add {label}",
   "origin": "app",
   "kind": "label",
@@ -2245,6 +2507,17 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Add a stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -2574,6 +2847,17 @@
   ]
  },
  {
+  "key": "After",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "AFTER THAT",
   "origin": "app",
   "kind": "label",
@@ -2666,6 +2950,20 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "All {n} stages done — the house is handed over.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "n": "total"
+  }
  },
  {
   "key": "All {n} steps",
@@ -2786,6 +3084,19 @@
   "kind": "label",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Amount",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "SiteMoney › cash page",
+   "SiteMoney › labour pay page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -3038,6 +3349,17 @@
   ]
  },
  {
+  "key": "Arrange the order",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Asian Apcolite or Berger Easy Clean inside, Apex outside",
   "origin": "server",
   "kind": "sentence",
@@ -3133,6 +3455,17 @@
   ]
  },
  {
+  "key": "Ask for it when this stage is done",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › payment plan page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "Ask for prices",
   "origin": "server",
   "kind": "label",
@@ -3181,6 +3514,14 @@
   "kind": "sentence",
   "where": [
    "share"
+  ]
+ },
+ {
+  "key": "asked",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
   ]
  },
  {
@@ -3238,6 +3579,17 @@
   ]
  },
  {
+  "key": "Attendance for {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Attendance › attendance page"
+  ],
+  "slots": {
+   "date": "DateFormat('d MMM').format(_date)"
+  }
+ },
+ {
   "key": "Attendance, material, advances — say it in your language",
   "origin": "app",
   "kind": "sentence",
@@ -3278,6 +3630,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Back to under way",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -3351,6 +3714,17 @@
   ]
  },
  {
+  "key": "Before work starts",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Before you order or pour",
   "origin": "app",
   "kind": "sentence",
@@ -3359,6 +3733,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "behind plan",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stages"
   ]
  },
  {
@@ -3492,6 +3874,17 @@
   "kind": "label",
   "where": [
    "forecast"
+  ]
+ },
+ {
+  "key": "Bill amount (leave empty: same rate)",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -3696,6 +4089,46 @@
   ]
  },
  {
+  "key": "Brickwork & lintels — first floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Brickwork & lintels — fourth floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Brickwork & lintels — ground floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Brickwork & lintels — second floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Brickwork & lintels — third floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Brickwork early — hot",
   "origin": "server",
   "kind": "label",
@@ -3755,6 +4188,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Brought back",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -4121,6 +4565,17 @@
   ]
  },
  {
+  "key": "Challan no.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "Change",
   "origin": "app",
   "kind": "label",
@@ -4147,6 +4602,17 @@
   "kind": "label",
   "where": [
    "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Changing the labour re-prices this day's wages.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
   ],
   "as": [
    "text on screen"
@@ -4248,6 +4714,17 @@
   ]
  },
  {
+  "key": "Checkpoints",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Choose from gallery",
   "origin": "app",
   "kind": "label",
@@ -4269,6 +4746,14 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Civil changes — walls, openings, repairs",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -4359,6 +4844,17 @@
   ]
  },
  {
+  "key": "Clear this day",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Attendance › attendance page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Clients, suppliers & team",
   "origin": "app",
   "kind": "label",
@@ -4367,6 +4863,17 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Close",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -4395,6 +4902,46 @@
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "Columns — first floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Columns — fourth floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Columns — ground floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Columns — second floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Columns — third floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -4666,6 +5213,20 @@
   ]
  },
  {
+  "key": "Copied from {date} — change any count",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "short message after an action"
+  ],
+  "slots": {
+   "date": "DateFormat('d MMM').format(DateTime.parse('${prev!['log_date"
+  }
+ },
+ {
   "key": "Copilot",
   "origin": "app",
   "kind": "label",
@@ -4699,6 +5260,17 @@
   ]
  },
  {
+  "key": "Cost change (₹, optional)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "Cost impact (optional)",
   "origin": "app",
   "kind": "label",
@@ -4715,6 +5287,14 @@
   "kind": "sentence",
   "where": [
    "Projects › ai › dollhouse page"
+  ]
+ },
+ {
+  "key": "Could not do that just now. Try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "entry actions"
   ]
  },
  {
@@ -5101,6 +5681,18 @@
   ]
  },
  {
+  "key": "curing started {date} ({element})",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stageSignals"
+  ],
+  "slots": {
+   "date": "day(c.poured_on)",
+   "element": "c.element"
+  }
+ },
+ {
   "key": "Curing, cube tests and open checklists show up here the day they are due.",
   "origin": "app",
   "kind": "sentence",
@@ -5136,12 +5728,24 @@
   "kind": "label",
   "where": [
    "Projects › daily log page",
-   "Projects › project detail"
+   "Projects › project detail",
+   "SiteLog › site log page"
   ],
   "as": [
-   "text on screen",
    "title"
   ]
+ },
+ {
+  "key": "daily log {date}: “{text}”",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stageSignals"
+  ],
+  "slots": {
+   "date": "day(l.log_date)",
+   "text": "String(l.work_done || l.stage).slice(0"
+  }
  },
  {
   "key": "Daily log posted",
@@ -5196,6 +5800,53 @@
   ]
  },
  {
+  "key": "Date",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "SiteMoney › cash page",
+   "SiteMoney › labour pay page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
+  "key": "Dates planned again",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
+  "key": "Day {n}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "stage.daysIn"
+  }
+ },
+ {
+  "key": "Day {n} of ~{total}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "stage.daysIn",
+   "total": "stage.plannedEnd!.difference(stage.plannedStart!).inDays + 1"
+  }
+ },
+ {
   "key": "Days between regenerations",
   "origin": "app",
   "kind": "label",
@@ -5228,6 +5879,39 @@
   ]
  },
  {
+  "key": "Delete",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Delete stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Delete this check",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › checklist run page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Delivered where?",
   "origin": "app",
   "kind": "sentence",
@@ -5247,6 +5931,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Demolition & preparation",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -5294,6 +5986,18 @@
   "slots": {
    "name": "builder.name"
   }
+ },
+ {
+  "key": "Details",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "Projects › project detail"
+  ],
+  "as": [
+   "label of an input box"
+  ]
  },
  {
   "key": "Details (optional)",
@@ -5388,6 +6092,31 @@
   ]
  },
  {
+  "key": "Done {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "date": "s.completedAt == null ? '' : _day.format(s.completedAt!)"
+  }
+ },
+ {
+  "key": "Done → {amount} asked of the owner",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "amount": "_inr.format(stage.waitingPayment)"
+  }
+ },
+ {
   "key": "Done already",
   "origin": "app",
   "kind": "label",
@@ -5412,6 +6141,14 @@
   ]
  },
  {
+  "key": "Done on",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
   "key": "Door area",
   "origin": "app",
   "kind": "label",
@@ -5427,7 +6164,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "estimate"
+   "estimate",
+   "stagePlan"
   ]
  },
  {
@@ -5625,6 +6363,17 @@
   ]
  },
  {
+  "key": "Due date",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › payment plan page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "Due from the owner now",
   "origin": "app",
   "kind": "sentence",
@@ -5644,6 +6393,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "e.g. Compound wall",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "hint inside an input box"
   ]
  },
  {
@@ -5712,6 +6472,31 @@
   ]
  },
  {
+  "key": "Edit",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Edit · {material}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "material": "'${m['label']}'"
+  }
+ },
+ {
   "key": "Edit profile",
   "origin": "app",
   "kind": "label",
@@ -5734,6 +6519,68 @@
   ]
  },
  {
+  "key": "Edit the daily log",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
+  ]
+ },
+ {
+  "key": "Edit the entry",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "SiteMoney › cash page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Edit the measurement",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › labour pay page"
+  ]
+ },
+ {
+  "key": "Edit the payment",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › labour pay page",
+   "SiteMoney › payment plan page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Edit the post",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Edit the pour",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Edit the project",
   "origin": "app",
   "kind": "label",
@@ -5743,6 +6590,55 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Edit the request",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Edited",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Electrical & plumbing",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Electrical & plumbing (concealed)",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Element",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -5845,6 +6741,15 @@
   ]
  },
  {
+  "key": "Entry",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › cash page",
+   "SiteMoney › site stock page"
+  ]
+ },
+ {
   "key": "Equipment",
   "origin": "both",
   "kind": "label",
@@ -5898,6 +6803,14 @@
   ]
  },
  {
+  "key": "Estimated quantity",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › labour pay page"
+  ]
+ },
+ {
   "key": "Every floor, with room sizes",
   "origin": "app",
   "kind": "sentence",
@@ -5925,6 +6838,17 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Every stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -6120,6 +7044,14 @@
   ]
  },
  {
+  "key": "External plastering",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Extreme heat",
   "origin": "server",
   "kind": "label",
@@ -6211,6 +7143,17 @@
   ]
  },
  {
+  "key": "finish by {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "date": "_day.format(stage.plannedEnd!)"
+  }
+ },
+ {
   "key": "Finish the IS checklist for this stage — cover, plumb, curing — before the next pour.",
   "origin": "server",
   "kind": "sentence",
@@ -6235,6 +7178,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Finishes",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -6264,6 +7215,14 @@
   "kind": "label",
   "where": [
    "estimate"
+  ]
+ },
+ {
+  "key": "first floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -6318,6 +7277,14 @@
   "kind": "label",
   "where": [
    "estimate"
+  ]
+ },
+ {
+  "key": "Flooring & tiling",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -6444,6 +7411,22 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Foundation",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "fourth floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -6849,6 +7832,14 @@
   ]
  },
  {
+  "key": "ground floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Ground only",
   "origin": "app",
   "kind": "label",
@@ -6923,6 +7914,22 @@
   }
  },
  {
+  "key": "Handover",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Handover by (optional)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
   "key": "Handover by {date}",
   "origin": "app",
   "kind": "label",
@@ -6943,6 +7950,17 @@
   "slots": {
    "x": "slotMark"
   }
+ },
+ {
+  "key": "Has the money moved?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "Have a PDF? Open it on your phone and add a screenshot of each page for now.",
@@ -7069,6 +8087,44 @@
   "kind": "sentence",
   "where": [
    "estimate"
+  ]
+ },
+ {
+  "key": "History",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "Projects › stages › stages tab",
+   "entry actions"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "History · {n} change(s)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ],
+  "as": [
+   "label or button"
+  ],
+  "slots": {
+   "n": "edits.length"
+  }
+ },
+ {
+  "key": "Hold a stage and drag it to where it belongs.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -7357,6 +8413,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Internal plastering",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -7719,6 +8783,14 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Kind",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
   ]
  },
  {
@@ -8183,6 +9255,28 @@
   ]
  },
  {
+  "key": "Log saved — its wages follow",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
+  "key": "Logs this day",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteLog › site log page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Logs work, posts updates",
   "origin": "app",
   "kind": "label",
@@ -8332,6 +9426,22 @@
   ]
  },
  {
+  "key": "Mark it done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "Mark it started",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
   "key": "Mark paid",
   "origin": "app",
   "kind": "label",
@@ -8435,6 +9545,14 @@
   ]
  },
  {
+  "key": "Measured quantity",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › labour pay page"
+  ]
+ },
+ {
   "key": "Membrane waterproofing on the roof and every wet area",
   "origin": "server",
   "kind": "sentence",
@@ -8451,14 +9569,6 @@
   ],
   "as": [
    "label of an input box"
-  ]
- },
- {
-  "key": "Milestones are this project's dated targets.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › project detail"
   ]
  },
  {
@@ -8528,10 +9638,13 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "BottomBar › bottom nav bar"
+   "BottomBar › bottom nav bar",
+   "Projects › stages › stages tab",
+   "entry actions"
   ],
   "as": [
-   "label or button"
+   "label or button",
+   "tooltip"
   ]
  },
  {
@@ -8684,10 +9797,12 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Money › add entry sheet"
+   "Money › add entry sheet",
+   "SiteMoney › payment plan page"
   ],
   "as": [
-   "hint inside an input box"
+   "hint inside an input box",
+   "label of an input box"
   ]
  },
  {
@@ -8807,6 +9922,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › stages tab",
    "workflow card"
   ]
  },
@@ -8823,6 +9939,14 @@
   "slots": {
    "length": "days.length"
   }
+ },
+ {
+  "key": "no",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ]
  },
  {
   "key": "No {x} sites",
@@ -8998,6 +10122,17 @@
   ]
  },
  {
+  "key": "No earlier log with labour to copy",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "no estimates",
   "origin": "app",
   "kind": "label",
@@ -9014,17 +10149,6 @@
   "kind": "sentence",
   "where": [
    "siteWeather"
-  ]
- },
- {
-  "key": "No milestones",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › project detail"
-  ],
-  "as": [
-   "title"
   ]
  },
  {
@@ -9208,6 +10332,17 @@
   ]
  },
  {
+  "key": "No stage — ask when ready",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › payment plan page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "No stage payments yet",
   "origin": "app",
   "kind": "label",
@@ -9282,6 +10417,14 @@
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "none",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
   ]
  },
  {
@@ -9380,6 +10523,64 @@
   "kind": "label",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Not planned",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "Not received after all",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › payment plan page"
+  ]
+ },
+ {
+  "key": "Not yet",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Note",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
+  "key": "Note (optional)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › labour pay page"
+  ]
+ },
+ {
+  "key": "Notes",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab",
+   "SiteMoney › labour pay page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -9582,6 +10783,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › stages tab",
    "kiln art"
   ],
   "as": [
@@ -9769,6 +10971,14 @@
   "kind": "label",
   "where": [
    "officialAlerts"
+  ]
+ },
+ {
+  "key": "on completion",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
   ]
  },
  {
@@ -10009,6 +11219,17 @@
   ]
  },
  {
+  "key": "Open it",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Open it full screen",
   "origin": "server",
   "kind": "label",
@@ -10187,11 +11408,33 @@
   ]
  },
  {
+  "key": "Order saved",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "Other apps",
   "origin": "app",
   "kind": "label",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Other checkpoints",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -10303,9 +11546,10 @@
  },
  {
   "key": "Owner payment",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › stages › stages tab",
    "forecast"
   ]
  },
@@ -10360,6 +11604,22 @@
   }
  },
  {
+  "key": "paid",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "Paid by",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
+  ]
+ },
+ {
   "key": "Paid in stages",
   "origin": "app",
   "kind": "label",
@@ -10376,6 +11636,14 @@
   "kind": "sentence",
   "where": [
    "share"
+  ]
+ },
+ {
+  "key": "Paid to",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
   ]
  },
  {
@@ -10433,6 +11701,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Painting",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -10534,6 +11810,14 @@
   ]
  },
  {
+  "key": "PCC & footings",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "People",
   "origin": "app",
   "kind": "label",
@@ -10593,7 +11877,19 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Authentication › password auth page"
+   "Authentication › password auth page",
+   "Money › ledger page"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Photo",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
   ],
   "as": [
    "label or button"
@@ -10725,6 +12021,36 @@
   ]
  },
  {
+  "key": "Plan the dates again",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Planned",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "Planned from {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "date": "_day.format(stage.plannedStart!)"
+  }
+ },
+ {
   "key": "Planning",
   "origin": "both",
   "kind": "label",
@@ -10802,6 +12128,14 @@
   ]
  },
  {
+  "key": "Plastering & wall repairs",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Plastering early — hot",
   "origin": "server",
   "kind": "label",
@@ -10815,6 +12149,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Plinth beam & filling",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -10903,6 +12245,14 @@
   ]
  },
  {
+  "key": "Post",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ]
+ },
+ {
   "key": "Post a site update",
   "origin": "app",
   "kind": "label",
@@ -10911,6 +12261,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Post daily log",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
   ]
  },
  {
@@ -10959,6 +12317,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Posting…",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
   ]
  },
  {
@@ -11027,6 +12393,17 @@
   ]
  },
  {
+  "key": "Poured on",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "PPC cement — Ramco, Dalmia, Chettinad",
   "origin": "server",
   "kind": "sentence",
@@ -11059,6 +12436,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Preparation",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -11374,6 +12759,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Quantity",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -11718,6 +13114,14 @@
   }
  },
  {
+  "key": "Received from",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
+  ]
+ },
+ {
   "key": "Received from the owner so far",
   "origin": "app",
   "kind": "sentence",
@@ -11848,6 +13252,14 @@
   ]
  },
  {
+  "key": "Reference (UTR, cheque no.)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page"
+  ]
+ },
+ {
   "key": "Reject",
   "origin": "app",
   "kind": "label",
@@ -11863,9 +13275,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Inspections › site checks page",
    "Money › add entry sheet",
-   "Money › wage rates page",
-   "People › people page"
+   "Money › wage rates page"
   ],
   "as": [
    "tooltip",
@@ -12230,6 +13642,17 @@
   ]
  },
  {
+  "key": "Same as yesterday",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "sand",
   "origin": "server",
   "kind": "label",
@@ -12298,6 +13721,19 @@
   ]
  },
  {
+  "key": "Save changes",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page",
+   "Money › ledger page",
+   "Projects › daily log page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Save details",
   "origin": "app",
   "kind": "label",
@@ -12325,6 +13761,7 @@
   "kind": "label",
   "where": [
    "Calculators › calculator screen",
+   "Money › ledger page",
    "People › people page"
   ],
   "as": [
@@ -12351,6 +13788,16 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Saving…",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › ledger page",
+   "Projects › daily log page",
+   "Projects › stages › stages tab"
   ]
  },
  {
@@ -12417,6 +13864,14 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "second floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -12645,6 +14100,14 @@
    "forecast",
    "prices",
    "today"
+  ]
+ },
+ {
+  "key": "Services",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -12987,6 +14450,14 @@
   ]
  },
  {
+  "key": "Site marking & excavation",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Site name",
   "origin": "app",
   "kind": "label",
@@ -13152,6 +14623,68 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Slab over the first floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Slab over the fourth floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Slab over the ground floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Slab over the second floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Slab over the third floor",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "Slide to mark done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Slide when done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "label or button"
   ]
  },
  {
@@ -13340,6 +14873,29 @@
   ]
  },
  {
+  "key": "Stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Stage {n} of {total}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "at + 1",
+   "total": "view.total"
+  }
+ },
+ {
   "key": "Stage checklists",
   "origin": "server",
   "kind": "label",
@@ -13348,6 +14904,17 @@
   ],
   "as": [
    "name of a step in building a house"
+  ]
+ },
+ {
+  "key": "Stage name",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -13573,6 +15140,25 @@
   "kind": "label",
   "where": [
    "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Start this stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Started",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
   ]
  },
  {
@@ -13899,6 +15485,14 @@
   ]
  },
  {
+  "key": "Structure",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
   "key": "Subcontractors",
   "origin": "server",
   "kind": "label",
@@ -13979,6 +15573,17 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Supplier",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › site stock page"
+  ],
+  "as": [
+   "label of an input box"
   ]
  },
  {
@@ -14102,6 +15707,22 @@
   ]
  },
  {
+  "key": "Tap a stage for its details",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "Tap a stage for its details · swipe it to edit or delete",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
   "key": "Tap any line to put in your own rate or quantity.",
   "origin": "app",
   "kind": "sentence",
@@ -14167,6 +15788,25 @@
   "kind": "label",
   "where": [
    "share"
+  ]
+ },
+ {
+  "key": "Terrace parapet & water tank",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "That daily log is no longer there",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -14574,6 +16214,37 @@
   ]
  },
  {
+  "key": "third floor",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
+  ]
+ },
+ {
+  "key": "This asks the owner for {amount} — {name}. They get the payment request now.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "amount": "_inr.format(asks)",
+   "name": "st.payments.firstWhere((p) => p.status == 'scheduled').name"
+  }
+ },
+ {
+  "key": "This bill is split across sites — names, dates and how it was paid change on every site; its amount is changed by splitting again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › ledger page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "This budget was approved against an estimate for {made} sq ft; the site is now {size} sq ft. Re-estimate and approve it again.",
   "origin": "app",
   "kind": "sentence",
@@ -14823,6 +16494,17 @@
   ]
  },
  {
+  "key": "Title",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "label of an input box"
+  ]
+ },
+ {
   "key": "Tmrw",
   "origin": "app",
   "kind": "label",
@@ -14843,12 +16525,12 @@
  },
  {
   "key": "today",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › stages › stages tab",
    "project workflow",
-   "siteWeather",
-   "workWeather"
+   "siteWeather"
   ]
  },
  {
@@ -14872,6 +16554,17 @@
   "slots": {
    "x": "(act?['name'] ?? act?['noun'] ?? 'site work').toString().toU"
   }
+ },
+ {
+  "key": "Today on site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "label or button"
+  ]
  },
  {
   "key": "Today: {label}",
@@ -15182,12 +16875,24 @@
   ]
  },
  {
+  "key": "Under way since {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "date": "s.startedAt == null ? '' : _day.format(s.startedAt!)"
+  }
+ },
+ {
   "key": "Undo",
   "origin": "app",
   "kind": "label",
   "where": [
    "Projects › catch up page",
-   "Projects › project detail"
+   "Projects › project detail",
+   "Projects › stages › stages tab"
   ],
   "as": [
    "text on screen",
@@ -15620,7 +17325,8 @@
   "origin": "server",
   "kind": "label",
   "where": [
-   "estimate"
+   "estimate",
+   "stagePlan"
   ]
  },
  {
@@ -15697,6 +17403,14 @@
   "kind": "label",
   "where": [
    "estimate"
+  ]
+ },
+ {
+  "key": "Waterproofing (terrace & bathrooms)",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stagePlan"
   ]
  },
  {
@@ -15874,6 +17588,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "What it was for",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "SiteMoney › cash page"
   ]
  },
  {
@@ -16230,6 +17952,17 @@
   ]
  },
  {
+  "key": "Which stage?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Which way does the plot face (the road side)?",
   "origin": "app",
   "kind": "sentence",
@@ -16415,6 +18148,17 @@
   ]
  },
  {
+  "key": "Work finished — close the contract",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "SiteMoney › labour pay page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Work has started — the owner is told the moment you post.",
   "origin": "server",
   "kind": "sentence",
@@ -16439,6 +18183,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Work started (or starts) on",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
   ]
  },
  {
@@ -16503,6 +18255,14 @@
   ]
  },
  {
+  "key": "yes",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ]
+ },
+ {
   "key": "Yes, {total} sq ft",
   "origin": "app",
   "kind": "label",
@@ -16515,6 +18275,14 @@
   "slots": {
    "total": "fmt.format(total)"
   }
+ },
+ {
+  "key": "Yes, go ahead",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "entry actions"
+  ]
  },
  {
   "key": "yesterday",
@@ -17059,5 +18827,32 @@
   "as": [
    "name of a step in building a house"
   ]
+ },
+ {
+  "key": "your usual",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stages"
+  ]
+ },
+ {
+  "key": "Your usual",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ]
+ },
+ {
+  "key": "your usual {n} days",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "stage.usualDays"
+  }
  }
 ]

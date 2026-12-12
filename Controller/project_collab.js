@@ -29,6 +29,10 @@ async function authorOf(req) {
 
 /** Recompute Project.progress from milestone completion. */
 async function recomputeProgress(projectId) {
+    // a site with its stage list (Utils/stagePlan): progress is the stages', weighted —
+    // checkpoints (milestones) are ticked inside a stage and no longer move it
+    const staged = await Project.findById(projectId).select("stages_v2 phases").lean();
+    if (staged && staged.stages_v2) return require("../Utils/stageStore").refreshProgress(projectId, staged.phases);
     const all = await Milestone.find({ project_id: projectId, is_delete: 0 }).select("completed").lean();
     if (!all.length) return null;
     const done = all.filter((m) => m.completed).length;
@@ -513,7 +517,7 @@ exports.deleteDocument = async (req, res) => {
 // POST /api/projects/:pid/daily-logs
 exports.addDailyLog = async (req, res) => {
     try {
-        const { log_date, weather, labour, materials, work_done, issues, images } = req.body;
+        const { log_date, weather, labour, materials, work_done, issues, images, stage } = req.body;
 
         const date = log_date ? new Date(log_date) : new Date();
         date.setHours(0, 0, 0, 0);
@@ -537,6 +541,8 @@ exports.addDailyLog = async (req, res) => {
                 "You have already posted a log for this date. Edit that one instead.");
         }
 
+        // a deleted log for this day (kept for Undo) gives way to the new one
+        await DailyLog.deleteMany({ project_id: req.project._id, log_date: date, author_id: author.author_id, is_delete: 1 });
         const log = await DailyLog.create({
             project_id: req.project._id,
             log_date:   date,
@@ -546,6 +552,7 @@ exports.addDailyLog = async (req, res) => {
             work_done:  work_done || "",
             issues:     issues || "",
             images:     Array.isArray(images) ? images : [],
+            stage:      String(stage || "").slice(0, 80),   // the stage the work was on (Utils/stageSignals reads it)
             author_id:         author.author_id,
             author_name:       author.author_name,
             author_staff_type: author.author_staff_type,

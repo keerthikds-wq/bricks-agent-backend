@@ -36,10 +36,15 @@ const siteCheckSchema = new Schema(
         started_by: { type: Schema.Types.ObjectId, ref: "user" },
         completed_by: { type: Schema.Types.ObjectId, ref: "user", default: null },
         completed_at: { type: Date, default: null },
+        // removed by mistake? Undo (Controller/entry_edits_more). Older runs have no flag: read as live
+        is_delete: { type: Number, enum: [0, 1], default: 0 },
     },
     { timestamps: true }
 );
 
 siteCheckSchema.index({ project_id: 1, createdAt: -1 });
+
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+siteCheckSchema.plugin(require("./plugins/editable"));
 
 module.exports = model("site_check", siteCheckSchema);

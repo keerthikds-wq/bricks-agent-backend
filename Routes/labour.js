@@ -25,5 +25,13 @@ router.post  ("/contracts",                    Auth, builderOnly, labour.addCont
 router.patch ("/contracts/:id",                Auth, builderOnly, labour.updateContract);
 router.post  ("/contracts/:id/measurements",   Auth, builderOnly, labour.addMeasurement);
 router.delete("/measurements/:id",             Auth, builderOnly, labour.removeMeasurement);
+// change and Undo (Controller/entry_edits_more)
+const more = require("../Controller/entry_edits_more");
+router.patch ("/payments/:id",                 Auth, builderOnly, more.editLabourPayment);
+router.post  ("/payments/:id/restore",         Auth, builderOnly, more.restoreLabourPayment);
+router.delete("/contracts/:id",                Auth, builderOnly, more.removeContract);
+router.post  ("/contracts/:id/restore",        Auth, builderOnly, more.restoreContract);
+router.patch ("/measurements/:id",             Auth, builderOnly, more.editMeasurement);
+router.post  ("/measurements/:id/restore",     Auth, builderOnly, more.restoreMeasurement);
 
 module.exports = router;

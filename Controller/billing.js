@@ -41,6 +41,22 @@ const TEMPLATE = [
     { stage_name: "Handover",                   percent: 5,  phase_index: 9 },
 ];
 
+/**
+ * The template for THIS site: each stage payment linked to the site's own stage
+ * (Utils/stagePlan) — "Structure — columns & slab" to the first slab, "Roof slab"
+ * to the top one — by index into its stage list, with the key alongside.
+ */
+function templateFor(project) {
+    const { legacyKey, OLD_DEFAULT } = require("../Utils/stagePlan");
+    const phases = project.phases || [];
+    return TEMPLATE.map((x) => {
+        if (x.phase_index == null) return { ...x };
+        const key = phases.some((s) => s.key) ? legacyKey(OLD_DEFAULT[x.phase_index], phases) : null;
+        const i = key ? phases.findIndex((s) => s.key === key) : x.phase_index < phases.length ? x.phase_index : -1;
+        return { ...x, phase_index: i >= 0 ? i : null, phase_key: i >= 0 ? phases[i].key || null : null };
+    });
+}
+
 const paiseOf = (rupees) => money.toPaise(String(rupees ?? 0));
 const label = (p) => p.stage_name || p.purpose;
 
@@ -137,8 +153,8 @@ async function planView(project) {
             // received counts money from before the app too (catch-up)
             received_to_date_paise: position.received_paise,
         },
-        phases: (project.phases || []).map((ph, i) => ({ index: i, name: ph.name, status: ph.status })),
-        template: TEMPLATE,
+        phases: (project.phases || []).map((ph, i) => ({ index: i, key: ph.key || "", name: ph.name, status: ph.status })),
+        template: templateFor(project),
         owner_phone: project.client_phone || "",
     };
 }
@@ -146,7 +162,9 @@ async function planView(project) {
 // GET /api/projects/:pid/payment-plan
 exports.getPlan = async (req, res) => {
     try {
-        return ok(res, await planView(req.project));
+        const { ensureStages } = require("../Utils/stageStore");
+        const p = await ensureStages(req.project);
+        return ok(res, await planView(p));
     } catch (err) {
         console.error("payment plan error:", err);
         return fail(res, 500, "Server error");
@@ -158,7 +176,7 @@ exports.getPlan = async (req, res) => {
 // Replaces the stages not yet raised; raised and paid ones stay as they are.
 exports.setPlan = async (req, res) => {
     try {
-        const p = req.project;
+        const p = await require("../Utils/stageStore").ensureStages(req.project);
         const b = req.body || {};
         let contract = paiseOf(p.budget || 0);
         if (b.contract_value != null && b.contract_value !== "") {
@@ -203,7 +221,7 @@ exports.setPlan = async (req, res) => {
         for (const [i, r] of rows.entries()) {
             created.push(await ProjectPayment.create({
                 project_id: p._id, amount: money.toRupees(r.paise), purpose: r.name, stage_name: r.name, percent: r.pct,
-                phase_index: r.pi, auto_raise: r.auto, kind: r.kind, sort: i + 1, status: "scheduled", raised_by: callerId(req),
+                phase_index: r.pi, phase_key: r.pi != null ? project.phases[r.pi]?.key || null : null, auto_raise: r.auto, kind: r.kind, sort: i + 1, status: "scheduled", raised_by: callerId(req),
             }));
         }
         // a stage whose phase is already complete is owed now, as is anything marked due now
@@ -416,3 +434,4 @@ exports.onVariationApproved = async (project, approval, by) => {
 
 // the standard stage plan, for a quotation laid out from an estimate (Controller/project_ai)
 module.exports.TEMPLATE = TEMPLATE;
+module.exports.templateFor = templateFor;

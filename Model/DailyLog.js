@@ -71,4 +71,7 @@ dailyLogSchema.pre("save", function (next) {
     next();
 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+dailyLogSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("dailylog", dailyLogSchema);

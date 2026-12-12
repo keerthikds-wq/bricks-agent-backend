@@ -39,6 +39,8 @@ const projectPaymentSchema = new Schema(
         stage_name:  { type: String, default: "" },
         percent:     { type: Number },
         phase_index: { type: Number, default: null },     // raised when this phase is completed
+        // the stage it is linked to, by key (Utils/stagePlan) — phase_index is kept in step with it
+        phase_key:   { type: String, default: null },
         auto_raise:  { type: Boolean, default: true },
         with_next_stage: { type: Boolean, default: false },   // an extra billed with the next stage
         sort:        { type: Number, default: 0 },
@@ -61,5 +63,8 @@ const projectPaymentSchema = new Schema(
 );
 
 projectPaymentSchema.index({ project_id: 1, status: 1 });
+
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+projectPaymentSchema.plugin(require("./plugins/editable"));
 
 module.exports = model("projectpayment", projectPaymentSchema);

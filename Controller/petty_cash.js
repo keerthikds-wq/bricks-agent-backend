@@ -301,3 +301,5 @@ exports.remove = async (req, res) => {
         return fail(res, 500, "Server error");
     }
 };
+
+module.exports.mirrorSpend = mirrorSpend;

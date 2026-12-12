@@ -24,4 +24,7 @@ const workMeasurementSchema = new Schema(
     { timestamps: true }
 );
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+workMeasurementSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("work_measurement", workMeasurementSchema);

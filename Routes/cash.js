@@ -26,5 +26,9 @@ router.post  ("/floats/:id/spend",   Auth, team, cash.spend);
 router.post  ("/floats/:id/count",   Auth, team, cash.count);
 router.patch ("/moves/:mid/review",  Auth, team, cash.review);
 router.delete("/moves/:mid",         Auth, team, cash.remove);
+// change a spend or a hand-over, and Undo a removal (Controller/entry_edits_more)
+const more = require("../Controller/entry_edits_more");
+router.patch ("/moves/:mid",         Auth, team, more.editCashMove);
+router.post  ("/moves/:mid/restore", Auth, team, more.restoreCashMove);
 
 module.exports = router;

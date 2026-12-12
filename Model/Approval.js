@@ -79,4 +79,7 @@ const approvalSchema = new Schema(
 
 approvalSchema.index({ project_id: 1, status: 1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+approvalSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("approval", approvalSchema);

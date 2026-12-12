@@ -183,7 +183,8 @@ async function mirror(source, sourceRef, doc) {
     try {
         await LedgerEntry.findOneAndUpdate(
             { source, source_ref: sourceRef },
-            { $set: doc },
+            // a live source means a live entry (a restored log, a delivery brought back)
+            { $set: { is_delete: 0, ...doc } },
             { upsert: true, new: true, setDefaultsOnInsert: true }
         );
     } catch (err) {

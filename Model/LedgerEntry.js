@@ -243,4 +243,7 @@ ledgerEntrySchema.pre("save", function (next) {
     next();
 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+ledgerEntrySchema.plugin(require("./plugins/editable"));
+
 module.exports = model("ledgerentry", ledgerEntrySchema);

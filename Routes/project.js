@@ -111,9 +111,56 @@ router.get ("/:pid/updates", Auth, projectAccess("any"), collab.listUpdates);
 router.post("/:pid/updates", Auth, projectAccess("builder", "field_staff"),
                                    requireCapability("can_log_progress"), collab.addUpdate);
 
+/* ── Stages: the site's one stage list (Controller/stages) ────────────── */
+const stages = require("../Controller/stages");
+router.get   ("/:pid/stages",          Auth, projectAccess("any"),     stages.list);
+router.post  ("/:pid/stages",          Auth, projectAccess("builder"), stages.add);
+router.post  ("/:pid/stages/restore",  Auth, projectAccess("builder"), stages.restore);
+router.post  ("/:pid/stages/replan",   Auth, projectAccess("builder"), stages.replan);
+router.put   ("/:pid/stages/order",    Auth, projectAccess("builder"), stages.reorder);
+router.patch ("/:pid/stages/:key",     Auth, projectAccess("builder", "field_staff"),
+                                             requireCapability("can_log_progress"), stages.update);
+router.delete("/:pid/stages/:key",     Auth, projectAccess("builder"), stages.remove);
+
 /* ── Milestones ───────────────────────────────────────────────────────── */
 router.get  ("/:pid/milestones",             Auth, projectAccess("any"),     collab.listMilestones);
 router.post ("/:pid/milestones",             Auth, projectAccess("builder"), collab.addMilestone);
+// every entry can be edited and deleted, with history and Undo (Controller/entry_edits)
+const edits = require("../Controller/entry_edits");
+const editors = [Auth, projectAccess("builder", "field_staff")];
+router.patch ("/:pid/updates/:uid",           ...editors, edits.editUpdate);
+router.delete("/:pid/updates/:uid",           ...editors, edits.removeUpdate);
+router.post  ("/:pid/updates/:uid/restore",   ...editors, edits.restoreUpdate);
+router.patch ("/:pid/daily-logs/:lid",        ...editors, edits.editLog);
+router.delete("/:pid/daily-logs/:lid",        ...editors, edits.removeLog);
+router.post  ("/:pid/daily-logs/:lid/restore",...editors, edits.restoreLog);
+router.patch ("/:pid/payments/:payId",        Auth, projectAccess("builder"), edits.editPayment);
+router.delete("/:pid/payments/:payId",        Auth, projectAccess("builder"), edits.removePayment);
+router.post  ("/:pid/payments/:payId/restore",Auth, projectAccess("builder"), edits.restorePayment);
+router.patch ("/:pid/ledger/:entryId",        Auth, projectAccess("builder"), edits.editEntry);
+router.delete("/:pid/ledger/:entryId",        Auth, projectAccess("builder"), edits.removeEntry);
+router.post  ("/:pid/ledger/:entryId/restore",Auth, projectAccess("builder"), edits.restoreEntry);
+router.patch ("/:pid/materials/moves/:mid",   ...editors, edits.editMove);
+router.post  ("/:pid/materials/moves/:mid/restore", ...editors, edits.restoreMove);
+router.delete("/:pid/attendance/:date",       ...editors, edits.clearAttendanceDay);
+router.post  ("/:pid/attendance/restore",     ...editors, edits.restoreAttendance);
+router.delete("/:pid/ai/artifacts/:aid",      Auth, projectAccess("builder"), edits.removeArtifact);
+const more = require("../Controller/entry_edits_more");
+const anyone = [Auth, projectAccess("builder", "client", "field_staff")];
+router.patch ("/:pid/approvals/:aid",         ...anyone, more.editApproval);
+router.delete("/:pid/approvals/:aid",         ...anyone, more.withdrawApproval);
+router.post  ("/:pid/approvals/:aid/restore", ...anyone, more.restoreApproval);
+router.patch ("/:pid/documents/:docId",       ...editors, more.editDocument);
+router.post  ("/:pid/documents/:docId/restore", Auth, projectAccess("builder"), more.restoreDocument);
+router.delete("/:pid/checks/:cid",            ...editors, more.removeCheck);
+router.post  ("/:pid/checks/:cid/restore",    ...editors, more.restoreCheck);
+router.patch ("/:pid/curing/:lid",            ...editors, more.editCuring);
+router.delete("/:pid/curing/:lid",            ...editors, more.removeCuring);
+router.post  ("/:pid/curing/:lid/restore",    ...editors, more.restoreCuring);
+router.patch ("/:pid/curing/:lid/cubes/:i",   ...editors, more.editCube);
+router.delete("/:pid/curing/:lid/cubes/:i",   ...editors, more.removeCube);
+router.post  ("/:pid/ai/artifacts/:aid/restore", Auth, projectAccess("builder"), edits.restoreArtifact);
+
 router.patch("/:pid/milestones/:mid/toggle", Auth, projectAccess("builder", "field_staff"),
                                                    requireCapability("can_log_progress"), collab.toggleMilestone);
 

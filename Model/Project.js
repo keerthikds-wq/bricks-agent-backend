@@ -12,12 +12,27 @@ const { model, Schema } = require("mongoose");
  * Tracking data maps across cleanly.
  */
 
+// One stage of the build (Utils/stagePlan): the site's stage list is the phases array.
+const PhaseEditSchema = new Schema({ at: Date, by: Schema.Types.ObjectId, changes: Schema.Types.Mixed }, { _id: false });
 const PhaseSchema = new Schema(
     {
+        key:          { type: String, default: "" },        // stable: payments link to it
         name:         { type: String, required: true },
+        group:        { type: String, default: "" },        // Foundation, Structure, Walls, Services, Finishes, Handover
+        floor:        { type: Number, default: null },
+        weight:       { type: Number, default: 5 },         // typical days; progress is weighted by it
+        look:         { type: String, default: null },      // photo yardstick (Utils/stageCriteria)
+        checklist:    { type: String, default: "" },        // the site check that proves it (data/siteChecks)
+        curing:       { type: String, default: "" },        // a curing log of this element means it was cast
         status:       { type: String, enum: ["pending", "in_progress", "completed"], default: "pending" },
         notes:        { type: String, default: "" },
+        planned_start: { type: Date, default: null },
+        planned_end:   { type: Date, default: null },
+        started_at:   { type: Date, default: null },
         completed_at: { type: Date },
+        completed_by: { type: Schema.Types.ObjectId, default: null },
+        custom:       { type: Boolean, default: false },    // added by the builder
+        edit_log:     { type: [PhaseEditSchema], default: undefined },
     },
     { _id: false }
 );
@@ -143,6 +158,9 @@ const projectSchema = new Schema(
             skipped: { type: [String], default: [] },
             marked:  { type: [String], default: [] },
         },
+
+        // the stage list was made from the site (Utils/stagePlan) — once, then the builder's own
+        stages_v2: { type: Boolean, default: false },
 
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },

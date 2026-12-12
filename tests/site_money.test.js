@@ -147,8 +147,8 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('the plan can\'t exceed the contract', (await api.put(`${P}/payment-plan`).set(tok(B)).send({ items: [{ stage_name: 'X', amount: '46,00,000' }] })).status, 400);
 
     console.log('\n--- A phase completes ---');
-    const ph = await api.put(`${P}/phase/1`).set(tok(B)).send({ status: 'completed' });
-    eq('completing Foundation raises its payment', ph.body.data.payments_raised?.length, 1);
+    const ph = await api.patch(`${P}/stages/plinth`).set(tok(B)).send({ status: 'completed' });
+    eq('completing the plinth raises the foundation payment', ph.body.data.raised?.length, 1);
     const plan2 = (await api.get(`${P}/payment-plan`).set(tok(B))).body.data;
     eq('₹6.75 lakh now due for the plinth', plan2.items.find((i) => i.stage_name === 'Foundation & plinth').status, 'pending');
 
@@ -159,8 +159,9 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq('the owner approves', dec.status, 200);
     check('it becomes a planned extra linked to the approval', !!dec.body.data.payment_id);
     eq('the contract grows by it', (await Project.findById(A._id).lean()).budget, 4585000);
-    const ph2 = await api.put(`${P}/phase/2`).set(tok(B)).send({ status: 'completed' });
-    eq('the next stage raises the extra with it', ph2.body.data.payments_raised?.length, 2);
+    const ph2 = await api.patch(`${P}/stages/slab_0`).set(tok(B)).send({ status: 'completed' });
+    eq('the next stage raises the extra with it', ph2.body.data.raised?.length, 2);
+    const slabName = ph2.body.data.stages.find((s) => s.key === 'slab_0').name;
 
     console.log('\n--- Received, receipt, bank letter ---');
     const adv = plan.body.data.items.find((i) => i.stage_name === 'Booking advance');
@@ -182,7 +183,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     check('the bank letter says what is missing', lt.body.data.missing.includes('the bank\'s name') && lt.body.data.missing.includes('the loan account number'), JSON.stringify(lt.body.data.missing));
     eq('the owner adds the bank details', (await api.put(`${P}/bank`).set(tok(O)).send({ name: 'SBI', branch: 'HSR Layout', loan_account: '3884 2210 019' })).status, 200);
     lt = await api.get(`${P}/stage-letter`).set(tok(B));
-    eq('letter: stage reached, letterhead, nothing missing', [lt.body.data.stage_reached, lt.body.data.letterhead.name, lt.body.data.missing.length], ['Structure', 'Suresh Constructions', 0]);
+    eq('letter: stage reached, letterhead, nothing missing', [lt.body.data.stage_reached, lt.body.data.letterhead.name, lt.body.data.missing.length], [slabName, 'Suresh Constructions', 0]);
     check('it claims the stage now due, in words', /Lakh/.test(lt.body.data.claim?.amount_words || ''), JSON.stringify(lt.body.data.claim));
     eq('with site photos', lt.body.data.photos.length, 2);
 

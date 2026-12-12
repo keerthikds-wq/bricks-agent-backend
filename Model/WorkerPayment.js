@@ -42,4 +42,7 @@ const workerPaymentSchema = new Schema(
 
 workerPaymentSchema.index({ worker_id: 1, paid_on: 1, is_delete: 1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+workerPaymentSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("worker_payment", workerPaymentSchema);

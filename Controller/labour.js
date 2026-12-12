@@ -180,7 +180,7 @@ exports.statement = async (req, res) => {
             ...meas.map((m) => {
                 const c = cmap.get(String(m.contract_id));
                 return {
-                    date: m.measured_on, kind: "piece", project_id: m.project_id, project_name: names.get(String(m.project_id)) || "",
+                    date: m.measured_on, kind: "piece", measurement_id: m._id, project_id: m.project_id, project_name: names.get(String(m.project_id)) || "",
                     detail: c ? `${c.work}: ${m.qty} ${c.unit} × ${money.formatRupees(c.rate_paise)}` : `${m.qty} measured`,
                     earned_paise: m.amount_paise, paid_paise: 0,
                 };

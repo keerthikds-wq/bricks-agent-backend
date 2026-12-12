@@ -85,12 +85,24 @@ exports.createProject = async (req, res) => {
             }
         }
 
-        return ok(res, project, 201);
+        // its stages, made from its floors and dates (Utils/stagePlan)
+        const staged = await require("../Utils/stageStore").ensureStages(project).catch(() => null);
+        return ok(res, staged ? { ...project.toObject(), phases: staged.phases, stages_v2: true } : project, 201);
     } catch (err) {
         console.error("createProject error:", err);
         return fail(res, 500, "Server error");
     }
 };
+
+/** Sites listed without their stage list yet get one (once each), so every screen reads the same stages. */
+async function stagedAll(projects) {
+    const todo = projects.filter((p) => !p.stages_v2).slice(0, 20);
+    if (!todo.length) return projects;
+    const { ensureStages } = require("../Utils/stageStore");
+    const done = new Map();
+    await Promise.all(todo.map(async (p) => { const s = await ensureStages(p).catch(() => null); if (s) done.set(String(p._id), s); }));
+    return projects.map((p) => (done.has(String(p._id)) ? { ...p, phases: done.get(String(p._id)).phases, stages_v2: true, progress: done.get(String(p._id)).progress ?? p.progress } : p));
+}
 
 // GET /api/projects   — every project the caller can see, in any role
 exports.listProjects = async (req, res) => {
@@ -98,10 +110,10 @@ exports.listProjects = async (req, res) => {
         const userId = callerId(req);
         const filter = await visibleProjectFilter(userId, req.user);
 
-        const projects = await Project.find(filter)
+        const projects = await stagedAll(await Project.find(filter)
             .sort({ createdAt: -1 })
             .limit(200)
-            .lean();
+            .lean());
 
         // Vendors have no business seeing budgets on projects they supply to.
         const isVendor = req.user?.role === "vendor";
@@ -158,6 +170,11 @@ exports.getProject = async (req, res) => {
             const carried = await carryOldApproval(p).catch(() => null);
             if (carried) Object.assign(p, carried);
         }
+        // everyone reads the same stage list — made once, the first time anyone opens the site
+        if (!p.stages_v2) {
+            const staged = await require("../Utils/stageStore").ensureStages(p).catch(() => null);
+            if (staged) Object.assign(p, { phases: staged.phases, stages_v2: true, progress: staged.progress ?? p.progress });
+        }
         p.my_role       = req.projectRole;
         p.my_capabilities = req.membership
             ? {
@@ -202,11 +219,21 @@ exports.updateProject = async (req, res) => {
             };
         }
 
-        const updated = await Project.findByIdAndUpdate(
+        let updated = await Project.findByIdAndUpdate(
             req.project._id,
             { $set: updates },
             { new: true, runValidators: true }
         );
+
+        // more or fewer floors, or another kind of build, before any stage has started:
+        // the stage list is made again for the new building; dates moved: the plan follows
+        const store = require("../Utils/stageStore");
+        const reshaped = (updates.floors !== undefined && Number(updates.floors) !== Number(req.project.floors)) || (updates.project_type !== undefined && updates.project_type !== req.project.project_type);
+        const redated = (updates.start_date !== undefined || updates.expected_end_date !== undefined);
+        if (updated.stages_v2 && (reshaped || redated) && (updated.phases || []).every((s) => s.status === "pending" && !s.custom)) {
+            await store.rebuildStages(updated).catch((e) => console.error("rebuild stages (non-fatal):", e.message));
+            updated = await Project.findById(req.project._id);
+        }
 
         emitToProject(req.project._id, "project:updated", { project: updated });
         return ok(res, updated);
@@ -238,10 +265,9 @@ exports.resetProject = async (req, res) => {
         const out = {};
         if (b.stages) {
             await Milestone.updateMany({ project_id: req.project._id, is_delete: 0 }, { $set: { completed: false, completed_at: null, completed_by: null } });
-            const phases = (req.project.phases || []).map((ph) => ({ ...(ph.toObject ? ph.toObject() : ph), status: "pending", completed_at: undefined }));
+            const phases = (req.project.phases || []).map((ph) => ({ ...(ph.toObject ? ph.toObject() : ph), status: "pending", completed_at: undefined, started_at: null, completed_by: null }));
             await Project.updateOne({ _id: req.project._id }, { $set: { phases, progress: 0 } });
-            const { recomputeProgress } = require("./project_collab");
-            out.progress = (await recomputeProgress(req.project._id)) ?? 0;
+            out.progress = 0;
             emitToProject(req.project._id, "project:reset", { stages: true, progress: out.progress });
         }
         if (b.journey) {
@@ -270,7 +296,10 @@ exports.updatePhase = async (req, res) => {
         }
         if (notes !== undefined) set[`phases.${idx}.notes`] = notes;
 
+        if (status === "in_progress" && !req.project.phases[idx].started_at) set[`phases.${idx}.started_at`] = new Date();
         const updated = await Project.findByIdAndUpdate(req.project._id, { $set: set }, { new: true });
+        // older apps still move stages one by one through here: progress follows the stages
+        if (updated.stages_v2) updated.progress = await require("../Utils/stageStore").refreshProgress(updated._id, updated.phases);
 
         emitToProject(req.project._id, "project:phase", { index: idx, phase: updated.phases[idx] });
         if (status === "completed") {
@@ -488,7 +517,7 @@ exports.dashboard = async (req, res) => {
         const role   = req.user?.role || "client";
         const filter = await visibleProjectFilter(userId, req.user);
 
-        const projects = await Project.find(filter).sort({ createdAt: -1 }).limit(50).lean();
+        const projects = await stagedAll(await Project.find(filter).sort({ createdAt: -1 }).limit(50).lean());
         const ids = projects.map((p) => p._id);
 
         const [recentUpdates, upcomingMilestones, pendingPayments, pendingApprovals] = await Promise.all([

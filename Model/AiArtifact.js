@@ -57,4 +57,7 @@ const aiArtifactSchema = new Schema(
 
 aiArtifactSchema.index({ project_id: 1, kind: 1, createdAt: -1 });
 
+// edited and deleted with history, Undo-able (Utils/entryEdit)
+aiArtifactSchema.plugin(require("./plugins/editable"));
+
 module.exports = model("aiartifact", aiArtifactSchema);

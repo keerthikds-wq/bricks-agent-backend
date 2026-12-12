@@ -55,7 +55,9 @@ const SENTENCE = {
 
 /** Run the check for one payment and store it on the payment. */
 async function checkStage(project, payment) {
-    const phaseName = payment.phase_index != null ? project.phases?.[payment.phase_index]?.name : null;
+    // the stage's photo yardstick (Utils/stagePlan `look`), else its name
+    const ph = payment.phase_index != null ? project.phases?.[payment.phase_index] : null;
+    const phaseName = ph ? ph.look || ph.name : null;
     const criteria = criteriaFor(phaseName, payment.stage_name || payment.purpose);
     if (!criteria || !criteria.look_for) return null;   // advance, extras, design: nothing to see
 

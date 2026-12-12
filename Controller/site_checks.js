@@ -118,8 +118,8 @@ exports.overview = async (req, res) => {
     try {
         const pid = req.project._id;
         const [runs, logs] = await Promise.all([
-            SiteCheck.find({ project_id: pid }).sort({ createdAt: -1 }).lean(),
-            CuringLog.find({ project_id: pid }).sort({ poured_on: -1 }).lean(),
+            SiteCheck.find({ project_id: pid, is_delete: { $ne: 1 } }).sort({ createdAt: -1 }).lean(),
+            CuringLog.find({ project_id: pid, is_delete: { $ne: 1 } }).sort({ poured_on: -1 }).lean(),
         ]);
         const today = istDay();
         const curing = logs.map((l) => curingView(l, today));
@@ -177,7 +177,7 @@ exports.overview = async (req, res) => {
 
 // GET /api/projects/:pid/checks/:cid
 exports.getRun = async (req, res) => {
-    const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id }).lean();
+    const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id, is_delete: { $ne: 1 } }).lean();
     if (!run) return fail(res, 404, "Inspection not found");
     return ok(res, { ...run, counts: counts(run.items) });
 };
@@ -191,7 +191,7 @@ exports.startRun = async (req, res) => {
         if (!t) return fail(res, 400, "Unknown checklist");
         // One open run of a checklist at a time, so two people do not fill in
         // two copies of the same inspection.
-        const open = await SiteCheck.findOne({ project_id: req.project._id, template_key: t.key, status: "open" });
+        const open = await SiteCheck.findOne({ project_id: req.project._id, is_delete: { $ne: 1 }, template_key: t.key, status: "open" });
         if (open) return ok(res, { ...open.toObject(), counts: counts(open.items) });
 
         const run = await SiteCheck.create({
@@ -217,7 +217,7 @@ exports.answerItem = async (req, res) => {
         if (![ "pass", "fail", "na", null ].includes(result ?? null)) {
             return fail(res, 400, "Answer must be pass, fail or not applicable");
         }
-        const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id });
+        const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id, is_delete: { $ne: 1 } });
         if (!run) return fail(res, 404, "Inspection not found");
         if (run.status === "done") return fail(res, 409, "This inspection is already closed");
         const it = run.items.find((i) => i.key === req.params.key);
@@ -242,7 +242,7 @@ exports.answerItem = async (req, res) => {
 // PATCH /api/projects/:pid/checks/:cid/complete
 exports.completeRun = async (req, res) => {
     try {
-        const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id });
+        const run = await SiteCheck.findOne({ _id: req.params.cid, project_id: req.project._id, is_delete: { $ne: 1 } });
         if (!run) return fail(res, 404, "Inspection not found");
         const c = counts(run.items);
         if (c.answered < c.total) {
@@ -289,7 +289,7 @@ exports.addCuring = async (req, res) => {
 // POST /api/projects/:pid/curing/:lid/water  { date? }
 exports.markWatered = async (req, res) => {
     try {
-        const log = await CuringLog.findOne({ _id: req.params.lid, project_id: req.project._id });
+        const log = await CuringLog.findOne({ _id: req.params.lid, project_id: req.project._id, is_delete: { $ne: 1 } });
         if (!log) return fail(res, 404, "Curing log not found");
         const today = istDay();
         const day = req.body?.date ? istDay(req.body.date) : today;
@@ -313,7 +313,7 @@ exports.addCubes = async (req, res) => {
         const mpa = (req.body?.mpa || []).map(Number).filter((x) => x > 0 && x < 150);
         if (![7, 28].includes(age)) return fail(res, 400, "Cube age is 7 or 28 days");
         if (mpa.length < 1 || mpa.length > 3) return fail(res, 400, "Enter 1 to 3 cube strengths in N/mm²");
-        const log = await CuringLog.findOne({ _id: req.params.lid, project_id: req.project._id });
+        const log = await CuringLog.findOne({ _id: req.params.lid, project_id: req.project._id, is_delete: { $ne: 1 } });
         if (!log) return fail(res, 404, "Curing log not found");
         log.cubes.push({ age, mpa, by: callerId(req) });
         await log.save();
