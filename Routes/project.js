@@ -114,6 +114,17 @@ router.post("/:pid/updates", Auth, projectAccess("builder", "field_staff"),
 /* ── Stages: the site's one stage list (Controller/stages) ────────────── */
 const stages = require("../Controller/stages");
 router.get   ("/:pid/stages",          Auth, projectAccess("any"),     stages.list);
+// inside a stage, and the day around it (Controller/stage_work)
+const stageWork = require("../Controller/stage_work");
+router.get   ("/:pid/stages/board",            Auth, projectAccess("builder", "field_staff"), stageWork.board);
+router.get   ("/:pid/stages/today",            Auth, projectAccess("builder", "field_staff"), stageWork.today);
+router.get   ("/:pid/stages/:key/work",        Auth, projectAccess("builder", "field_staff"), stageWork.work);
+router.patch ("/:pid/stages/:key/steps/:step", Auth, projectAccess("builder", "field_staff"),
+                                               requireCapability("can_log_progress"), stageWork.tick);
+router.patch ("/:pid/stages/:key/plan",        Auth, projectAccess("builder", "field_staff"),
+                                               requireCapability("can_log_progress"), stageWork.plan);
+router.get   ("/:pid/stages/:key/story",       Auth, projectAccess("any"), stageWork.story);
+router.post  ("/:pid/stages/:key/film-link",   Auth, projectAccess("builder"), stageWork.filmLink);
 router.post  ("/:pid/stages",          Auth, projectAccess("builder"), stages.add);
 router.post  ("/:pid/stages/restore",  Auth, projectAccess("builder"), stages.restore);
 router.post  ("/:pid/stages/replan",   Auth, projectAccess("builder"), stages.replan);

@@ -117,7 +117,7 @@ function view(l, req) {
 
 exports.list = async (req, res) => {
     try {
-        const links = await ShareLink.find({ project_id: req.project._id, self: { $ne: true } }).sort({ createdAt: -1 }).limit(30).lean();
+        const links = await ShareLink.find({ project_id: req.project._id, self: { $ne: true }, kind: { $ne: "film" } }).sort({ createdAt: -1 }).limit(30).lean();
         const { fp, sp, qt } = await available(req.project._id);
         return ok(res, {
             links: links.map((l) => ({ ...view(l, req), whatsapp_text: whatsappText(l, { ...req, project: req.project }) })),
@@ -139,10 +139,10 @@ exports.revoke = async (req, res) => {
 /* ───────────────────────────── the public page ───────────────────────────── */
 
 /** The link if it is live; otherwise why not ("gone" | "expired"). */
-async function live(token) {
+async function live(token, kind = "design") {
     if (!/^[A-Za-z0-9_-]{16,40}$/.test(String(token || ""))) return { why: "gone" };
     const l = await ShareLink.findOne({ token }).lean();
-    if (!l || l.revoked) return { why: "gone" };
+    if (!l || l.revoked || (l.kind || "design") !== kind) return { why: "gone" };
     if (l.expires_at && l.expires_at.getTime() < Date.now()) return { why: "expired", l };
     const p = await Project.findById(l.project_id).lean();
     if (!p || p.is_delete) return { why: "gone" };
@@ -432,3 +432,7 @@ exports.savePreview = async (req, res) => {
         return fail(res, 502, "The picture could not be saved just now.");
     }
 };
+
+module.exports.live = live;
+module.exports.esc = esc;
+module.exports.counted = counted;

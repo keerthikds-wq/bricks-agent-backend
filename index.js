@@ -82,6 +82,8 @@ app.use("/d", rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, 
 }));
 app.use("/d/_", express.static("share", { maxAge: "7d" }));
 app.get("/d/:token", shareCtl.page);
+// a stage's film for the owner, opened from WhatsApp (Controller/film_page)
+app.get("/f/:token", require("./Controller/film_page").page);
 app.get("/d/:token/scene.json", shareCtl.scene);
 app.get("/d/:token/3d", shareCtl.house3d);
 app.get("/d/:token/floor/:i.svg", shareCtl.floorSvg);

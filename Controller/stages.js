@@ -120,6 +120,66 @@ exports.list = async (req, res) => {
 
 const toDate = (v) => (v === null || v === "" ? null : v != null && !isNaN(Date.parse(v)) ? new Date(v) : undefined);
 
+/**
+ * Move stage i to a new status, the one way every caller does it (this screen's
+ * PATCH, and a step tick that finishes or reopens a stage — Controller/stage_work).
+ * Undoing a done stage takes back a raised payment the owner hasn't paid (asks first:
+ * returns { refused }). Records history. Does NOT save — the caller saves the list
+ * and then calls afterStatus().
+ */
+async function applyStatus(req, p, phases, i, status, { at = null } = {}) {
+    const s = phases[i];
+    const changes = {};
+    const set = (k, v) => { if (String(s[k] ?? "") !== String(v ?? "")) { changes[k] = [s[k] ?? null, v ?? null]; s[k] = v; } };
+    const unraised = [];
+    if (!["pending", "in_progress", "completed"].includes(status)) return { error: "Status is pending, in_progress or completed." };
+    const was = s.status;
+    if (was === "completed" && status !== "completed") {
+        const back = await ProjectPayment.find({ project_id: p._id, phase_key: s.key, status: "pending", is_delete: 0 });
+        const paid = await ProjectPayment.countDocuments({ project_id: p._id, phase_key: s.key, status: "paid", is_delete: 0 });
+        if (back.length || paid) {
+            const c = needsConfirm(req, paid
+                ? tr(langOf(req), "The owner has already paid this stage's payment — it stays paid. Undo the stage anyway?")
+                : tr(langOf(req), "This stage's payment was asked of the owner — undoing takes the request back. Undo?"));
+            if (c) return { refused: c };
+        }
+        const ledger = require("./ledger");
+        for (const pay of back) {
+            pay.status = "scheduled"; pay.raised_at = null;
+            await pay.save();
+            await ledger.mirrorProjectPayment(pay, p);
+            unraised.push(pay._id);
+        }
+        set("completed_at", null); s.completed_by = null;
+    }
+    if (status === "in_progress" && !s.started_at) set("started_at", at || new Date());
+    if (status === "completed" && was !== "completed") {
+        if (!s.started_at) set("started_at", at || new Date());
+        set("completed_at", at || new Date());
+        s.completed_by = callerId(req);
+    }
+    set("status", status);
+    return { changes, unraised, finished: status === "completed" && was !== "completed" };
+}
+
+/** After the list is saved: progress, the stage payment when a stage finished, the push, the live update. */
+async function afterStatus(req, p, phases, i, finished) {
+    const s = phases[i];
+    const progress = await refreshProgress(p._id, phases);
+    let raised = [];
+    if (finished) {
+        // that stage's payment is now owed (Controller/billing) — billing reads phase_index, kept in step
+        await syncPayments(p._id, phases);
+        const doc = await Project.findById(p._id);
+        raised = await require("./billing").onPhaseCompleted(doc, i, callerId(req));
+        try {
+            await require("../Utils/projectNotify").notifyProject(p._id, { title: "Stage done", body: `${s.name} — ${p.name}`, kind: "milestone", route: `/project/${p._id}?tab=stages`, excludeUserId: callerId(req) });
+        } catch (_) { /* the stage is saved either way */ }
+    }
+    emitToProject(p._id, "project:stages", { key: s.key, status: s.status, progress });
+    return { progress, raised: raised.map((x) => ({ id: x._id, amount: x.amount, name: x.stage_name || x.purpose })) };
+}
+
 // PATCH /:pid/stages/:key
 exports.update = async (req, res) => {
     try {
@@ -130,41 +190,19 @@ exports.update = async (req, res) => {
         const b = req.body || {};
         const s = phases[i];
         const builder = isBuilder(req);
-        const fields = builder ? ["status", "name", "notes", "planned_start", "planned_end", "started_at", "completed_at", "weight"] : ["status"];
         if (!builder && Object.keys(b).some((k) => k !== "status" && k !== "confirm")) return fail(res, 403, "Only the builder can change a stage's details.");
         const changes = {};
         const set = (k, v) => { if (String(s[k] ?? "") !== String(v ?? "")) { changes[k] = [s[k] ?? null, v ?? null]; s[k] = v; } };
 
-        let raised = [], unraised = [];
+        let unraised = [], finished = false;
         if (b.status != null) {
-            if (!["pending", "in_progress", "completed"].includes(b.status)) return fail(res, 400, "Status is pending, in_progress or completed.");
-            const was = s.status;
-            if (was === "completed" && b.status !== "completed") {
-                // undo: a raised stage payment the owner hasn't paid goes back to waiting for this stage
-                const back = await ProjectPayment.find({ project_id: p._id, phase_key: s.key, status: "pending", is_delete: 0 });
-                const paid = await ProjectPayment.countDocuments({ project_id: p._id, phase_key: s.key, status: "paid", is_delete: 0 });
-                if (back.length || paid) {
-                    const c = needsConfirm(req, paid
-                        ? tr(langOf(req), "The owner has already paid this stage's payment — it stays paid. Undo the stage anyway?")
-                        : tr(langOf(req), "This stage's payment was asked of the owner — undoing takes the request back. Undo?"));
-                    if (c) return refuse(res, c);
-                }
-                const ledger = require("./ledger");
-                for (const pay of back) {
-                    pay.status = "scheduled"; pay.raised_at = null;
-                    await pay.save();
-                    await ledger.mirrorProjectPayment(pay, p);
-                    unraised.push(pay._id);
-                }
-                set("completed_at", null); s.completed_by = null;
-            }
-            if (b.status === "in_progress" && !s.started_at) set("started_at", new Date());
-            if (b.status === "completed" && was !== "completed") {
-                if (!s.started_at) set("started_at", toDate(b.started_at) || new Date());
-                set("completed_at", toDate(b.completed_at) || new Date());
-                s.completed_by = callerId(req);
-            }
-            set("status", b.status);
+            const r = await applyStatus(req, p, phases, i, b.status, { at: toDate(b.completed_at) || toDate(b.started_at) || null });
+            if (r.error) return fail(res, 400, r.error);
+            if (r.refused) return refuse(res, r.refused);
+            Object.assign(changes, r.changes);
+            unraised = r.unraised; finished = r.finished;
+            // a stage marked done by hand: its open steps are done with it
+            if (finished && Array.isArray(s.steps)) s.steps = s.steps.map((st) => (st.status === "pending" ? { ...st, status: "done", done_at: new Date(), done_by: callerId(req), auto: "stage" } : st));
         }
         if (builder) {
             if (b.name != null) { const n = String(b.name).trim().slice(0, 80); if (!n) return fail(res, 400, "Give the stage a name."); set("name", n); }
@@ -176,20 +214,8 @@ exports.update = async (req, res) => {
         if (!Object.keys(changes).length) return ok(res, await view(p, req));
         record(s, changes, req);
         await Project.updateOne({ _id: p._id }, { $set: { phases } });
-        const fresh = { ...p, phases };
-        fresh.progress = await refreshProgress(p._id, phases);
-
-        if (changes.status && s.status === "completed") {
-            // that stage's payment is now owed (Controller/billing) — billing reads phase_index, kept in step
-            await syncPayments(p._id, phases);
-            const doc = await Project.findById(p._id);
-            raised = await require("./billing").onPhaseCompleted(doc, i, callerId(req));
-            try {
-                await require("../Utils/projectNotify").notifyProject(p._id, { title: "Stage done", body: `${s.name} — ${p.name}`, kind: "milestone", route: `/project/${p._id}?tab=stages`, excludeUserId: callerId(req) });
-            } catch (_) { /* the stage is saved either way */ }
-        }
-        emitToProject(p._id, "project:stages", { key: s.key, status: s.status, progress: fresh.progress });
-        return ok(res, { ...(await view(fresh, req)), raised: raised.map((x) => ({ id: x._id, amount: x.amount, name: x.stage_name || x.purpose })), unraised });
+        const after = await afterStatus(req, p, phases, i, finished);
+        return ok(res, { ...(await view({ ...p, phases, progress: after.progress }, req)), raised: after.raised, unraised });
     } catch (err) {
         console.error("stage update error:", err);
         return fail(res, 500, "Server error");
@@ -257,7 +283,7 @@ exports.restore = async (req, res) => {
         if (!st || !st.key || !st.name) return fail(res, 400, "Nothing to bring back.");
         const phases = (p.phases || []).map((s) => ({ ...s }));
         if (phases.some((s) => s.key === st.key)) return ok(res, await view(p, req));
-        const allowed = ["key", "name", "group", "floor", "weight", "look", "checklist", "curing", "status", "notes", "planned_start", "planned_end", "started_at", "completed_at", "custom", "edit_log"];
+        const allowed = ["key", "name", "group", "floor", "weight", "look", "checklist", "curing", "status", "notes", "planned_start", "planned_end", "started_at", "completed_at", "custom", "edit_log", "steps", "prep", "pour_at", "people", "alerts", "crews"];
         const back = Object.fromEntries(Object.entries(st).filter(([k]) => allowed.includes(k)));
         const at = Math.max(0, Math.min(phases.length, Number(req.body.index) || 0));
         phases.splice(at, 0, back);
@@ -313,3 +339,6 @@ exports.replan = async (req, res) => {
 };
 
 exports.view = view;
+exports.applyStatus = applyStatus;
+exports.afterStatus = afterStatus;
+exports.load = load;

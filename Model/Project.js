@@ -14,8 +14,50 @@ const { model, Schema } = require("mongoose");
 
 // One stage of the build (Utils/stagePlan): the site's stage list is the phases array.
 const PhaseEditSchema = new Schema({ at: Date, by: Schema.Types.ObjectId, changes: Schema.Types.Mixed }, { _id: false });
+/**
+ * A work step inside a stage (Utils/stageWork): shuttering → steel → conduits →
+ * the engineer's check → the pour → curing → de-shuttering. A "gate" step holds
+ * the steps after it until it is signed; the stage is done when the last step is.
+ */
+const StepSchema = new Schema(
+    {
+        key:      { type: String, required: true },
+        name:     { type: String, required: true },
+        kind:     { type: String, enum: ["work", "gate", "pour", "curing"], default: "work" },
+        days:     { type: Number, default: 1 },
+        why:      { type: String, default: null },          // a key of stageWork.WHY
+        status:   { type: String, enum: ["pending", "done", "skipped"], default: "pending" },
+        planned:  { type: Date, default: null },
+        done_at:  { type: Date, default: null },
+        done_by:  { type: Schema.Types.ObjectId, default: null },
+        note:     { type: String, default: "" },
+        photos:   { type: [String], default: undefined },
+        update_id: { type: Schema.Types.ObjectId, default: null },   // the feed post the tick made
+        auto:     { type: String, default: "" },            // ticked from the site's records: why
+    },
+    { _id: false }
+);
+
+const StagePersonSchema = new Schema(
+    {
+        role:    { type: String, enum: ["supervisor", "subcontractor", "engineer", "other"], default: "other" },
+        name:    { type: String, required: true },
+        phone:   { type: String, default: "" },
+        user_id: { type: Schema.Types.ObjectId, default: null },
+        note:    { type: String, default: "" },               // "shuttering at ₹38 a sq ft"
+    },
+    { _id: false }
+);
+
 const PhaseSchema = new Schema(
     {
+        steps:   { type: [StepSchema], default: undefined },
+        // slab-day things only a person can know: mixer and vibrator booked, crew told, pooja things
+        prep:    { type: Schema.Types.Mixed, default: undefined },
+        pour_at: { type: Date, default: null },
+        people:  { type: [StagePersonSchema], default: undefined },
+        alerts:  { type: Schema.Types.Mixed, default: undefined },   // { slip, eve_pour, morning_tasks, owner_done }
+        crews:   { type: Number, default: 1 },                       // mason teams at once (Win back days)
         key:          { type: String, default: "" },        // stable: payments link to it
         name:         { type: String, required: true },
         group:        { type: String, default: "" },        // Foundation, Structure, Walls, Services, Finishes, Handover

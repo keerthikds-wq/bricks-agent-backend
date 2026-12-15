@@ -623,3 +623,5 @@ exports.listDailyLogs = async (req, res) => {
         return fail(res, 500, "Server error");
     }
 };
+
+module.exports.authorOf = authorOf;

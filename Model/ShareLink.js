@@ -13,6 +13,9 @@ const { model, Schema } = require("mongoose");
 const shareLinkSchema = new Schema(
     {
         token:      { type: String, required: true, unique: true },
+        // "design": the house, plans and quotation (/d/<token>); "film": one stage's film for the owner (/f/<token>)
+        kind:       { type: String, enum: ["design", "film"], default: "design", index: true },
+        stage_key:  { type: String, default: "" },
         project_id: { type: Schema.Types.ObjectId, ref: "project", required: true, index: true },
         created_by: { type: Schema.Types.ObjectId, ref: "user", required: true },
         include: {
