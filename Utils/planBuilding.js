@@ -27,6 +27,7 @@ const P = require("./planDrawing");
 const { planLayout } = require("./planLayout");
 const { checkBuilding } = require("./planCheck");
 const Rules = require("./planRules");
+const Vastu = require("./vastu");
 
 const R = (name, type, width_ft) => ({ name, type, width_ft });
 
@@ -153,7 +154,7 @@ function planBuilding(args) {
     let legacy = null, legacyCheck = null;
     if (!fresh || fresh.errors > 0) {
         legacy = legacyBuilding(args);
-        if (legacy) legacyCheck = checkBuilding(legacy.floors, { W: fpWidth, D: fpDepth, flat: kind === "flat" });
+        if (legacy) legacyCheck = checkBuilding(legacy.floors, { W: fpWidth, D: fpDepth, flat: kind === "flat", facing: legacy.brief && legacy.brief.vastu ? facing : null });
     }
     const errs = (c) => c.findings.filter((f) => f.severity === "error").length;
     const useFresh = fresh && (!legacy || fresh.errors <= errs(legacyCheck));
@@ -169,25 +170,30 @@ function planBuilding(args) {
         };
     }
     if (!legacy) return null;
-    return { ...legacy, check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
+    // the same Vastu note as the main planner: where the rooms landed, and the score
+    const lvn = b.vastu ? vastuNote(legacy.floors, { W: fpWidth, D: fpDepth, facing }) : null;
+    const lnotes = [...(lvn ? [lvn] : []), ...(legacy.notes || []).filter((n) => !/^Vastu: /.test(n) && !(lvn && /^(Ground floor|First floor|Flat): /.test(n) && /(north|south|east|west)/.test(n) && /Kitchen|Master|Pooja/.test(n)))];
+    return { ...legacy, notes: lnotes, check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
 }
 
 const dedupe = (list) => list.filter((n, i) => n && list.indexOf(n) === i);
 
 const DIRS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-/** Where the vastu rooms actually landed — never where we hoped. */
+/** Where the vastu rooms actually landed — never where we hoped — and the plan's score. */
 function vastuNote(floors, { W, D, facing }) {
-    const bearingOf = P.compass(facing);
+    const NAME = (z) => Vastu.NAME[z].toLowerCase();
     const where = {};
-    floors.forEach((f) => {
-        for (const r of Rules.roomsOf(f.rows)) {
+    let score = null;
+    floors.forEach((f, i) => {
+        const rooms = Rules.roomsOf(f.rows);
+        if (i === 0) score = Vastu.report(rooms, { W, D, facing, door: Vastu.entryDoorFor(rooms, W, facing) }).score;
+        for (const r of rooms) {
             if (!["kitchen", "master_bedroom", "pooja"].includes(r.type) || where[r.type]) continue;
-            const b = bearingOf(r.x + r.w / 2 - W / 2, r.y + r.d / 2 - D / 2);
-            where[r.type] = DIRS[Math.round(b / 45) % 8];
+            where[r.type] = NAME(Vastu.zoneOf(r.x + r.w / 2, r.y + r.d / 2, W, D, facing));
         }
     });
     const said = [["kitchen", "Kitchen"], ["master_bedroom", "Master bedroom"], ["pooja", "Pooja"]].filter(([k]) => where[k]).map(([k, l]) => `${l} ${where[k]}`);
-    return said.length ? `Vastu: ${said.join(", ")}.` : null;
+    return said.length ? `Vastu: ${said.join(", ")}${score != null ? ` — ${score}/100` : ""}.` : null;
 }
 
 /** The older row packer — the fallback. */

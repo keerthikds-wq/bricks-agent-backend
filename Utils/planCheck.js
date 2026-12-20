@@ -17,7 +17,7 @@ const FLOOR_H = 10, SLAB = 0.5, PLINTH = 2;
  * @param floors  [{ label, rows }]  ground first — the planner's rows
  * @param opts    { W, D, flat }
  */
-function checkBuilding(floors, { W, D, flat = false } = {}) {
+function checkBuilding(floors, { W, D, flat = false, facing = null } = {}) {
     const findings = [];
     const out = [];
     const roomsByFloor = floors.map((f) => R.roomsOf(f.rows));
@@ -37,7 +37,7 @@ function checkBuilding(floors, { W, D, flat = false } = {}) {
     roomsByFloor.forEach((rooms, i) => {
         const label = floors[i].label || `Floor ${i}`;
         const stairOpenings = [...(designs[i]?.cuts?.below || []), ...(designs[i - 1]?.cuts?.above || [])];
-        const { doors, unplaced, entry } = R.planDoors(rooms, { W, D, entry: i === 0, stairOpenings });
+        const { doors, unplaced, entry } = R.planDoors(rooms, { W, D, entry: i === 0, stairOpenings, facing });
         const here = [];
         const tag = (f) => ({ ...f, floor: label });
         // where you start on this floor: the main door below, the stair arrival above

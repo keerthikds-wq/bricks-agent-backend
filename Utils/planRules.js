@@ -113,7 +113,7 @@ function hostsFor(u, rooms) {
  * @param opts    { W, D, entry: true|false, stairOpenings: [{o, at, a, b}] }
  * @returns { doors: [{o, at, a, b, from, to, kind: "door"|"opening"|"main"|"gap", swing}], unplaced: [room names] }
  */
-function planDoors(rooms, { W, D, entry = true, stairOpenings = [] } = {}) {
+function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = null } = {}) {
     const doors = [];
     const unplaced = [];
     const byId = (id) => rooms[id];
@@ -127,7 +127,12 @@ function planDoors(rooms, { W, D, entry = true, stairOpenings = [] } = {}) {
         entryRoom = front.find((r) => r.type === "living") || front.find((r) => r.type === "sitout") || front.sort((a, b) => b.w * b.d - a.w * a.d)[0] || null;
         if (entryRoom) {
             const dw = Math.min(DOOR.main, entryRoom.w - 2);
-            const a = entryRoom.x + Math.max(1, Math.min(CORNER, (entryRoom.w - dw) / 2));
+            // vastu: the door in the half of the front wall towards the auspicious corner — right up
+            // to the living's end when that end is an inside wall (not the building's corner)
+            const side = facing ? require("./vastu").doorSide(facing) : 0;
+            const inner = side > 0 ? entryRoom.x + entryRoom.w < W - 0.05 : side < 0 ? entryRoom.x > 0.05 : false;
+            const off = inner ? 1 : Math.max(1, Math.min(CORNER, (entryRoom.w - dw) / 2));
+            const a = side > 0 ? entryRoom.x + entryRoom.w - off - dw : entryRoom.x + off;
             const dd = { o: "h", at: 0, a: r2(a), b: r2(a + dw), from: null, to: entryRoom.id, kind: "main", swing: entryRoom.id };
             doors.push(dd); claim(entryRoom, dd);
         }

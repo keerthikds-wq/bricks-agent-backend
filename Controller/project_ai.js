@@ -429,6 +429,7 @@ const { planToWadi } = require("../Utils/planToWadi");
 const { wallQuantities } = require("../Utils/wallQuantities");
 const { dollhouse } = require("../Utils/dollhouse");
 const planRender = require("../Utils/planRender");
+const planIso = require("../Utils/planIso");
 const mongoose = require("mongoose");
 
 async function _uploadSvgAsPng(svg, folder) {
@@ -578,11 +579,12 @@ exports.floorPlan = async (req, res) => {
 
         // each floor as a finished sheet (Utils/planRender): real walls, furniture, dimension chains, schedule, title block
         const builderName = await User.findById(project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
-        for (const fl of drawnFloors) {
+        for (const [fi, fl] of drawnFloors.entries()) {
             try {
                 fl.svg = planRender.renderPlan({ ...fl.geometry, facing: fl.geometry.facing || facing }, {
                     style: "furnished", floorLabel: fl.label, title: kind === "flat" ? "Flat plan" : "Floor plan",
                     plot: kind === "flat" ? null : { width: plot.width, depth: plot.depth }, project: project.name, builder: builderName,
+                    upper: fi > 0,
                 }).svg;
             } catch (e) { console.error("plan sheet (kept the plain drawing):", e.message); }
         }
@@ -642,22 +644,34 @@ exports.planSheet = async (req, res) => {
         const floors = (a?.result?.floors || []).filter((f) => f.geometry);
         if (!floors.length) return fail(res, 404, "Draw a floor plan first.");
         const fi = Math.max(0, Math.min(floors.length - 1, parseInt(req.query.floor, 10) || 0));
-        const style = planRender.STYLES[req.query.style] ? String(req.query.style) : "furnished";
+        const iso = req.query.style === "isometric";
+        const style = iso ? "isometric" : planRender.STYLES[req.query.style] ? String(req.query.style) : "furnished";
         const units = req.query.units === "metric" ? "metric" : "imperial";
         const r = a.result;
         const builder = await User.findById(req.project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
         const g = { ...floors[fi].geometry, facing: floors[fi].geometry.facing || (a.input && a.input.facing) || "" };
+        const styles = [...planRender.STYLE_KEYS.map((k) => ({ key: k, label: planRender.STYLES[k].label })), { key: "isometric", label: "3D cutaway" }];
+        if (iso) {
+            // the same plan as a cutaway from one of four corners
+            const v = planIso.isoSvg(g, { view: parseInt(req.query.view, 10) || 0, title: req.project.name, floorLabel: floors[fi].label, furniture: req.query.furniture === "0" ? false : undefined });
+            const sheet = planRender.renderPlan(g, { style: "technical", units, furniture: false, upper: fi > 0 });
+            return ok(res, {
+                svg: v.svg, floor: fi, floors: floors.map((f) => f.label), style, units, view: v.view, styles,
+                carpet_sqft: sheet.carpet_sqft, builtup_sqft: sheet.builtup_sqft, vastu: sheet.vastu,
+            });
+        }
         const sheet = planRender.renderPlan(g, {
             style, units,
             furniture: req.query.furniture === "0" ? false : undefined,
             floorLabel: floors[fi].label, title: r.type === "flat" ? "Flat plan" : "Floor plan",
             plot: r.type !== "flat" && r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null,
             project: req.project.name, builder,
+            vastuGrid: req.query.grid === "1", upper: fi > 0,
         });
         return ok(res, {
             svg: sheet.svg, floor: fi, floors: floors.map((f) => f.label), style, units,
-            styles: planRender.STYLE_KEYS.map((k) => ({ key: k, label: planRender.STYLES[k].label })),
-            carpet_sqft: sheet.carpet_sqft, builtup_sqft: sheet.builtup_sqft,
+            styles,
+            carpet_sqft: sheet.carpet_sqft, builtup_sqft: sheet.builtup_sqft, vastu: sheet.vastu, grid: req.query.grid === "1",
         });
     } catch (err) {
         console.error("planSheet error:", err);

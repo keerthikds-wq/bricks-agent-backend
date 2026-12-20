@@ -778,7 +778,9 @@ function readBrief(brief, floors) {
     }
     return {
         bhk: Math.max(1, Math.min(6, bhk)),
-        vastu: /vaa?stu/.test(t),
+        // every Indian home is planned to vastu unless the brief says otherwise
+        vastu: !no("vaa?stu") && !/\b(ignore|skip)\b[^.,;]{0,12}\bvaa?stu/.test(t),
+        vastuAsked: /vaa?stu/.test(t) && !no("vaa?stu"),
         pooja: has(/pooja|puja|prayer|mandir/, "(pooja|puja)"),
         parking: has(/parking|car\b|garage/, "(parking|car)"),
         study: has(/study|office|work from home|wfh/, "study"),

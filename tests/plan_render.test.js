@@ -23,6 +23,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
 
 const { planBuilding, drawBuilding } = require(path.join(REPO, "Utils/planBuilding"));
 const R = require(path.join(REPO, "Utils/planRender"));
+const I = require(path.join(REPO, "Utils/planIso"));
 
 const BRIEFS = [
     ["2BHK, north facing, open kitchen", "house", 1, "North", 20, 28, 25, 35],
@@ -145,6 +146,44 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a
     const oldSheet = R.renderPlan(old, { style: "furnished" });
     check("a plan saved before door swings were kept still draws", !/NaN|undefined/.test(oldSheet.svg) && oldSheet.svg.length > 5000);
 
+    console.log("\n--- the 3D cutaway ---");
+    {
+        let broken = 0, unsafe = 0, malformed = 0, n = 0;
+        for (const { name, g } of plans) for (const view of [0, 1, 2, 3]) {
+            const v = I.isoSvg(g, { view, title: "T", floorLabel: "F" });
+            n++;
+            if (/NaN|undefined|Infinity/.test(v.svg)) { broken++; console.log(`      broken: ${name} view ${view}`); }
+            if (/<pattern|<marker|<filter|<style|dominant-baseline|<clipPath/i.test(v.svg)) unsafe++;
+            if (!balanced(v.svg)) malformed++;
+        }
+        eq(`every floor from all four corners (${n}) has no broken number`, broken, 0);
+        eq("nothing the phone can't draw", unsafe, 0);
+        eq("well-formed", malformed, 0);
+        const g = plans[1].g;
+        const v0 = I.isoSvg(g, { view: 0 }), v6 = I.isoSvg(g, { view: 6 });
+        eq("a view past 3 wraps round", v6.view, 2);
+        check("every room is named on its floor", g.rooms.filter((r) => r.type !== "stairs").every((r) => v0.svg.includes(`>${r.name.replace(/&/g, "&amp;")}<`)));
+        check("windows show as glass", /fill-opacity="0.38"/.test(v0.svg));
+        const polys = (svg) => (svg.match(/<polygon/g) || []).length;
+        check("doors stand open (a leaf for every door)", polys(v0.svg) > polys(I.isoSvg({ ...g, doors: g.doors.map((d) => ({ ...d, kind: "opening" })) }, { view: 0 }).svg));
+        check("a north arrow from the plot's facing", />N</.test(I.isoSvg({ ...g, facing: "East" }, {}).svg));
+        // walls are one union of blocks: no two overlap
+        const wb = I.wallBlocks(g);
+        check("wall blocks never overlap", wb.every((a, i) => wb.every((b, j) => j <= i || a.x1 <= b.x0 + 1e-6 || b.x1 <= a.x0 + 1e-6 || a.y1 <= b.y0 + 1e-6 || b.y1 <= a.y0 + 1e-6)));
+        // the depth order puts a box behind another first
+        const ord = I.depthOrder([{ id: "front", x0: 0, x1: 2, y0: 0, y1: 1, z0: 0, z1: 3 }, { id: "back", x0: 0, x1: 2, y0: 2, y1: 3, z0: 0, z1: 3 }], (x, y, z) => [x - (10 - y), x + (10 - y) - z]);
+        eq("back to front", ord.map((b) => b.id), ["back", "front"]);
+        const bare = I.isoSvg(g, { view: 0, furniture: false });
+        check("furniture adds to the picture, and can be left out", bare.svg.length < v0.svg.length * 0.8);
+        // a quarter turn swaps the footprint: a turned rect stays inside the turned footprint
+        const rr = I.rotRect({ x0: 1, x1: 4, y0: 2, y1: 7 }, 1, 20, 30);
+        check("a quarter turn keeps a rect inside the turned footprint", rr.x0 >= 0 && rr.x1 <= 30 && rr.y0 >= 0 && rr.y1 <= 20 && Math.abs((rr.x1 - rr.x0) - 5) < 1e-9 && Math.abs((rr.y1 - rr.y0) - 3) < 1e-9);
+        const r4 = I.rotRect({ x0: 1, x1: 4, y0: 2, y1: 7 }, 4, 20, 30);
+        check("four quarter turns come back", [r4.x0, r4.x1, r4.y0, r4.y1].every((v, i) => Math.abs(v - [1, 4, 2, 7][i]) < 1e-9), JSON.stringify(r4));
+        const old = { ...g, doors: g.doors.map(({ kind, into, ...d }) => d), stair: undefined, facing: undefined };
+        check("an old plan draws in 3D too", !/NaN|undefined/.test(I.isoSvg(old, {}).svg));
+    }
+
     console.log("\n--- the endpoint ---");
     const { MongoMemoryServer } = require("mongodb-memory-server");
     const request = require("supertest");
@@ -173,7 +212,15 @@ const overlap = (a, b, m = 0) => a.x < b.x + b.w + m && a.x + a.w + m > b.x && a
     }
     const r1 = await api.get(`${P}?floor=1&units=metric&style=technical`).set(tok(B));
     check("the first floor, in millimetres", r1.status === 200 && r1.body.data.floor === 1 && r1.body.data.units === "metric" && /millimetres/.test(r1.body.data.svg));
-    check("it lists the floors and the styles", r1.body.data.floors.length === 2 && r1.body.data.styles.length === 7);
+    check("it lists the floors and the styles", r1.body.data.floors.length === 2 && r1.body.data.styles.length === 8);
+    const r3 = await api.get(`${P}?style=isometric&view=1&floor=1`).set(tok(B));
+    check("the 3D cutaway, from the right side, first floor", r3.status === 200 && r3.body.data.style === "isometric" && r3.body.data.view === 1 && r3.body.data.floor === 1 && /3D cutaway/.test(r3.body.data.svg) && /Rajesh Villa/.test(r3.body.data.svg));
+    check("the Vastu check comes with the sheet", r1.body.data.vastu && typeof r1.body.data.vastu.score === "number" && Array.isArray(r1.body.data.vastu.rooms));
+    check("an upper floor's check has no main door", r1.body.data.vastu && r1.body.data.vastu.entrance === null);
+    const rg = await api.get(`${P}?grid=1`).set(tok(B));
+    check("the Vastu grid on request", rg.status === 200 && /id="vastu-grid"/.test(rg.body.data.svg) && rg.body.data.grid === true);
+    check("and with the 3D view", r3.body.data.vastu && typeof r3.body.data.vastu.score === "number");
+    check("the owner sees the 3D too", (await api.get(`${P}?style=isometric`).set(tok(O))).status === 200);
     check("the builder's name is in the title block", /Sri Sai Constructions/.test(r1.body.data.svg));
     eq("an unknown style falls back to furnished", (await api.get(`${P}?style=neon`).set(tok(B))).body.data.style, "furnished");
     check("the owner reads it too", (await api.get(P).set(tok(O))).status === 200);

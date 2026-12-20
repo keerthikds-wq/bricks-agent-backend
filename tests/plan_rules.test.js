@@ -140,7 +140,9 @@ console.log("\n--- a brief that doesn't fit: trade-offs said, never hidden ---")
 {
     const p = B.planBuilding({ brief: "3BHK duplex with pooja", type: "duplex", floors: 2, facing: "East", fpWidth: 20, fpDepth: 30 });
     check("a 20' wide duplex still plans with no broken rule", p && p.check.ok, p && JSON.stringify(p.check.findings));
-    check("…and says what gave way (the pooja room)", p && p.notes.some((n) => /pooja niche/i.test(n)), p && p.notes.join(" | "));
+    // either the pooja room fits, or the notes say it gave way to a niche — never silently dropped
+    const hasPooja = p && p.check.floors.some((f) => f.rooms.some((r) => r.type === "pooja"));
+    check("…and the pooja room is there, or the notes say what gave way", p && (hasPooja || p.notes.some((n) => /pooja niche/i.test(n))), p && p.notes.join(" | "));
     const big = B.planBuilding({ brief: "2BHK house", type: "house", floors: 1, facing: "North", fpWidth: 34, fpDepth: 51 });
     check("a small brief on a big plot builds less and says so — no padding rooms", big && big.check.ok && big.notes.some((n) => /doesn't need it all/.test(n)) && big.footprint.depth < 51, big && JSON.stringify([big.footprint, big.notes]));
     const tight = B.planBuilding({ brief: "2BHK rental", type: "rental", floors: 3, facing: "North", fpWidth: 20, fpDepth: 30 });

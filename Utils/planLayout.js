@@ -35,6 +35,23 @@ const P = require("./planDrawing");
 const { stairRunNeeded, T_WALL } = require("./stairDesign");
 const { checkBuilding } = require("./planCheck");
 const R = require("./planRules");
+const V = require("./vastu");
+const { makeVastuGround } = require("./planVastu");
+let _vg = null;
+/** The Vastu-first ground floors (Utils/planVastu), made once with this file's helpers. */
+const vastuGround = (...a) => {
+    if (!_vg) _vg = makeVastuGround({ fitWidths, makeRow, columnCell, columnSpec, spinePositions, depthRange, cellOf, bathColumn, LOBBY_W, TOILET_D });
+    return _vg.vastuGround(...a);
+};
+/** Vastu-first candidates for each kind of bath (an attached bath first). */
+function* vastuFirst(o, args, groups) {
+    const hasBath = groups.some((g) => g.some((m) => m.bath));
+    for (const withBath of hasBath ? [true, false] : [false]) {
+        for (const g of vastuGround(o, { ...args, groups, withBath })) {
+            yield { ...g, penalty: g.penalty + (hasBath && !withBath ? 120 : 0), notes: [...g.notes, ...(hasBath && !withBath ? ["The master bedroom shares the common toilet — an attached bath needs a bigger plot."] : [])] };
+        }
+    }
+}
 
 const H = 10;                 // floor to floor
 const TOILET_D = 6.5;         // the common toilet, 4' × 6'6", ends the spine
@@ -207,7 +224,7 @@ function columnCell(rooms, width, depth) {
 /** Width limits of a column from its rooms (a bath or dress follows its bedroom's width). */
 function columnSpec(rooms, stair) {
     if (stair) return { min: stair.wmin, max: stair.wmax, pref: stair.wmin };
-    const main = rooms.filter((m) => !["bathroom", "dress", "utility"].includes(m.type) || rooms.length === 1);
+    const main = rooms.filter((m) => !["bathroom", "dress", "utility", "pooja", "toilet", "store"].includes(m.type) || rooms.length === 1);
     const list = main.length ? main : rooms;
     return {
         min: Math.max(...list.map((m) => MINW[m.type] ?? 4)),
@@ -286,15 +303,16 @@ function best(gen, o, { budgetMs = 2500 } = {}) {
     let top = null, n = 0, firstOk = -1;
     const t0 = Date.now();
     for (const cand of gen) {
-        if (++n > 2000) break;
+        if (++n > (o.b.vastu ? 6000 : 2000)) break;
         if ((n & 15) === 0 && Date.now() - t0 > budgetMs * (top && top.errors === 0 ? 1 : 1.6)) break;
         // once a layout passes, look a little further for a better one, then stop
-        if (firstOk >= 0 && n - firstOk > (o.b.vastu ? 900 : 300)) break;
+        if (firstOk >= 0 && n - firstOk > (o.b.vastu ? 4000 : 300)) break;
         uniqueNames(cand.floors);
-        const check = checkBuilding(cand.floors, { W: o.W, D: o.D, flat: o.kind === "flat" });
+        const check = checkBuilding(cand.floors, { W: o.W, D: o.D, flat: o.kind === "flat", facing: o.b.vastu ? o.facing : null });
         const errors = check.findings.filter((f) => f.severity === "error").length;
         const warnings = check.findings.filter((f) => f.severity === "warning").length;
-        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + vastuPenalty(cand.floors, o) + (cand.penalty || 0);
+        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + vastuPenalty(cand.floors, o) + (o.b.vastu ? 600 * vastuBreaches(cand.floors, o) : 0) + (cand.penalty || 0);
+        if (o.onCandidate) o.onCandidate(cand, { errors, warnings, score, vastu: vastuPenalty(cand.floors, o), check });
         if (!top || score < top.score) top = { ...cand, check, score, errors, tried: n };
         if (errors === 0 && firstOk < 0) firstOk = n;
     }
@@ -338,20 +356,28 @@ function shapePenalty(floors) {
     return p;
 }
 
-const PREF = { kitchen: [135, 3], master_bedroom: [225, 3], pooja: [45, 3], toilet: [315, 0.6], stairs: [225, 0.5] };
 const angleGap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+/** Key Vastu rules broken (kitchen, master, pooja, toilets, stairs, main door in an avoid zone). */
+function vastuBreaches(floors, o) {
+    const facing = o.facing || "North";
+    let n = 0;
+    floors.forEach((f, i) => {
+        const rooms = R.roomsOf(f.rows);
+        const door = i === 0 && o.kind !== "flat" ? V.entryDoorFor(rooms, o.W, facing) : null;
+        n += V.breaches(rooms, { W: o.W, D: o.D, facing, door, upper: i > 0 }).length;
+    });
+    return n;
+}
+/** Vastu (Utils/vastu): every room's zone of the nine, and the main door's half of the front wall. */
 function vastuPenalty(floors, o) {
-    const bearingOf = P.compass(o.facing || "North");
+    const facing = o.facing || "North";
     let p = 0;
     floors.forEach((f, i) => {
-        for (const r of R.roomsOf(f.rows)) {
-            const pref = PREF[r.type];
-            if (!pref || (i > 0 && r.type !== "master_bedroom")) continue;
-            const b = bearingOf(r.x + r.w / 2 - o.W / 2, r.y + r.d / 2 - o.D / 2);
-            p += (o.b.vastu ? 30 : 0.6) * pref[1] * (1 - Math.cos((angleGap(b, pref[0]) * Math.PI) / 180));
-        }
+        const rooms = R.roomsOf(f.rows);
+        const door = i === 0 && o.kind !== "flat" ? V.entryDoorFor(rooms, o.W, facing) : null;
+        p += V.penalty(rooms, { W: o.W, D: o.D, facing, door, upper: i > 0 }) * (i > 0 ? 0.6 : 1);
     });
-    return p;
+    return p * (o.b.vastu ? 30 : 0.3);
 }
 
 /* ───────────────────────────── the rooms a brief asks for ───────────────────────────── */
@@ -370,6 +396,17 @@ function homeGroups(b, beds, { guestOnly = false, unit = false } = {}) {
     if (b.sitout && !unit) notes.push("Sit-out: in the front setback, before the main door.");
     return { groups, notes };
 }
+
+/**
+ * Vastu puts the pooja in the north-east. On a north, east or north-east facing plot that is a
+ * FRONT corner (beside the living); on any other it is at the back — then the pooja is a room
+ * of its own at the end of a column, and the compass picks which.
+ */
+function poojaAtBack(o) {
+    if (!o.b.pooja || !o.b.vastu) return false;
+    return !["N", "E", "NE"].includes(V.DIR8[Math.round(V.facingDegrees(o.facing) / 45) % 8]);
+}
+const POOJA = [{ name: "Pooja", type: "pooja" }];
 
 /** The living across the front, with a pooja / car bay at an end. */
 function frontCells({ pooja, parking, lead = [] }) {
@@ -393,7 +430,21 @@ const expandGroup = (g, withBath) => g.flatMap((m) => (m.bath && withBath ? [m, 
  * Yields { rows, x, lobW, mirror, penalty, notes }.
  */
 function* groundFloors(o, { F, front, groups: groups0, stair, utility }) {
-    for (const toiletAt of ["spine", "column"]) yield* groundFloorsWith(o, { F, front, groups: toiletAt === "spine" ? groups0 : [...groups0, [{ name: "Common toilet", type: "toilet", toilet: true }]], stair, utility, toiletAt });
+    const gens = ["spine", "column"].map((toiletAt) => groundFloorsWith(o, { F, front, groups: toiletAt === "spine" ? groups0 : [...groups0, [{ name: "Common toilet", type: "toilet", toilet: true }]], stair, utility, toiletAt }));
+    // vastu: both side by side — a toilet in a column leaves the lobby open to the back wall, where a
+    // north-east pooja at a column's end gets its door
+    if (o.b.vastu) yield* interleave(gens); else for (const g of gens) yield* g;
+}
+
+/** Take from several generators in turn, so a search cut short by its budget has seen each. */
+function* interleave(gens) {
+    const live = gens.slice();
+    while (live.length) {
+        for (let i = 0; i < live.length; i++) {
+            const r = live[i].next();
+            if (r.done) { live.splice(i, 1); i--; } else yield r.value;
+        }
+    }
 }
 
 function* groundFloorsWith(o, { F, front, groups, stair, utility, toiletAt }) {
@@ -424,19 +475,23 @@ function* groundFloorsWith(o, { F, front, groups, stair, utility, toiletAt }) {
             for (const { pick, kitchenAt } of merged) {
                 if (o.deadline && Date.now() > o.deadline) return;
                 const fr = kitchenAt === "front" ? [{ ...cellOf("Kitchen", "kitchen"), max: 12 }, ...front] : front.slice();
-                let bad = false;
+                let bad = false, hasFront = false;
                 const inL = [], inR = [];
+                const frontRooms = [];
                 groups.forEach((g, gi) => {
                     const k = slots[pick[gi]].k;
                     if (k === "front") {
                         if (g.length > 1 || (g[0].bath && withBath) || g[0].toilet) bad = true;
-                        else fr.push(cellOf(g[0].name, g[0].type));
+                        else { frontRooms.push(cellOf(g[0].name, g[0].type)); hasFront = true; }
                     } else (k === "Lin" ? inL : inR).push(g);
                 });
                 if (bad) continue;
-                const fw = fitWidths(fr, W);
+                // vastu: the front room may stand at the far end too (the master in the south-west with the kitchen behind, both on one side)
+                for (const frontAt of hasFront && o.b.vastu ? ["end", "start"] : ["end"]) {
+                const frs = frontAt === "end" ? [...fr, ...frontRooms] : [...frontRooms, ...fr];
+                const fw = fitWidths(frs, W);
                 if (!fw) continue;
-                const frontRow = makeRow(F, fr, fw);
+                const frontRow = makeRow(F, frs, fw);
                 if (!frontRow) continue;
                 for (const ordR of orders(inR)) {
                     for (const ordL of orders(inL)) {
@@ -460,6 +515,7 @@ function* groundFloorsWith(o, { F, front, groups, stair, utility, toiletAt }) {
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -531,13 +587,16 @@ const FRONTS = [12, 11.5, 12.5, 11, 13, 10.5, 13.5, 14, 10, 15];
 /** A one-floor home: a house on one floor, or a flat. */
 function* singleFloor(o, beds, isFlat) {
     const { b, W } = o;
-    const { groups, notes } = homeGroups(b, beds);
+    const { groups: g0, notes } = homeGroups(b, beds);
+    const back = poojaAtBack(o);
+    const groups = back ? [...g0, POOJA] : g0;
     const parking = b.parking && !isFlat && W >= 28;
     for (const F of FRONTS) {
-        const front = frontCells({ pooja: b.pooja, parking });
+        const front = frontCells({ pooja: b.pooja && !back, parking });
         // a flat always has a balcony, off the living
         if (isFlat) front.push({ ...cellOf("Balcony", "balcony", { min: 4.5, pref: 5, max: 6 }), attached: true });
-        for (const g of chain(groundFloors(o, { F, front, groups, stair: null, utility: b.utility }), hubFloors(o, { F, front, groups }))) {
+        const vf = o.b.vastu ? vastuFirst(o, { F, stair: null, utility: b.utility, pooja: b.pooja, parking, isFlat }, g0) : [];
+        for (const g of chain(vf, groundFloors(o, { F, front, groups, stair: null, utility: b.utility }), hubFloors(o, { F, front, groups }))) {
             yield {
                 floors: [{ label: isFlat ? "Flat" : "Ground floor", rows: g.rows, entrance: true }],
                 notes: [...notes, ...g.notes, ...(b.parking && !parking && !isFlat ? ["Car parking: in the front setback — the house is too narrow for a covered bay."] : [])],
@@ -682,13 +741,16 @@ function* homeOverTwoWith(o, houseGroundBeds) {
     for (const F of FRONTS) {
         for (const stair of stairs) {
             if (stair.wmin + LOBBY_W + MINW.dining > W) continue;
-            const front = frontCells({ pooja: b.pooja, parking });
+            const back = poojaAtBack(o);
+            const front = frontCells({ pooja: b.pooja && !back, parking });
             let k = 0;
-            for (const g of groundFloors(o, { F, front, groups: ground.groups, stair, utility: b.utility })) {
+            const vf = o.b.vastu ? take(vastuFirst(o, { F, stair, utility: b.utility, pooja: b.pooja, parking, isFlat: false }, ground.groups), 14) : [];
+            for (const g of chain(vf, groundFloors(o, { F, front, groups: back ? [...ground.groups, POOJA] : ground.groups, stair, utility: b.utility }))) {
                 if (g.mirror) continue;                       // the upper floor is mirrored with it, below
-                if (++k > 12) break;
-                const stairRect = { x: g.x + g.lobW, w: r2(W - g.x - g.lobW) };
-                for (const upper of take(upperFloors(o, { F, M: stair.depth, stair: stairRect, spine: { x: g.x, lobW: g.lobW }, groups: upGroups, needToilet: upNames.length > 0 }), o.b.vastu ? 160 : 60)) {
+                if (!g.upSpine && ++k > (o.b.vastu ? 20 : 12)) break;
+                const sx = g.stairX ?? r2(g.x + g.lobW);
+                const stairRect = { x: sx, w: r2(W - sx) };
+                for (const upper of take(upperFloors(o, { F, M: stair.depth, stair: stairRect, spine: g.upSpine || { x: g.x, lobW: g.lobW }, groups: upGroups, needToilet: upNames.length > 0 }), o.b.vastu ? 160 : 60)) {
                     for (const mirror of [false, true]) {
                         const gr = mirror ? mirrorRows(g.rows) : g.rows;
                         const ur = mirror ? mirrorRows(upper.rows) : upper.rows;
@@ -726,8 +788,9 @@ function* rentalStack(o, maxBeds) {
             const front = [stairCol, cellOf("Living", "living", { min: 11, pref: 16 })];
             const units = [...take(groundFloors(o, { F, front, groups: unit.groups, stair: null, utility: false }), 40), ...take(hubFloors(o, { F, front, groups: unit.groups }), 40)];
             let k = 0;
-            for (const g of chain(take(groundFloors(o, { F, front, groups: owner.groups, stair: null, utility: b.utility }), 40), hubFloors(o, { F, front, groups: owner.groups }))) {
-                if (++k > 80) break;
+            const vf = o.b.vastu ? take(vastuFirst(o, { F, stair: null, utility: b.utility, pooja: b.pooja, parking: false, isFlat: false, frontStair: stairCol }, owner.groups), 40) : [];
+            for (const g of chain(vf, take(groundFloors(o, { F, front, groups: owner.groups, stair: null, utility: b.utility }), 40), hubFloors(o, { F, front, groups: owner.groups }))) {
+                if (!g.upSpine && ++k > 80) break;
                 for (const u of units) {
                     if (u.mirror !== g.mirror) continue;           // the stair at the same corner on every floor
                     const floors = [{ label: "Ground floor", rows: g.rows, entrance: true }];
@@ -825,4 +888,4 @@ function planLayout(o0, { budgetMs = 7000 } = {}) {
     return fallback;
 }
 
-module.exports = { hubFloors, groundFloors, upperFloors, homeGroups, frontCells, planLayout, stairBay, fitWidths, fitAround, columnCell, rearRow };
+module.exports = { vastuFirst, hubFloors, groundFloors, upperFloors, homeGroups, frontCells, planLayout, stairBay, fitWidths, fitAround, columnCell, rearRow };

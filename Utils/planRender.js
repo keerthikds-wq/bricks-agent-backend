@@ -71,6 +71,7 @@ const LABEL = {
 };
 
 const EXT = 0.75;   // 9" outer wall, in feet
+const V = require("./vastu");
 const INT = 0.375;  // 4½" partition
 const r1 = (n) => Math.round(n * 10) / 10;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -565,7 +566,9 @@ function makePen(st, s, X, Y) {
 /**
  * @param g      geometry in feet { width, depth, rooms, doors, windows, stair, facing }
  * @param o      { style, units: "imperial"|"metric", furniture, dims, schedule, title, floorLabel,
- *                 subtitle, plot: { width, depth }, builder, project, date, sheetNo }
+ *                 subtitle, plot: { width, depth }, builder, project, date, sheetNo,
+ *                 vastu: true (the Vastu check under the schedule), vastuGrid (the nine zones over the plan),
+ *                 upper: true for a floor above the ground (no main door) }
  * @returns      { svg, width, height, style }
  */
 function renderPlan(g, o = {}) {
@@ -576,6 +579,8 @@ function renderPlan(g, o = {}) {
     const showDims = o.dims !== false;
     const showSchedule = o.schedule !== false;
     const W = g.width, D = g.depth;
+    const mainDoor = (g.doors || []).find((d) => d.main && d.o === "h" && Math.abs(d.at) < EPS);
+    const vastu = o.vastu !== false && g.facing ? V.report(g.rooms, { W, D, facing: g.facing, door: o.upper ? null : mainDoor, upper: !!o.upper }) : null;
 
     // the drawing area: plan fits in ~860 px wide, ~900 tall; margins for the dimension chains
     const s = Math.min(860 / W, 900 / D, 36);
@@ -894,6 +899,22 @@ function renderPlan(g, o = {}) {
         out.push(`<g id="A-DIMS">${dims.join("")}</g>`);
     }
 
+    /* the Vastu grid: the footprint in nine, each named on the real compass */
+    if (o.vastuGrid && g.facing) {
+        let vg = "";
+        for (const t of [1 / 3, 2 / 3]) {
+            vg += P.seg(X(W * t), Y(0), X(W * t), Y(D), "#C4502F", 1.1, ' stroke-dasharray="7 5" stroke-opacity="0.75"');
+            vg += P.seg(X(0), Y(D * t), X(W), Y(D * t), "#C4502F", 1.1, ' stroke-dasharray="7 5" stroke-opacity="0.75"');
+        }
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+            const z = V.zoneOf(W * (i + 0.5) / 3, D * (j + 0.5) / 3, W, D, g.facing);
+            const cx = X(W * (i + 0.12) / 3), cy = Y(D * (j + 0.88) / 3);
+            vg += `<rect x="${r1(cx - 4)}" y="${r1(cy - 12)}" width="${z === "C" ? 72 : 28}" height="17" rx="4" fill="#C4502F" fill-opacity="0.85"/>`;
+            vg += T(cx + (z === "C" ? 32 : 10), cy + 1, z === "C" ? "BRAHMA" : z, 10.5, { bold: true, fill: "#FFFFFF" });
+        }
+        out.push(`<g id="vastu-grid">${vg}</g>`);
+    }
+
     /* north arrow and scale bar */
     const deg = { north: 0, "north-east": 45, east: 90, "south-east": 135, south: 180, "south-west": 225, west: 270, "north-west": 315 }[String(g.facing || "north").toLowerCase()] ?? 0;
     // the road is drawn at the bottom; north points opposite the road for a north-facing plot
@@ -928,6 +949,33 @@ function renderPlan(g, o = {}) {
         sch += T(sx + 10, ty + 24, "Built-up area", 11, { anchor: "start", fill: st.sub });
         sch += T(sx + schedW - 20, ty + 24, areaText(W * D, units), 11, { anchor: "end", fill: st.sub });
         out.push(`<g id="schedule">${sch}</g>`);
+
+        /* the Vastu check: where each room sits of the nine zones, and whether Vastu wants it there */
+        if (vastu) {
+            const vy = ty + 58;
+            const DOT = { ideal: "#3F8F4F", ok: "#D49A2A", neutral: "#A8A39A", avoid: "#C4502F" };
+            let vs = T(sx + 10, vy, `VASTU CHECK · ${vastu.score}/100`, 11, { anchor: "start", bold: true, spacing: 1, fill: st.sub });
+            vs += T(sx + schedW - 20, vy, vastu.compliant ? "COMPLIANT" : "NOT COMPLIANT", 10, { anchor: "end", bold: true, spacing: 0.8, fill: vastu.compliant ? "#3F8F4F" : "#C4502F" });
+            vs += `<line x1="${sx + 10}" y1="${vy + 8}" x2="${sx + schedW - 20}" y2="${vy + 8}" stroke="${st.thin}" stroke-opacity="0.5"/>`;
+            const lines = [
+                ...(vastu.entrance ? [{ name: "Main door", zone_name: vastu.entrance.zone ? V.NAME[vastu.entrance.zone] : "", verdict: vastu.entrance.verdict }] : []),
+                ...vastu.rooms.slice().sort((a, b) => b.weight - a.weight),
+            ].slice(0, 11);
+            lines.forEach((l, i) => {
+                const y = vy + 27 + i * 19;
+                vs += `<circle cx="${sx + 15}" cy="${y - 4}" r="4.5" fill="${DOT[l.verdict] || DOT.neutral}"/>`;
+                vs += T(sx + 28, y, l.name, 10.5, { anchor: "start" });
+                vs += T(sx + schedW - 20, y, l.zone_name, 10.5, { anchor: "end", fill: st.sub });
+            });
+            const ky = vy + 27 + lines.length * 19 + 2;
+            let kx = sx + 10;
+            for (const [v, label] of [["ideal", "ideal"], ["ok", "fine"], ["avoid", "avoid"]]) {
+                vs += `<circle cx="${kx + 4}" cy="${ky - 3}" r="3.5" fill="${DOT[v]}"/>`;
+                vs += T(kx + 12, ky, label, 9.5, { anchor: "start", fill: st.sub });
+                kx += 62;
+            }
+            out.push(`<g id="vastu">${vs}</g>`);
+        }
     }
 
     /* the title block */
@@ -946,7 +994,7 @@ function renderPlan(g, o = {}) {
     return {
         svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n${out.join("\n")}\n</svg>`,
         width, height, style: key, units,
-        carpet_sqft: Math.round(carpet), builtup_sqft: Math.round(W * D),
+        carpet_sqft: Math.round(carpet), builtup_sqft: Math.round(W * D), vastu,
     };
 }
 
