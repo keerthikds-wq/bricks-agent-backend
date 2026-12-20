@@ -586,7 +586,10 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             }
             if ((d.kind === "door" || d.kind === "main") && d.swing != null) parts.push(leafSvg(d, fr[d.swing], { X, Y, s }));
             if (d.kind === "main" && exterior && d.o === "h" && Math.abs(d.at) < 0.05) entryDoorX = X((d.a + d.b) / 2);
-            if (!d.stair) planRecs.push({ o: d.o, at: d.at, a: d.a, b: d.b, ...(d.kind === "main" && exterior ? { main: true } : {}), ...(d.kind === "opening" || d.kind === "gap" ? { open: true } : {}) });
+            // `into`: which side the leaf swings to — +1 towards larger y (h) or x (v), -1 the other way
+            const sw = (d.kind === "door" || d.kind === "main") && d.swing != null ? fr[d.swing] : null;
+            const into = sw ? (d.o === "h" ? (sw.y + sw.d / 2 > d.at ? 1 : -1) : (sw.x + sw.w / 2 > d.at ? 1 : -1)) : 0;
+            if (!d.stair) planRecs.push({ o: d.o, at: d.at, a: d.a, b: d.b, kind: d.kind || "door", into, ...(d.kind === "main" && exterior ? { main: true } : {}), ...(d.kind === "opening" || d.kind === "gap" ? { open: true } : {}) });
         }
     } else {
         if (entry) {
@@ -680,6 +683,9 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             rooms: rooms.map((r) => ({ name: r.name, type: r.type, x: fx(r.x), y: fy(r.y + r.h), w: r.w / s, d: r.h / s })),
             doors: plan && plan.doors ? planRecs : doorRecs.map(ft),
             windows: wins.map(ft),
+            // the designed staircase, for drawing it in any style (Utils/planRender)
+            stair: plan && plan.stair && plan.stair.walk ? { walk: plan.stair.walk, report: plan.stair.report || null, toTerrace: !!plan.toTerrace } : null,
+            facing,
         };
     }
 }

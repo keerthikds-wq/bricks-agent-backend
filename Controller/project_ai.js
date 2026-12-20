@@ -428,6 +428,7 @@ const plan3d = require("../Utils/plan3d");
 const { planToWadi } = require("../Utils/planToWadi");
 const { wallQuantities } = require("../Utils/wallQuantities");
 const { dollhouse } = require("../Utils/dollhouse");
+const planRender = require("../Utils/planRender");
 const mongoose = require("mongoose");
 
 async function _uploadSvgAsPng(svg, folder) {
@@ -575,6 +576,16 @@ exports.floorPlan = async (req, res) => {
             : "";
         const notes = [...planned.notes, plotLine, ...checkLines].filter(Boolean).join("\n");
 
+        // each floor as a finished sheet (Utils/planRender): real walls, furniture, dimension chains, schedule, title block
+        const builderName = await User.findById(project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
+        for (const fl of drawnFloors) {
+            try {
+                fl.svg = planRender.renderPlan({ ...fl.geometry, facing: fl.geometry.facing || facing }, {
+                    style: "furnished", floorLabel: fl.label, title: kind === "flat" ? "Flat plan" : "Floor plan",
+                    plot: kind === "flat" ? null : { width: plot.width, depth: plot.depth }, project: project.name, builder: builderName,
+                }).svg;
+            } catch (e) { console.error("plan sheet (kept the plain drawing):", e.message); }
+        }
         const first = drawnFloors[0];
         const img = await _uploadSvgAsPng(first.svg, `bricksagent/projects/${project._id}/floor-plans`);
         const result = {
@@ -614,6 +625,43 @@ exports.floorPlan = async (req, res) => {
     } catch (err) {
         console.error("floorPlan error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
+    }
+};
+
+// GET /api/projects/:pid/ai/plan-sheet?id=<artifact>&floor=0&style=furnished&units=imperial|metric[&furniture=0]
+// A saved plan drawn as a finished sheet in any style (Utils/planRender), on the spot from its
+// geometry — every style draws the same walls, so switching style never moves one. Nothing stored.
+exports.planSheet = async (req, res) => {
+    try {
+        const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+        if (req.query.id) {
+            if (!mongoose.isValidObjectId(req.query.id)) return fail(res, 400, "Unknown plan");
+            q._id = req.query.id;
+        }
+        const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result input").lean().catch(() => null);
+        const floors = (a?.result?.floors || []).filter((f) => f.geometry);
+        if (!floors.length) return fail(res, 404, "Draw a floor plan first.");
+        const fi = Math.max(0, Math.min(floors.length - 1, parseInt(req.query.floor, 10) || 0));
+        const style = planRender.STYLES[req.query.style] ? String(req.query.style) : "furnished";
+        const units = req.query.units === "metric" ? "metric" : "imperial";
+        const r = a.result;
+        const builder = await User.findById(req.project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
+        const g = { ...floors[fi].geometry, facing: floors[fi].geometry.facing || (a.input && a.input.facing) || "" };
+        const sheet = planRender.renderPlan(g, {
+            style, units,
+            furniture: req.query.furniture === "0" ? false : undefined,
+            floorLabel: floors[fi].label, title: r.type === "flat" ? "Flat plan" : "Floor plan",
+            plot: r.type !== "flat" && r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null,
+            project: req.project.name, builder,
+        });
+        return ok(res, {
+            svg: sheet.svg, floor: fi, floors: floors.map((f) => f.label), style, units,
+            styles: planRender.STYLE_KEYS.map((k) => ({ key: k, label: planRender.STYLES[k].label })),
+            carpet_sqft: sheet.carpet_sqft, builtup_sqft: sheet.builtup_sqft,
+        });
+    } catch (err) {
+        console.error("planSheet error:", err);
+        return fail(res, 500, "Server error");
     }
 };
 
