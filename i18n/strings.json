@@ -12268,6 +12268,14 @@
   ]
  },
  {
+  "key": "Not Vastu compliant",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Not yet",
   "origin": "both",
   "kind": "label",
@@ -19863,6 +19871,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Vastu compliant",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
