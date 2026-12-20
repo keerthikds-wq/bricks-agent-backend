@@ -2582,6 +2582,14 @@
   ]
  },
  {
+  "key": "3D cutaway",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "3D house",
   "origin": "both",
   "kind": "label",
@@ -3631,6 +3639,14 @@
   ]
  },
  {
+  "key": "Allowed",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Almost there",
   "origin": "app",
   "kind": "label",
@@ -4242,6 +4258,14 @@
   ]
  },
  {
+  "key": "Avoid",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Back",
   "origin": "app",
   "kind": "label",
@@ -4603,6 +4627,14 @@
   "kind": "label",
   "where": [
    "insights"
+  ]
+ },
+ {
+  "key": "Blueprint",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -5279,6 +5311,14 @@
   ]
  },
  {
+  "key": "Centre",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Challan no.",
   "origin": "app",
   "kind": "sentence",
@@ -5715,6 +5755,14 @@
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "Colored",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -7524,6 +7572,14 @@
   }
  },
  {
+  "key": "East",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "East and south walls",
   "origin": "app",
   "kind": "label",
@@ -7949,6 +8005,17 @@
   ]
  },
  {
+  "key": "Every plan is drawn to Vastu: the kitchen south-east, master bedroom south-west, pooja north-east, toilets never north-east.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Every quality check, curing day and cube test on your house",
   "origin": "app",
   "kind": "sentence",
@@ -8313,6 +8380,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Fine",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -8809,6 +8884,17 @@
   ]
  },
  {
+  "key": "ft-in",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Full ledger",
   "origin": "app",
   "kind": "label",
@@ -8850,6 +8936,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Furnished",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -9281,6 +9375,14 @@
   }
  },
  {
+  "key": "Hand-drawn",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Handover",
   "origin": "server",
   "kind": "label",
@@ -9663,6 +9765,14 @@
   "kind": "sentence",
   "where": [
    "Projects › project edit sheet"
+  ]
+ },
+ {
+  "key": "Ideal",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -10783,6 +10893,14 @@
   }
  },
  {
+  "key": "Main door",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Main work",
   "origin": "server",
   "kind": "label",
@@ -11086,7 +11204,11 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › ai tool page",
    "why card"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -11128,6 +11250,14 @@
   "as": [
    "title",
    "name of a phase of building a house (planning, design, money, buying, construction)"
+  ]
+ },
+ {
+  "key": "Monochrome",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -11969,6 +12099,30 @@
   "kind": "label",
   "where": [
    "entry actions"
+  ]
+ },
+ {
+  "key": "North",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
+  "key": "North-east",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
+  "key": "North-west",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -16912,6 +17066,30 @@
   ]
  },
  {
+  "key": "South",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
+  "key": "South-east",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
+  "key": "South-west",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Speak",
   "origin": "app",
   "kind": "label",
@@ -17776,6 +17954,17 @@
   ]
  },
  {
+  "key": "Sump or borewell in the north-east, overhead tank over the south-west, septic tank in the north-west.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Sun",
   "origin": "server",
   "kind": "label",
@@ -18039,6 +18228,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Technical",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
   ]
  },
  {
@@ -19323,6 +19520,17 @@
   ]
  },
  {
+  "key": "Turn the house",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Turns your site updates, milestones and payments into a clear written report you can send in one tap.",
   "origin": "app",
   "kind": "sentence",
@@ -19443,6 +19651,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › ai tool page",
    "Tools › emi calculator"
   ],
   "as": [
@@ -19644,6 +19853,28 @@
   "slots": {
    "x": "from.label.toLowerCase()"
   }
+ },
+ {
+  "key": "Vastu check",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Vastu grid",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "Verify",
@@ -19997,6 +20228,14 @@
   ]
  },
  {
+  "key": "Watercolor",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
+ },
+ {
   "key": "Watered",
   "origin": "app",
   "kind": "label",
@@ -20105,6 +20344,14 @@
   "slots": {
    "x": "SM.day(w['from'])"
   }
+ },
+ {
+  "key": "West",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ]
  },
  {
   "key": "Wet the bricks; shade for the team",
