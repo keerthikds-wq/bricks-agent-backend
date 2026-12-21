@@ -29,50 +29,46 @@
   }
  },
  {
-  "key": "{a} of {b} done",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "a": "g.value.where((s) => s.done).length",
-   "b": "g.value.length"
-  }
- },
- {
-  "key": "{a} of {b} done · {p}%",
+  "key": "{a} done · {b} now · {c} to come",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "a": "v.done",
-   "b": "v.total",
-   "p": "v.progress"
+   "a": "r.done",
+   "b": "r.running",
+   "c": "r.coming"
   }
  },
  {
-  "key": "{a} of {b} stages done · {p}%",
+  "key": "{a} of {b} stages done",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "Projects › stages › stages tab"
   ],
+  "slots": {
+   "a": "v.done",
+   "b": "v.total"
+  }
+ },
+ {
+  "key": "{a} of {b} steps done",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "a": "v.done",
-   "b": "v.total",
-   "p": "v.progress"
+   "a": "n.stepsDone",
+   "b": "n.stepsTotal"
   }
  },
  {
@@ -117,15 +113,27 @@
   }
  },
  {
-  "key": "{amount} at the end",
+  "key": "{amount} asked of the owner",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ],
   "slots": {
-   "amount": "inr(s.waitingPayment",
+   "amount": "inr(amt",
    "short": "true)"
+  }
+ },
+ {
+  "key": "{amount} asked of the owner when {stage} is done",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "amount": "inr(curPay.reduce((a",
+   "stage": "T(cur.name)"
   }
  },
  {
@@ -473,6 +481,28 @@
   }
  },
  {
+  "key": "{crew} booked",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "crew": "T(c.label)"
+  }
+ },
+ {
+  "key": "{crew} not booked",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "crew": "T(c.label)"
+  }
+ },
+ {
   "key": "{done_qty}{x} {x2} · earned {x3}",
   "origin": "app",
   "kind": "sentence",
@@ -517,11 +547,12 @@
   "origin": "app",
   "kind": "sentence",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab"
   ],
   "slots": {
-   "done": "view.done",
-   "total": "view.total"
+   "done": "r.done",
+   "total": "r.total"
   }
  },
  {
@@ -866,28 +897,14 @@
   }
  },
  {
-  "key": "{n} days behind plan",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "n": "stage.lateDays"
-  }
- },
- {
   "key": "{n} days late",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ],
   "slots": {
-   "n": "late"
+   "n": "r.lateDays"
   }
  },
  {
@@ -920,15 +937,10 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page",
-   "Projects › stages › stages tab",
    "Projects › stages › stage detail page"
   ],
-  "as": [
-   "text on screen"
-  ],
   "slots": {
-   "n": "s.lateDays"
+   "n": "st.lateDays"
   }
  },
  {
@@ -1027,18 +1039,14 @@
   }
  },
  {
-  "key": "{n} of {total} left — they tick themselves as you add them",
-  "origin": "app",
-  "kind": "sentence",
+  "key": "{n} more materials short",
+  "origin": "server",
+  "kind": "label",
   "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "text on screen"
+   "stage work"
   ],
   "slots": {
-   "n": "openCount",
-   "total": "steps.length"
+   "n": "short.length - 3"
   }
  },
  {
@@ -1073,17 +1081,6 @@
   "key": "{n} photos",
   "origin": "server",
   "kind": "label"
- },
- {
-  "key": "{n} present",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ],
-  "slots": {
-   "n": "x.present"
-  }
  },
  {
   "key": "{n} price received",
@@ -1127,14 +1124,8 @@
  },
  {
   "key": "{n} stages",
-  "origin": "both",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "n": "g.value.length"
-  }
+  "origin": "server",
+  "kind": "label"
  },
  {
   "key": "{n} supplier",
@@ -1155,6 +1146,17 @@
   ],
   "slots": {
    "n": "Math.min(n"
+  }
+ },
+ {
+  "key": "{n} to sort",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "n": "x.open"
   }
  },
  {
@@ -1781,10 +1783,23 @@
   }
  },
  {
+  "key": "{stage} curing: {n} days left",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "stage": "T(cur.name)",
+   "n": "left"
+  }
+ },
+ {
   "key": "{stage} done",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab",
    "Projects › stages › stage detail page"
   ],
@@ -1792,7 +1807,7 @@
    "short message after an action"
   ],
   "slots": {
-   "stage": "tr(st.name)"
+   "stage": "n.name"
   }
  },
  {
@@ -1812,14 +1827,16 @@
   "origin": "app",
   "kind": "sentence",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab"
   ],
   "as": [
    "short message after an action"
   ],
   "slots": {
-   "stage": "tr(st.name)",
-   "amount": "_inr.format(amount)"
+   "stage": "n.name",
+   "amount": "inr(amt",
+   "short": "true)"
   }
  },
  {
@@ -1840,7 +1857,11 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › owner stage page"
+   "Projects › stages › owner stage page",
+   "stage art"
+  ],
+  "as": [
+   "text on screen"
   ],
   "slots": {
    "stage": "d.name"
@@ -1851,13 +1872,14 @@
   "origin": "app",
   "kind": "sentence",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab"
   ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "stage": "tr(st.name)"
+   "stage": "n.name"
   }
  },
  {
@@ -1895,39 +1917,17 @@
   }
  },
  {
-  "key": "{stage} looks done",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "slots": {
-   "stage": "tr(sg.name)"
-  }
- },
- {
-  "key": "{stage} looks started",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "slots": {
-   "stage": "tr(sg.name)"
-  }
- },
- {
   "key": "{stage} started",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "short message after an action"
   ],
   "slots": {
-   "stage": "tr(st.name)"
+   "stage": "x.name"
   }
  },
  {
@@ -1959,11 +1959,11 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stage detail page",
-   "Projects › stages › supervisor day page"
+   "Projects › stages › runway tab",
+   "Projects › stages › stage detail page"
   ],
   "slots": {
-   "step": "s.name"
+   "step": "t.title"
   }
  },
  {
@@ -2227,19 +2227,6 @@
   }
  },
  {
-  "key": "{what} at {site} on {when}, 6 am. Please be on site by 5:45.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "what": "p.isSlab ? tr('Slab casting') : p.stepName",
-   "site": "widget.projectName",
-   "when": "when"
-  }
- },
- {
   "key": "{what} deleted",
   "origin": "app",
   "kind": "label",
@@ -2263,6 +2250,19 @@
   ],
   "slots": {
    "what": "c.element"
+  }
+ },
+ {
+  "key": "{what}: {have} on site, need {need}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "what": "m.label",
+   "have": "fmt(m.on_site)",
+   "need": "`${fmt(m.need)} ${m.unit}`.trim()"
   }
  },
  {
@@ -2511,14 +2511,6 @@
   ]
  },
  {
-  "key": "1 stage",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "115.6–204.4 mm in a day (IMD: very heavy)",
   "origin": "server",
   "kind": "sentence",
@@ -2639,14 +2631,6 @@
   "kind": "label",
   "where": [
    "stageWork"
-  ]
- },
- {
-  "key": "6 am",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
   ]
  },
  {
@@ -3034,6 +3018,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Add a contact",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -3451,6 +3443,31 @@
   ]
  },
  {
+  "key": "After {stage} — {n} steps left",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "stage": "T(cur.name)",
+   "n": "left.length"
+  }
+ },
+ {
+  "key": "After {stage} — {n} steps left, then {d} days' curing",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "stage": "T(cur.name)",
+   "n": "left.length - 1",
+   "d": "cureDays"
+  }
+ },
+ {
   "key": "AFTER THAT",
   "origin": "app",
   "kind": "label",
@@ -3560,13 +3577,13 @@
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "n": "total"
+   "n": "r.total"
   }
  },
  {
@@ -3617,6 +3634,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "All steps, materials and photos",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -3689,6 +3714,21 @@
   "as": [
    "line under a title"
   ]
+ },
+ {
+  "key": "Also under way: {stage} — next: {step}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "stage": "'${a['name']}'",
+   "step": "'${a['next']}'"
+  }
  },
  {
   "key": "Always",
@@ -3813,6 +3853,17 @@
   "kind": "sentence",
   "where": [
    "Projects › daily log page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Anything else? (optional)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
   ],
   "as": [
    "hint inside an input box"
@@ -4229,12 +4280,18 @@
   }
  },
  {
-  "key": "Attendance not marked yet",
+  "key": "Attendance is marked: {list}",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
-  ]
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "list": "n.byTrade.join(' · ')"
+  }
  },
  {
   "key": "Attendance, material, advances — say it in your language",
@@ -4272,7 +4329,7 @@
   "where": [
    "Projects › catch up page",
    "Projects › stages › owner stage page",
-   "Projects › stages › stages board page"
+   "Projects › stages › stage detail page"
   ],
   "as": [
    "text on screen",
@@ -4296,6 +4353,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab"
   ],
   "as": [
@@ -4343,6 +4401,14 @@
   ]
  },
  {
+  "key": "Bar bending team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ]
+ },
+ {
   "key": "Bar diameter",
   "origin": "app",
   "kind": "label",
@@ -4370,17 +4436,6 @@
   "kind": "label",
   "where": [
    "estimate"
-  ]
- },
- {
-  "key": "Before work starts",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -4639,11 +4694,23 @@
  },
  {
   "key": "Booked",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab",
+   "stage work"
+  ]
+ },
+ {
+  "key": "Booked for {d}",
   "origin": "server",
   "kind": "label",
   "where": [
    "stage work"
-  ]
+  ],
+  "slots": {
+   "d": "istDate(when).slice(5).split(\"-\").reverse().join(\"/\")"
+  }
  },
  {
   "key": "BOQ of {amount} · {date}",
@@ -5066,6 +5133,17 @@
   ]
  },
  {
+  "key": "By part of the build",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "By when?",
   "origin": "app",
   "kind": "sentence",
@@ -5097,16 +5175,18 @@
  },
  {
   "key": "Call {name}",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › stages › stage detail page"
+   "Projects › stages › runway tab",
+   "Projects › stages › stage detail page",
+   "stage work"
   ],
   "as": [
    "tooltip"
   ],
   "slots": {
-   "name": "d.people[i].name"
+   "name": "'${t.call!['name']}'"
   }
  },
  {
@@ -5129,6 +5209,17 @@
   ]
  },
  {
+  "key": "Can start {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "date": "_day.format(when)"
+  }
+ },
+ {
   "key": "Cancel",
   "origin": "app",
   "kind": "label",
@@ -5140,6 +5231,14 @@
   "as": [
    "text on screen",
    "label or button"
+  ]
+ },
+ {
+  "key": "Carpenter",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -5319,6 +5418,14 @@
   ]
  },
  {
+  "key": "Centring team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ]
+ },
+ {
   "key": "Challan no.",
   "origin": "app",
   "kind": "sentence",
@@ -5340,14 +5447,6 @@
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "Change attendance",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
   ]
  },
  {
@@ -5703,7 +5802,8 @@
   "kind": "label",
   "where": [
    "Money › ledger page",
-   "Projects › stages › owner stage page"
+   "Projects › stages › owner stage page",
+   "stage art"
   ],
   "as": [
    "text on screen",
@@ -5711,11 +5811,11 @@
   ]
  },
  {
-  "key": "Close the day by voice",
+  "key": "Close today",
   "origin": "app",
-  "kind": "sentence",
+  "kind": "label",
   "where": [
-   "Projects › stages › supervisor day page"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
@@ -5838,30 +5938,11 @@
   ]
  },
  {
-  "key": "COMING IN",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "coming soon",
   "origin": "app",
   "kind": "label",
   "where": [
    "l10n › language picker"
-  ]
- },
- {
-  "key": "Coming up",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -6071,7 +6152,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › invite accept"
+   "Projects › invite accept",
+   "stage art"
   ],
   "as": [
    "text on screen"
@@ -6641,6 +6723,18 @@
   }
  },
  {
+  "key": "Curing — day {d} of {n}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "d": "pr.day",
+   "n": "pr.of"
+  }
+ },
+ {
   "key": "Curing · 14 days",
   "origin": "server",
   "kind": "label",
@@ -6857,15 +6951,37 @@
   ]
  },
  {
+  "key": "day {n}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "n": "n.day"
+  }
+ },
+ {
   "key": "Day {n}",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages tab",
    "Projects › stages › stage detail page"
   ],
   "slots": {
-   "n": "stage.daysIn"
+   "n": "st.daysIn ?? 1"
+  }
+ },
+ {
+  "key": "Day {n} · {d} days past plan",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "n": "cur.daysIn ?? 1",
+   "d": "cur.lateDays"
   }
  },
  {
@@ -6881,35 +6997,29 @@
   }
  },
  {
-  "key": "Day {n} of ~{total}",
+  "key": "Day {n} · stage {a} of {b}",
   "origin": "app",
-  "kind": "label",
+  "kind": "sentence",
   "where": [
    "Projects › stages › stages tab"
   ],
   "slots": {
-   "n": "stage.daysIn",
-   "total": "stage.plannedEnd!.difference(stage.plannedStart!).inDays + 1"
+   "n": "cur.daysIn ?? 1",
+   "a": "v.stages.indexOf(cur) + 1",
+   "b": "v.total"
   }
  },
  {
-  "key": "days",
+  "key": "day {n} of ~{total}",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "DAYS",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ],
-  "as": [
-   "text on screen"
-  ]
+  "slots": {
+   "n": "n.day",
+   "total": "n.of"
+  }
  },
  {
   "key": "Days between regenerations",
@@ -7186,17 +7296,6 @@
   }
  },
  {
-  "key": "done {date}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "date": "dayFmt.format(last)"
-  }
- },
- {
   "key": "Done {date}",
   "origin": "app",
   "kind": "label",
@@ -7206,20 +7305,6 @@
   ],
   "slots": {
    "date": "s.completedAt == null ? '' : _day.format(s.completedAt!)"
-  }
- },
- {
-  "key": "Done → {amount} asked of the owner",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "amount": "_inr.format(stage.waitingPayment)"
   }
  },
  {
@@ -7548,14 +7633,6 @@
   ]
  },
  {
-  "key": "Each tick goes to its stage.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ]
- },
- {
   "key": "Earns {x} at {x2} per {x3}",
   "origin": "app",
   "kind": "sentence",
@@ -7774,6 +7851,14 @@
   "kind": "label",
   "where": [
    "stagePlan"
+  ]
+ },
+ {
+  "key": "Electrician",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -8171,6 +8256,14 @@
   ]
  },
  {
+  "key": "Excavation (JCB) and helpers",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ]
+ },
+ {
   "key": "Excavation to the footing depth",
   "origin": "server",
   "kind": "sentence",
@@ -8391,17 +8484,6 @@
   ]
  },
  {
-  "key": "finish by {date}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "slots": {
-   "date": "_day.format(stage.plannedEnd!)"
-  }
- },
- {
   "key": "Finish coat",
   "origin": "server",
   "kind": "label",
@@ -8450,6 +8532,17 @@
   "kind": "label",
   "where": [
    "stagePlan"
+  ]
+ },
+ {
+  "key": "Finishes the stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -8804,17 +8897,6 @@
   ]
  },
  {
-  "key": "from {date}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "date": "dayFmt.format(s.plannedStart!)"
-  }
- },
- {
   "key": "From {date}",
   "origin": "app",
   "kind": "label",
@@ -9051,36 +9133,12 @@
   ]
  },
  {
-  "key": "GOING OUT",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "Good",
   "origin": "both",
   "kind": "label",
   "where": [
    "Projects › work weather page",
    "workWeather"
-  ]
- },
- {
-  "key": "Good afternoon",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ]
- },
- {
-  "key": "Good evening",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
   ]
  },
  {
@@ -9132,14 +9190,6 @@
   "kind": "label",
   "where": [
    "workWeather"
-  ]
- },
- {
-  "key": "Good morning",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
   ]
  },
  {
@@ -9258,14 +9308,6 @@
   ]
  },
  {
-  "key": "GRUHAPRAVESAM",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "Gruhapravesam · {when}",
   "origin": "app",
   "kind": "label",
@@ -9292,20 +9334,6 @@
   ],
   "slots": {
    "when": "monthYear(widget.handover!)"
-  }
- },
- {
-  "key": "Gruhapravesam moves to {date}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "date": "dayFmt.format(c.newHandover!)"
   }
  },
  {
@@ -9410,6 +9438,29 @@
   }
  },
  {
+  "key": "Handover planned {a}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "a": "_day.format(r.handover!)"
+  }
+ },
+ {
+  "key": "Handover planned {a} · likely {b}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "a": "_day.format(r.handover!)",
+   "b": "_day.format(r.likely!)"
+  }
+ },
+ {
   "key": "Hardest month: {x}",
   "origin": "app",
   "kind": "label",
@@ -9429,6 +9480,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Has to be checked before the next step",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -9522,6 +9581,17 @@
   "kind": "sentence",
   "where": [
    "Onboarding › onboarding wizard"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Helpers",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
   ],
   "as": [
    "label or button"
@@ -10013,6 +10083,14 @@
   }
  },
  {
+  "key": "Is the next stage ready?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ]
+ },
+ {
   "key": "It is kept wet, day after day.",
   "origin": "server",
   "kind": "sentence",
@@ -10458,13 +10536,14 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stage detail page"
   ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "name": "short.first.supplier"
+   "name": "a.supplier"
   }
  },
  {
@@ -10678,17 +10757,6 @@
   "where": [
    "Projects › share design sheet"
   ]
- },
- {
-  "key": "Live · {n} on site",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "n": "_num(d.onSite!)"
-  }
  },
  {
   "key": "Loading",
@@ -11008,14 +11076,6 @@
   ]
  },
  {
-  "key": "Mark attendance",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ]
- },
- {
   "key": "Mark attendance at which site?",
   "origin": "app",
   "kind": "sentence",
@@ -11032,22 +11092,6 @@
   "kind": "label",
   "where": [
    "Projects › stages › stage detail page"
-  ]
- },
- {
-  "key": "Mark it done",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ]
- },
- {
-  "key": "Mark it started",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
   ]
  },
  {
@@ -11083,6 +11127,25 @@
   "kind": "sentence",
   "where": [
    "Onboarding › onboarding wizard"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Mason team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ]
+ },
+ {
+  "key": "Masons",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
   ],
   "as": [
    "label or button"
@@ -11131,6 +11194,17 @@
   "where": [
    "today"
   ]
+ },
+ {
+  "key": "Materials on site: {list}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "list": "mats.items.slice(0"
+  }
  },
  {
   "key": "May",
@@ -11565,6 +11639,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › runway tab",
    "workflow card"
   ]
  },
@@ -11573,10 +11648,20 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page",
-   "Projects › stages › stages tab",
    "workflow card"
   ]
+ },
+ {
+  "key": "Next · stage {a} of {b}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › stages tab"
+  ],
+  "slots": {
+   "a": "v.stages.indexOf(cur) + 1",
+   "b": "v.total"
+  }
  },
  {
   "key": "NEXT {length} DAYS",
@@ -11590,6 +11675,20 @@
   ],
   "slots": {
    "length": "days.length"
+  }
+ },
+ {
+  "key": "Next: {stage}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "stage art"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "stage": "widget.next!"
   }
  },
  {
@@ -11774,6 +11873,14 @@
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "No date yet",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -12174,8 +12281,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Attendance › attendance page",
-   "Projects › stages › supervisor day page"
+   "Attendance › attendance page"
   ],
   "as": [
    "text on screen"
@@ -12260,14 +12366,6 @@
   ]
  },
  {
-  "key": "Not started",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "Not Vastu compliant",
   "origin": "app",
   "kind": "label",
@@ -12281,8 +12379,8 @@
   "kind": "label",
   "where": [
    "Projects › stages › owner stage page",
-   "Projects › stages › stages tab",
-   "stage work"
+   "Projects › stages › runway tab",
+   "Projects › stages › stages tab"
   ],
   "as": [
    "text on screen"
@@ -12347,14 +12445,6 @@
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "Nothing due this week",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
   ]
  },
  {
@@ -12482,27 +12572,22 @@
   ]
  },
  {
-  "key": "Nothing to pay this week",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Nothing waiting — the stages are up to date.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ]
- },
- {
   "key": "Nothing waiting on a decision",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "intelligence"
+  ]
+ },
+ {
+  "key": "Nothing waiting on the site today.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -12514,17 +12599,6 @@
   ],
   "as": [
    "title"
-  ]
- },
- {
-  "key": "Nothing yet today — attendance, deliveries, ticks and photos show here as they happen.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -12576,24 +12650,11 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages tab",
    "kiln art"
   ],
   "as": [
    "text on screen"
   ]
- },
- {
-  "key": "NOW · DAY {n}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page",
-   "Projects › stages › stages tab"
-  ],
-  "slots": {
-   "n": "s.daysIn ?? 1"
-  }
  },
  {
   "key": "Number",
@@ -12779,6 +12840,17 @@
   ]
  },
  {
+  "key": "OK",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "on completion",
   "origin": "app",
   "kind": "label",
@@ -12817,19 +12889,22 @@
   ]
  },
  {
-  "key": "on time",
+  "key": "On site today: {list}",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
-  ]
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "list": "n.byTrade.join(' · ')"
+  }
  },
  {
   "key": "On time",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -12978,11 +13053,12 @@
  },
  {
   "key": "Open",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
    "Tools › tools page",
-   "workflow card"
+   "workflow card",
+   "stage work"
   ],
   "as": [
    "text on screen"
@@ -13110,19 +13186,10 @@
   "kind": "label",
   "where": [
    "Projects › catch up page",
-   "Projects › stages › stages tab",
    "today"
   ],
   "as": [
    "text on screen"
-  ]
- },
- {
-  "key": "Open the steps",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
   ]
  },
  {
@@ -13238,17 +13305,30 @@
   ]
  },
  {
-  "key": "Order {n} bags",
+  "key": "Order {n}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "n": "fmt(Math.ceil(m.gap))"
+  }
+ },
+ {
+  "key": "Order {qty} {unit} {what}",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
   ],
   "slots": {
-   "n": "p.items.firstWhere((x) => x.kind == 'material').gap"
+   "qty": "qty",
+   "unit": "a.unit",
+   "what": "a.what.toLowerCase()"
   }
  },
  {
@@ -13392,6 +13472,29 @@
   "as": [
    "label or button"
   ]
+ },
+ {
+  "key": "Owner owes {amount}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "amount": "inr(sum)"
+  }
+ },
+ {
+  "key": "Owner owes {amount} since {d}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "stage work"
+  ],
+  "slots": {
+   "amount": "inr(sum)",
+   "d": "istDate(oldest).slice(5).split(\"-\").reverse().join(\"/\")"
+  }
  },
  {
   "key": "Owner owes {compact}",
@@ -13588,6 +13691,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Painter",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -13814,11 +13925,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages tab",
    "Projects › stages › stage detail page"
   ],
   "as": [
-   "label or button",
    "text on screen"
   ]
  },
@@ -13865,6 +13974,7 @@
   "kind": "label",
   "where": [
    "Projects › project detail",
+   "Projects › stages › runway tab",
    "Projects › stages › stage detail page"
   ],
   "as": [
@@ -13952,17 +14062,6 @@
   ]
  },
  {
-  "key": "Plan it",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Plan payments",
   "origin": "server",
   "kind": "label",
@@ -14002,24 +14101,10 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ],
   "slots": {
-   "date": "_day.format(stage.plannedStart!)"
-  }
- },
- {
-  "key": "Planned: two teams on {stage}",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "short message after an action"
-  ],
-  "slots": {
-   "stage": "c.name"
+   "date": "_day.format(when)"
   }
  },
  {
@@ -14124,6 +14209,20 @@
   ]
  },
  {
+  "key": "Please send {qty} {unit} {what} to {site}.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "qty": "qty",
+   "unit": "a.unit",
+   "what": "a.what.toLowerCase()",
+   "site": "widget.projectName"
+  }
+ },
+ {
   "key": "Plinth beam & filling",
   "origin": "server",
   "kind": "label",
@@ -14195,6 +14294,14 @@
   "kind": "sentence",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Plumber",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -14356,11 +14463,11 @@
   ]
  },
  {
-  "key": "POUR DAY",
+  "key": "Pour day",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -14402,6 +14509,28 @@
   "where": [
    "officialAlerts",
    "workWeather"
+  ]
+ },
+ {
+  "key": "Pour set for {date}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "short message after an action"
+  ],
+  "slots": {
+   "date": "_day.format(d)"
+  }
+ },
+ {
+  "key": "Poured",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -15120,6 +15249,14 @@
   ]
  },
  {
+  "key": "Ready to start",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ]
+ },
+ {
   "key": "Receipt {x}",
   "origin": "app",
   "kind": "label",
@@ -15304,6 +15441,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Remind",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -15814,6 +15959,14 @@
   ]
  },
  {
+  "key": "Save the day",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ]
+ },
+ {
   "key": "Saved",
   "origin": "app",
   "kind": "label",
@@ -15855,7 +16008,7 @@
   "where": [
    "Money › ledger page",
    "Projects › daily log page",
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -15864,17 +16017,6 @@
   "kind": "label",
   "where": [
    "BottomBar › create sheet"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
-  "key": "Say what happened, in Telugu or English. It becomes the day's diary; wages are worked out from it.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › supervisor day page"
   ],
   "as": [
    "text on screen"
@@ -15963,6 +16105,18 @@
   ]
  },
  {
+  "key": "See all",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab",
+   "stage work"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "See it as the owner does",
   "origin": "app",
   "kind": "sentence",
@@ -16002,19 +16156,19 @@
   ]
  },
  {
-  "key": "See the stage",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ]
- },
- {
   "key": "See the weeks ahead",
   "origin": "server",
   "kind": "label",
   "where": [
    "today"
+  ]
+ },
+ {
+  "key": "See this stage",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -16099,22 +16253,15 @@
   ]
  },
  {
-  "key": "Send crew the time",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Send on WhatsApp",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › share design sheet"
+   "Projects › share design sheet",
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -16245,11 +16392,11 @@
   ]
  },
  {
-  "key": "Set the handover date",
-  "origin": "app",
+  "key": "Set the date",
+  "origin": "server",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page"
+   "stage work"
   ]
  },
  {
@@ -16258,14 +16405,6 @@
   "kind": "sentence",
   "where": [
    "project workflow"
-  ]
- },
- {
-  "key": "Set the pour date",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
   ]
  },
  {
@@ -16510,6 +16649,14 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Signed",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -16824,86 +16971,6 @@
   ]
  },
  {
-  "key": "Slab · conduits",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · curing",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · props stay",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · ready to pour",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · shuttering",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · steel going in",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · under way",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab · waiting for the check",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "Slab casting",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "SLAB DAY",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "Slab over the first floor",
   "origin": "server",
   "kind": "sentence",
@@ -16953,17 +17020,6 @@
  },
  {
   "key": "Slide to mark done",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
-  "key": "Slide when done",
   "origin": "app",
   "kind": "label",
   "where": [
@@ -17098,11 +17154,11 @@
   ]
  },
  {
-  "key": "Speak",
+  "key": "Speak instead",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › supervisor day page"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
@@ -17244,11 +17300,12 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › stages › runway tab",
    "Projects › stages › stages tab"
   ],
   "slots": {
-   "n": "at + 1",
-   "total": "view.total"
+   "n": "r.at",
+   "total": "r.total"
   }
  },
  {
@@ -17357,7 +17414,7 @@
   "where": [
    "BottomBar › bottom nav bar",
    "Owner › owner progress",
-   "Projects › stages › stages board page"
+   "Projects › stages › stages tab"
   ],
   "as": [
    "label or button",
@@ -17414,6 +17471,17 @@
   ]
  },
  {
+  "key": "Start {stage}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "stage": "x.name"
+  }
+ },
+ {
   "key": "Start a new site",
   "origin": "app",
   "kind": "label",
@@ -17444,6 +17512,14 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Start anyway",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -17510,34 +17586,12 @@
   ]
  },
  {
-  "key": "Start this stage",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Started",
   "origin": "app",
   "kind": "label",
   "where": [
    "Projects › stages › stages tab"
   ]
- },
- {
-  "key": "started {date}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "slots": {
-   "date": "dayFmt.format(s.startedAt!)"
-  }
  },
  {
   "key": "Started {date}",
@@ -18555,6 +18609,14 @@
   ]
  },
  {
+  "key": "The last step — ticking it finishes the stage",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ]
+ },
+ {
   "key": "The link works for",
   "origin": "app",
   "kind": "label",
@@ -18594,6 +18656,21 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "The owner is asked for {amount} now.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "amount": "inr(n.onDone!",
+   "short": "true)"
+  }
  },
  {
   "key": "The owner of a site. They follow the build free — only builders pay.",
@@ -18669,22 +18746,6 @@
   ],
   "as": [
    "line under a title"
-  ]
- },
- {
-  "key": "the pour day",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
-  "key": "The pour is on",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
   ]
  },
  {
@@ -18793,6 +18854,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "The whole build",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "title"
   ]
  },
  {
@@ -18954,6 +19026,17 @@
   "kind": "sentence",
   "where": [
    "Projects › invite accept"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "This is the last step. Ticking it finishes the stage.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen"
@@ -19171,6 +19254,14 @@
   ]
  },
  {
+  "key": "Tiling team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
+  ]
+ },
+ {
   "key": "Title",
   "origin": "app",
   "kind": "label",
@@ -19219,14 +19310,6 @@
   ]
  },
  {
-  "key": "TODAY",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ]
- },
- {
   "key": "TODAY · {x}",
   "origin": "app",
   "kind": "label",
@@ -19245,12 +19328,35 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page",
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ],
   "as": [
-   "text on screen",
-   "label or button"
+   "title"
+  ]
+ },
+ {
+  "key": "Today on site — {stage}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "title"
+  ],
+  "slots": {
+   "stage": "n.name"
+  }
+ },
+ {
+  "key": "Today saved",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -19266,18 +19372,6 @@
   "slots": {
    "label": "it.plan!['label']"
   }
- },
- {
-  "key": "Today's tasks",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page",
-   "Projects › stages › supervisor day page"
-  ],
-  "as": [
-   "text on screen"
-  ]
  },
  {
   "key": "Today's work at which site?",
@@ -19558,20 +19652,6 @@
   ]
  },
  {
-  "key": "Two teams on {stage}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "stage": "c.name"
-  }
- },
- {
   "key": "Type the site address",
   "origin": "app",
   "kind": "label",
@@ -19600,10 +19680,9 @@
  },
  {
   "key": "Under way",
-  "origin": "both",
+  "origin": "server",
   "kind": "label",
   "where": [
-   "Projects › stages › stages board page",
    "project workflow"
   ]
  },
@@ -19625,7 +19704,7 @@
   "where": [
    "Projects › catch up page",
    "Projects › project detail",
-   "Projects › stages › stages tab"
+   "Projects › stages › runway tab"
   ],
   "as": [
    "text on screen",
@@ -19715,8 +19794,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › stage detail page",
-   "Projects › stages › supervisor day page"
+   "Projects › stages › stage detail page"
   ]
  },
  {
@@ -20253,21 +20331,34 @@
  },
  {
   "key": "Watered",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › stages › stage detail page"
+   "Projects › stages › stage detail page",
+   "stage work"
   ],
   "as": [
    "text on screen"
   ]
  },
  {
-  "key": "Watered today",
+  "key": "Watered — noted for today",
   "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
+  "key": "Watered today",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › stages › stage detail page"
+   "Projects › stages › stage detail page",
+   "stage work"
   ],
   "as": [
    "short message after an action",
@@ -20296,6 +20387,14 @@
   "kind": "label",
   "where": [
    "stagePlan"
+  ]
+ },
+ {
+  "key": "Waterproofing team",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "stage work"
   ]
  },
  {
@@ -20459,6 +20558,17 @@
   "kind": "label",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "What got done today?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -20727,6 +20837,17 @@
   ]
  },
  {
+  "key": "When it arrives, add it to stock — this line clears itself.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "WHEN THE LAST STEP IS TICKED",
   "origin": "app",
   "kind": "sentence",
@@ -20744,6 +20865,30 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "When this is done the owner is asked for {amount}",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "amount": "inr(n.onDone!",
+   "short": "true)"
+  }
+ },
+ {
+  "key": "When this stage is done, {amount} is due from you",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "slots": {
+   "amount": "inr(n.onDone!",
+   "short": "true)"
+  }
  },
  {
   "key": "Where is the site?",
@@ -20905,6 +21050,17 @@
   ]
  },
  {
+  "key": "Who came today?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Who came, what was used, what got done — two minutes a day, and wages and stock are worked out from it.",
   "origin": "server",
   "kind": "sentence",
@@ -20932,6 +21088,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Who is on site? Not marked yet",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
   ]
  },
  {
@@ -20965,22 +21129,22 @@
   ]
  },
  {
-  "key": "Who's on site",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › supervisor day page"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Wholesale Price Index, Office of Economic Adviser, Ministry of Commerce & Industry (base 2022-23 = 100)",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "prices"
+  ]
+ },
+ {
+  "key": "Why this check?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -21017,20 +21181,6 @@
   "as": [
    "label or button"
   ]
- },
- {
-  "key": "WIN BACK {n} DAYS",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages board page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "n": "c.saves"
-  }
  },
  {
   "key": "Window area",
@@ -21276,6 +21426,17 @@
   "kind": "label",
   "where": [
    "entry actions"
+  ]
+ },
+ {
+  "key": "Yes, it is done",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -21879,17 +22040,6 @@
   ],
   "slots": {
    "n": "st.usualDays"
-  }
- },
- {
-  "key": "your usual {n} days",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › stages tab"
-  ],
-  "slots": {
-   "n": "stage.usualDays"
   }
  }
 ]
