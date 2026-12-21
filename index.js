@@ -12,6 +12,10 @@ cloudinary.config({
     api_secret: process.env.CLOUDANARY_API_SECRET,
 });
 
+// Render puts one proxy in front of the app: trust it, so req.ip is the phone's address, not
+// the proxy's. Without this every user shared one rate-limit bucket (and secure cookies
+// could not be set), and a few minutes of normal use gave everyone 429s.
+app.set('trust proxy', 1);
 app.use(helmet());
 app.use(compression());
 app.use(morgan('combined'));
@@ -97,9 +101,11 @@ app.use(session({
     cookie: { secure: process.env.NODE_ENV === 'production', httpOnly: true },
 }));
 
+// Per phone: opening a project fires 15–25 calls, so 200 a quarter-hour was hit by normal use.
+// 1,500 (about 100 a minute) is roomy for a person and still stops a runaway script.
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 200,
+    max: 1500,
     standardHeaders: true,
     legacyHeaders: false,
     message: { status: 429, message: 'Too many requests, please try again later.', error: true },
