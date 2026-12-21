@@ -853,6 +853,17 @@
   }
  },
  {
+  "key": "{n} bills",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "f.payableCount"
+  }
+ },
+ {
   "key": "{n} checklist finished",
   "origin": "server",
   "kind": "label"
@@ -1118,6 +1129,17 @@
   }
  },
  {
+  "key": "{n} sites",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "count"
+  }
+ },
+ {
   "key": "{n} stage",
   "origin": "server",
   "kind": "label"
@@ -1136,6 +1158,17 @@
   "key": "{n} suppliers",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} things",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "count"
+  }
  },
  {
   "key": "{n} things across your sites today",
@@ -1157,6 +1190,17 @@
   ],
   "slots": {
    "n": "x.open"
+  }
+ },
+ {
+  "key": "{n} unpaid",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "f.receivableCount"
   }
  },
  {
@@ -1285,20 +1329,6 @@
    "name": "T(cu.name)",
    "a": "cu.days_with_two",
    "b": "cu.days"
-  }
- },
- {
-  "key": "{need} need attention",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "need": "need"
   }
  },
  {
@@ -2962,6 +2992,14 @@
   ]
  },
  {
+  "key": "active sites",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "AD",
   "origin": "app",
   "kind": "label",
@@ -3796,25 +3834,17 @@
   ]
  },
  {
-  "key": "Answers drawn from your own books",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
-  ]
- },
- {
   "key": "Answers from your own books",
   "origin": "app",
   "kind": "sentence",
   "where": [
+   "Home › home page",
    "Onboarding › onboarding wizard",
-   "Tools › tools page",
    "copilot"
   ],
   "as": [
-   "title",
-   "text on screen"
+   "text on screen",
+   "title"
   ]
  },
  {
@@ -3889,6 +3919,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "approvals",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -4066,6 +4104,17 @@
   ]
  },
  {
+  "key": "Ask",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
   "key": "Ask {supplier} to match {rate}, or get another quote.",
   "origin": "server",
   "kind": "sentence",
@@ -4082,8 +4131,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Assistant › assistant page",
-   "Tools › tools page"
+   "Assistant › assistant page"
   ],
   "as": [
    "text on screen"
@@ -4105,6 +4153,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "copilot"
   ],
   "as": [
@@ -4231,6 +4280,17 @@
   "kind": "sentence",
   "where": [
    "calc › calculators › steel finishing"
+  ]
+ },
+ {
+  "key": "At a glance",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "title"
   ]
  },
  {
@@ -4625,14 +4685,6 @@
   ]
  },
  {
-  "key": "Bills, payments and wages, to the paisa",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
-  ]
- },
- {
   "key": "Binding wire",
   "origin": "app",
   "kind": "label",
@@ -5009,6 +5061,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Build your dream,",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -6259,17 +6319,6 @@
   "slots": {
    "date": "DateFormat('d MMM').format(DateTime.parse('${prev!['log_date"
   }
- },
- {
-  "key": "Copilot",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "title"
-  ]
  },
  {
   "key": "Copy",
@@ -9092,17 +9141,6 @@
   ]
  },
  {
-  "key": "Get started",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
   "key": "Give the project a name",
   "origin": "app",
   "kind": "sentence",
@@ -9139,6 +9177,22 @@
   "where": [
    "Projects › work weather page",
    "workWeather"
+  ]
+ },
+ {
+  "key": "Good afternoon",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
+  "key": "Good evening",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -9190,6 +9244,14 @@
   "kind": "label",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Good morning",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -9751,6 +9813,17 @@
    "floors": "floors",
    "total": "fmt.format(total)"
   }
+ },
+ {
+  "key": "How is my business doing overall?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
  },
  {
   "key": "HOW IT IS WORKED OUT",
@@ -11002,6 +11075,17 @@
   ]
  },
  {
+  "key": "Manage your projects, track payments and more.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Manju (supervisor)",
   "origin": "app",
   "kind": "label",
@@ -11577,6 +11661,18 @@
    "Projects › ai › ai tool page"
   ],
   "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Needs you",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "title",
    "text on screen"
   ]
  },
@@ -12480,7 +12576,7 @@
    "Home › home page"
   ],
   "as": [
-   "text on screen"
+   "title"
   ]
  },
  {
@@ -12495,6 +12591,14 @@
   ]
  },
  {
+  "key": "nothing outstanding",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "Nothing owed either way",
   "origin": "app",
   "kind": "label",
@@ -12503,6 +12607,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "nothing pending",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -12617,12 +12729,24 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Notifications › notifications",
    "Notifications › project inbox"
   ],
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Notifications, {n} unread",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "unread"
+  }
  },
  {
   "key": "Nov",
@@ -12886,6 +13010,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "on site today",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -13412,9 +13544,6 @@
   "kind": "sentence",
   "where": [
    "Home › home page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -13433,6 +13562,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Projects › project detail"
   ],
   "as": [
@@ -13590,6 +13720,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Projects › stages › stages tab"
   ]
  },
@@ -15272,6 +15403,14 @@
   }
  },
  {
+  "key": "received",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "received {x} · used {x2}",
   "origin": "app",
   "kind": "sentence",
@@ -16423,7 +16562,7 @@
    "Home › home page"
   ],
   "as": [
-   "text on screen"
+   "title"
   ]
  },
  {
@@ -16739,17 +16878,6 @@
   "kind": "label",
   "where": [
    "today"
-  ]
- },
- {
-  "key": "Site health",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "title"
   ]
  },
  {
@@ -17079,6 +17207,14 @@
   ],
   "as": [
    "label of an input box"
+  ]
+ },
+ {
+  "key": "smarter.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -18077,11 +18213,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › projects list",
    "Vendor › vendor roster page"
   ],
   "as": [
-   "label or button",
    "title"
   ]
  },
@@ -19845,6 +19979,47 @@
   ]
  },
  {
+  "key": "Updated {n} h ago",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "h"
+  }
+ },
+ {
+  "key": "Updated {n} min ago",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "m"
+  }
+ },
+ {
+  "key": "Updated {n}d ago",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "(h / 24).round()"
+  }
+ },
+ {
+  "key": "Updated just now",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "Urgent",
   "origin": "app",
   "kind": "label",
@@ -20006,6 +20181,14 @@
   ]
  },
  {
+  "key": "View all",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "View requests",
   "origin": "server",
   "kind": "label",
@@ -20027,12 +20210,10 @@
   "kind": "label",
   "where": [
    "Money › wage rates page",
-   "More › more page",
-   "Projects › projects list"
+   "More › more page"
   ],
   "as": [
-   "title",
-   "label or button"
+   "title"
   ]
  },
  {
@@ -20052,6 +20233,14 @@
   "kind": "label",
   "where": [
    "stage work"
+  ]
+ },
+ {
+  "key": "wages due",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -20459,6 +20648,14 @@
   "slots": {
    "x": "SM.day(w['from'])"
   }
+ },
+ {
+  "key": "Welcome back",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
  },
  {
   "key": "West",
@@ -20976,14 +21173,6 @@
   ]
  },
  {
-  "key": "Which site needs your attention, and why",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
-  ]
- },
- {
   "key": "Which site was it for?",
   "origin": "app",
   "kind": "sentence",
@@ -21496,6 +21685,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Projects › project detail"
   ],
   "as": [
@@ -21848,17 +22038,6 @@
    "x": "_plain(_margin)",
    "amount": "_compact.format(_n(t['builder_margin_inr']))"
   }
- },
- {
-  "key": "Your money across all sites",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Home › home page"
-  ],
-  "as": [
-   "title"
-  ]
  },
  {
   "key": "Your name",
