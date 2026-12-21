@@ -62,5 +62,9 @@
   "Price requests go to them on WhatsApp. They don't need the app.": "ధరల కోసం వారికి WhatsApp ద్వారా అభ్యర్థన పంపండి. వారు ఈ యాప్‌ను ఉపయోగించాల్సిన అవసరం లేదు.",
   "Something needs your input — take a quick look.": "మీ దృష్టికి రావాల్సిన విషయం ఉంది — ఒకసారి పరిశీలించండి.",
   "3 or 4 photos of the plot — road side, corners, any slope or standing water. The owner sees them too.": "ప్లాట్‌కు సంబంధించిన 3 లేదా 4 ఫోటోలు పంపండి — రోడ్డు వైపు, మూలలు, ఏవైనా వాలులు లేదా నీరు నిలిచే ప్రదేశాలు. ఈ ఫోటోలను యజమాని కూడా చూడగలరు.",
-  "Avoid": "తగదు"
+  "Avoid": "తగదు",
+  "The last step — ticking it finishes the stage": "ఇదే చివరి పని — టిక్ చేస్తే ఈ దశ పూర్తవుతుంది",
+  "This is the last step. Ticking it finishes the stage.": "ఇదే చివరి పని. టిక్ చేస్తే ఈ దశ పూర్తవుతుంది.",
+  "The owner is asked for {amount} now.": "యజమానిని ఇప్పుడే {amount} అడుగుతారు.",
+  "{a} of {b} steps done": "{b} పనుల్లో {a} పూర్తయ్యాయి"
 }
