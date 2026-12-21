@@ -118,6 +118,7 @@ router.get   ("/:pid/stages",          Auth, projectAccess("any"),     stages.li
 const stageWork = require("../Controller/stage_work");
 router.get   ("/:pid/stages/board",            Auth, projectAccess("builder", "field_staff"), stageWork.board);
 router.get   ("/:pid/stages/today",            Auth, projectAccess("builder", "field_staff"), stageWork.today);
+router.get   ("/:pid/stages/runway",           Auth, projectAccess("any"), stageWork.runway);
 router.get   ("/:pid/stages/:key/work",        Auth, projectAccess("builder", "field_staff"), stageWork.work);
 router.patch ("/:pid/stages/:key/steps/:step", Auth, projectAccess("builder", "field_staff"),
                                                requireCapability("can_log_progress"), stageWork.tick);

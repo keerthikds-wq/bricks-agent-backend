@@ -5,6 +5,8 @@
  *                                            the next pour (slab day), days lost and one way to win them
  *                                            back, money in and out this week
  *   GET   /:pid/stages/today                 the supervisor's day: tasks, who's here, what's coming
+ *   GET   /:pid/stages/runway                the Stages screen: today on site, is the next stage ready
+ *                                            (materials, crews, the wait, the owner's money), the whole build
  *   GET   /:pid/stages/:key/work             one stage: steps, materials, money, photos, people, alerts
  *   PATCH /:pid/stages/:key/steps/:step      tick / untick / skip a step (with a photo and a note)
  *   PATCH /:pid/stages/:key/plan             slab-day prep, the pour date, people, alerts, mason teams
@@ -394,6 +396,8 @@ exports.plan = async (req, res) => {
         if (b.prep && typeof b.prep === "object") {
             const prep = { ...(s.prep || {}) };
             for (const k of PREP) if (k in b.prep) prep[k] = !!b.prep[k];
+            // each crew a stage needs, booked on its own (crew_mason, crew_bar_bender …)
+            for (const k of Object.keys(b.prep).filter((x) => /^crew_[a-z_]{2,20}$/.test(x)).slice(0, 6)) prep[k] = !!b.prep[k];
             changes.prep = [s.prep || null, prep]; s.prep = prep;
         }
         if (builder) {
@@ -705,6 +709,242 @@ exports.today = async (req, res) => {
         });
     } catch (err) {
         console.error("stages today error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+/* ── The site runway: today, is the next stage ready, the whole build ──────────────── */
+
+/** The crews a stage needs, as a builder books them. trade = how a worker / member is tagged. */
+const CREWS = (key) => {
+    if (/^(footings|plinth|columns_|slab_)/.test(key)) return [{ trade: "bar_bender", label: "Bar bending team", re: /bar|steel|fitter/ }, { trade: "centring", label: "Centring team", re: /centr|shutter|carpent/ }];
+    if (/^(brickwork_|parapet|civil|plaster_)/.test(key)) return [{ trade: "mason", label: "Mason team", re: /mason|brick|plaster/ }];
+    if (key === "marking") return [{ trade: "excavation", label: "Excavation (JCB) and helpers", re: /jcb|excav|helper|labou?r/ }];
+    if (key === "services") return [{ trade: "electrician", label: "Electrician", re: /electric/ }, { trade: "plumber", label: "Plumber", re: /plumb/ }];
+    if (key === "waterproof") return [{ trade: "waterproofing", label: "Waterproofing team", re: /waterproof/ }];
+    if (key === "flooring") return [{ trade: "tiler", label: "Tiling team", re: /tile|floor/ }];
+    if (key === "doors") return [{ trade: "carpenter", label: "Carpenter", re: /carpent|fabricat|window/ }];
+    if (key === "painting") return [{ trade: "painter", label: "Painter", re: /paint/ }];
+    return [];
+};
+
+/** The setup steps that must be done before the first stage can start. */
+const SETUP = ["location", "plot", "floor_plan", "boq", "payment_plan", "site_visit"];
+
+/** Today's work on a stage: the next steps nothing holds back, each with the one thing to do about it. */
+function todayOf(stage, steps, req, T, engineer) {
+    const out = [];
+    let n = 0;
+    for (let k = 0; k < steps.length && n < 3; k++) {
+        const st = steps[k];
+        if (closed(st)) continue;
+        const blocker = blockerOf(steps, k);
+        if (blocker && blocker !== st) break;
+        const last = steps.slice(k + 1).every(closed);
+        const t = { stage_key: stage.key, step_key: st.key, kind: st.kind, title: T(st.name), last, why: st.why && WHY[st.why] ? T(WHY[st.why].why) : null };
+        if (st.kind === "curing") {
+            const pr = st.progress;
+            t.title = pr ? T("Curing — day {d} of {n}", { d: pr.day, n: pr.of }) : T(st.name);
+            t.state = "wait";
+            if (pr && pr.curing_id && !pr.watered_today) t.action = { type: "water", curing_id: pr.curing_id, label: T("Watered") };
+            else if (pr && pr.watered_today) { t.state = "ok"; t.detail = T("Watered today"); }
+        } else if (st.kind === "gate") {
+            t.state = "wait";
+            t.detail = T("Has to be checked before the next step");
+            t.action = isBuilder(req)
+                ? { type: "tick", label: T("Signed") }
+                : engineer && engineer.phone ? { type: "call", phone: engineer.phone, name: engineer.name, label: T("Call {name}", { name: engineer.name.split(" ")[0] }) } : null;
+            if (engineer && engineer.phone && isBuilder(req)) t.call = { phone: engineer.phone, name: engineer.name };
+        } else if (st.kind === "pour") {
+            const when = stage.pour_at || null;
+            t.state = "wait";
+            t.detail = when ? T("Booked for {d}", { d: istDate(when).slice(5).split("-").reverse().join("/") }) : T("No date yet");
+            t.action = when ? { type: "tick", label: T("Poured") } : { type: "pour_date", label: T("Set the date") };
+        } else {
+            t.state = "todo";
+            t.action = { type: "tick", label: T("Done") };
+        }
+        out.push(t);
+        n++;
+        if (st.kind === "gate") break;
+    }
+    return out;
+}
+
+/** Is the next stage ready? Materials against stock, crews, the wait, the owner's money, setup. */
+async function readinessOf(p, cur, next, req, T, ctx) {
+    const items = [];
+    const builder = isBuilder(req);
+    // the site set up before the first stage
+    if (!cur && next && next.key === (p.phases[0] || {}).key && builder) {
+        const { workflowFor } = require("./project_workflow");
+        try {
+            const wf = await workflowFor(p, "builder", new Date(), ctx.lang);
+            for (const s of (wf.stages || wf.steps || []).filter((x) => SETUP.includes(x.key))) {
+                items.push({ kind: "setup", key: s.key, state: s.done || s.skipped ? "ok" : "no", label: T(s.label || s.key), action: s.done || s.skipped ? null : { type: "setup", step: s.key, label: T("Open") } });
+            }
+        } catch (_) { /* the journey is a help here, never a blocker */ }
+    }
+    // materials it needs against what is on site
+    const mats = await materialsOf(p, next, T, ctx.stock);
+    if (mats && mats.items.length) {
+        const short = mats.items.filter((x) => x.short).sort((a, b) => b.gap / (b.need || 1) - a.gap / (a.need || 1));
+        for (const m of short.slice(0, 3)) {
+            const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString("en-IN") : Math.round(v * 10) / 10);
+            items.push({ kind: "material", key: m.material, state: "no", label: T("{what}: {have} on site, need {need}", { what: m.label, have: fmt(m.on_site), need: `${fmt(m.need)} ${m.unit}`.trim() }),
+                action: { type: "order", material: m.material, what: m.label, qty: Math.ceil(m.gap), unit: m.unit, supplier: m.supplier || "", label: T("Order {n}", { n: fmt(Math.ceil(m.gap)) }) } });
+        }
+        if (!short.length) items.push({ kind: "material", key: "all", state: "ok", label: T("Materials on site: {list}", { list: mats.items.slice(0, 3).map((x) => x.label.toLowerCase()).join(", ") }) });
+        else if (short.length > 3) items.push({ kind: "material", key: "more", state: "no", label: T("{n} more materials short", { n: short.length - 3 }), action: { type: "stage", label: T("See all") } });
+    }
+    // the crews it needs: booked, or the person to call
+    for (const c of CREWS(next.key)) {
+        const prep = next.prep || {};
+        const booked = prep[`crew_${c.trade}`] || (prep.crew && CREWS(next.key).length === 1) || (next.people || []).some((x) => c.re.test(`${x.note} ${x.name}`.toLowerCase()));
+        if (booked) { items.push({ kind: "crew", key: c.trade, state: "ok", label: T("{crew} booked", { crew: T(c.label) }) }); continue; }
+        const who = ctx.contacts.find((x) => c.re.test(x.trade)) || null;
+        items.push({ kind: "crew", key: c.trade, state: "no", label: T("{crew} not booked", { crew: T(c.label) }),
+            action: who && who.phone ? { type: "call", phone: who.phone, name: who.name, label: T("Call {name}", { name: who.name.split(" ")[0] }) } : { type: "team", label: T("Add a contact") },
+            book: { stage_key: next.key, prep: `crew_${c.trade}`, label: T("Booked") } });
+    }
+    // the wait: the slab has to cure before walls go up on it
+    // curing counts once the pour has happened (the curing log gives its day); before that, the steps left
+    const cure = cur && (cur.steps || []).find((s) => s.kind === "curing" && s.status === "pending" && s.progress);
+    let canStart = next.planned_start ? new Date(next.planned_start) : null;
+    if (cure) {
+        const left = Math.max(0, cure.progress.of - cure.progress.day);
+        const end = new Date(istMidnight().getTime() + left * DAY);
+        if (!canStart || end > canStart) canStart = end;
+        items.push({ kind: "wait", key: "curing", state: "wait", label: T("{stage} curing: {n} days left", { stage: T(cur.name), n: left }) });
+    } else if (cur) {
+        const left = (cur.steps || []).filter((s) => !closed(s));
+        const cureDays = left.filter((s) => s.kind === "curing").reduce((a, s) => a + (s.days || 7), 0);
+        if (left.length) {
+            items.push({ kind: "wait", key: "current", state: "wait", label: cureDays
+                ? T("After {stage} — {n} steps left, then {d} days' curing", { stage: T(cur.name), n: left.length - 1, d: cureDays })
+                : T("After {stage} — {n} steps left", { stage: T(cur.name), n: left.length }) });
+            if (cureDays) { const end = new Date(istMidnight().getTime() + (cureDays + 1) * DAY); if (!canStart || end > canStart) canStart = end; }
+        }
+    }
+    // the owner's money: what is owed now, and what this stage asks
+    if (builder) {
+        const owed = ctx.payments.filter((x) => x.status === "pending");
+        if (owed.length) {
+            const sum = owed.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+            const oldest = owed.map((x) => x.due_date || x.createdAt).filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0];
+            items.push({ kind: "payment", key: "owed", state: "no", amount: sum, label: oldest ? T("Owner owes {amount} since {d}", { amount: inr(sum), d: istDate(oldest).slice(5).split("-").reverse().join("/") }) : T("Owner owes {amount}", { amount: inr(sum) }), action: { type: "payments", label: T("Remind") } });
+        }
+        const curPay = cur ? ctx.payments.filter((x) => x.phase_key === cur.key && x.status === "scheduled") : [];
+        if (curPay.length) items.push({ kind: "payment", key: "on_done", state: "wait", amount: curPay.reduce((a, x) => a + (Number(x.amount) || 0), 0), label: T("{amount} asked of the owner when {stage} is done", { amount: inr(curPay.reduce((a, x) => a + (Number(x.amount) || 0), 0)), stage: T(cur.name) }) });
+    }
+    const open = items.filter((x) => x.state === "no").length;
+    return { items, open, can_start: canStart };
+}
+
+const inr = (n) => {
+    const v = Number(n) || 0;
+    if (v >= 1e7) return `₹${Math.round(v / 1e5) / 100} Cr`;
+    if (v >= 1e5) return `₹${Math.round(v / 1e4) / 10} L`;
+    return `₹${Math.round(v).toLocaleString("en-IN")}`;
+};
+
+// GET /:pid/stages/runway
+exports.runway = async (req, res) => {
+    try {
+        const lang = langOf(req);
+        const T = (x, v) => tr(lang, x, v);
+        const p = await ensureStages(req.project);
+        const phases = (p.phases || []).map((s) => ({ ...s }));
+        const builder = isBuilder(req), client = req.projectRole === "client";
+        const cache = {};
+        // every running stage and the next one, with their steps (and what the records prove)
+        const live = phases.filter((s) => s.status === "in_progress");
+        const curIdx = phases.findIndex((s) => s.status === "in_progress");
+        const cur = curIdx >= 0 ? phases[curIdx] : null;
+        const next = phases.slice(curIdx >= 0 ? curIdx + 1 : 0).find((s) => s.status === "pending") || null;
+        for (const s of [...live, ...(next ? [next] : [])]) {
+            const { steps } = stepsOf(s);
+            await autoTick(p, s, steps, cache);
+            s.steps = steps;
+        }
+        // the people: members of this site and the builder's own roster, with their trades
+        const [members, payments, att] = await Promise.all([
+            ProjectMember.find({ project_id: p._id, status: { $ne: "removed" }, role: { $in: ["field_staff", "vendor"] } }).select("user_id role staff_type trade").lean(),
+            client || builder ? ProjectPayment.find({ project_id: p._id, is_delete: 0, status: { $in: ["scheduled", "pending"] } }).select("amount status phase_key due_date createdAt").lean() : [],
+            Attendance.find({ project_id: p._id, is_delete: { $ne: 1 }, date: { $gte: istMidnight(), $lt: new Date(istMidnight().getTime() + DAY) } }).select("status worker_id").lean(),
+        ]);
+        const users = members.length ? await User.find({ _id: { $in: members.map((m) => m.user_id) } }).select("name phone").lean() : [];
+        const uby = new Map(users.map((u) => [String(u._id), u]));
+        const Worker = require("../Model/Worker");
+        const roster = builder ? await Worker.find({ builder_id: p.builder_id, active: { $ne: false } }).select("name phone trade").lean() : [];
+        const contacts = [
+            ...members.map((m) => ({ name: uby.get(String(m.user_id))?.name || "", phone: uby.get(String(m.user_id))?.phone || "", trade: `${m.trade || ""} ${m.staff_type || ""}`.toLowerCase(), engineer: m.staff_type === "site_engineer" })),
+            ...roster.map((w) => ({ name: w.name || "", phone: w.phone || "", trade: String(w.trade || "").toLowerCase(), engineer: false })),
+        ].filter((x) => x.name);
+        const engineer = contacts.find((x) => x.engineer) || null;
+
+        // who is on site today, by trade
+        const here = att.filter((r) => r.status !== "absent");
+        const ws = here.length ? await Worker.find({ _id: { $in: here.map((r) => r.worker_id) } }).select("trade").lean() : [];
+        const tradeOf = new Map(ws.map((w) => [String(w._id), w.trade || "other"]));
+        const trades = {};
+        for (const r of here) { const t = tradeOf.get(String(r.worker_id)) || "other"; trades[t] = (trades[t] || 0) + (r.status === "half_day" ? 0.5 : 1); }
+        const present = here.reduce((a, r) => a + (r.status === "half_day" ? 0.5 : 1), 0);
+
+        // 1 · today on site
+        let now = null;
+        if (cur) {
+            const span = cur.planned_start && cur.planned_end ? daysBetween(cur.planned_start, cur.planned_end) + 1 : null;
+            const day = cur.started_at ? Math.max(1, daysBetween(cur.started_at, Date.now()) + 1) : 1;
+            const onDone = payments.filter((x) => x.phase_key === cur.key && x.status === "scheduled").reduce((a, x) => a + (Number(x.amount) || 0), 0);
+            const tasks = client ? [] : todayOf(cur, cur.steps, req, T, engineer);
+            // other stages running alongside: one line each, their next step
+            const also = live.slice(1).map((s) => ({ key: s.key, name: T(s.name), next: T((s.steps.find((x) => !closed(x)) || {}).name || ""), open: s.steps.filter((x) => !closed(x)).length }));
+            // a failed check item from the last fortnight is today's work too
+            if (!client) {
+                const runs = await SiteCheck.find({ project_id: p._id, status: "done", completed_at: { $gte: new Date(Date.now() - 14 * DAY) }, is_delete: { $ne: 1 } }).select("title items").lean();
+                for (const r of runs) for (const it of (r.items || []).filter((x) => x.result === "fail").slice(0, 2)) tasks.push({ kind: "fix", state: "no", title: T("Fix: {what}", { what: it.label }), detail: T("From the {title} check", { title: r.title }), action: { type: "check", check_id: String(r._id), label: T("Open") } });
+            }
+            now = {
+                key: cur.key, name: T(cur.name), group: T(cur.group || ""),
+                day, of: span, late_days: Math.max(0, cur.planned_end ? daysBetween(cur.planned_end, Date.now()) : 0),
+                steps_done: cur.steps.filter(closed).length, steps_total: cur.steps.length,
+                tasks,
+                on_done: builder || client ? (onDone || null) : null,
+                people: { marked: att.length > 0, present, by_trade: Object.entries(trades).sort((a, b) => b[1] - a[1]).map(([t, n]) => T(tradeLabel(t, n)) + ` ${n}`) },
+                also,
+            };
+        }
+        // 2 · is the next stage ready?
+        let nextView = null;
+        if (next) {
+            const ready = client ? { items: [], open: 0, can_start: next.planned_start || null } : await readinessOf(p, cur, next, req, T, { lang, stock: {}, contacts, payments });
+            nextView = {
+                key: next.key, name: T(next.name), group: T(next.group || ""),
+                can_start: ready.can_start, planned_start: next.planned_start || null,
+                items: ready.items, open: ready.open,
+                startable: !cur && !client,
+            };
+        }
+        // the whole build
+        const done = phases.filter((s) => s.status === "completed").length;
+        const totalW = phases.reduce((a, s) => a + (Number(s.weight) || 5), 0) || 1;
+        const doneW = phases.reduce((a, s) => a + (s.status === "completed" ? Number(s.weight) || 5 : s.status === "in_progress" ? (Number(s.weight) || 5) / 2 : 0), 0);
+        const slip = slipOf(phases);
+        const lastPlanned = [...phases].reverse().find((s) => s.planned_end)?.planned_end || null;
+        const handover = p.expected_end_date || lastPlanned;
+        return ok(res, {
+            role: builder ? "builder" : client ? "client" : "staff",
+            head: {
+                name: p.name, at: cur ? curIdx + 1 : done, total: phases.length,
+                late_days: slip.days, handover: handover || null,
+                likely: handover && slip.days ? new Date(new Date(handover).getTime() + slip.days * DAY) : null,
+            },
+            now, next: nextView,
+            build: { done, now: live.length, coming: phases.length - done - live.length, total: phases.length, progress: Math.round((doneW / totalW) * 100), chain: phases.map((s) => ({ key: s.key, status: s.status })) },
+        });
+    } catch (err) {
+        console.error("stages runway error:", err);
         return fail(res, 500, "Server error");
     }
 };
