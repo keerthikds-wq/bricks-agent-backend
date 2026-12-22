@@ -53,6 +53,9 @@ function makeVastuGround(H) {
             if (!Lr.length || !Rr.length) return false;
             const a = columnSpec(Lr, null), b = columnSpec(Rr, stair ? { wmin: stair.wmin, wmax: stair.wmax } : null);
             const sw = hall ? 8.5 : LOBBY_W, swMax = hall ? 12 : LOBBY_W;
+            // and can the rooms stand one behind another in the depth there is?
+            const Rd = o.D - F, shortest = (list) => list.reduce((acc, m) => acc + (m.fixedD || depthRange(m.type, 16)[0]), 0);
+            if (shortest(Lr) > Rd + 0.01 || shortest(Rr) > Rd + 0.01) return false;
             if (a.min + b.min + sw > o.W + 0.01 || a.max + b.max + swMax < o.W - 0.01 || a.min > a.max + 0.01 || b.min > b.max + 0.01) return false;
             const fmin = (gi) => { const g = groups[gi], t = g.rooms[0].type; return t === "parking" ? 10 : (cellOf(g.rooms[0].name, t).min || 4) + (g.rooms.length > 1 ? 4.5 : 0); };
             const front = [...sl.fL, ...sl.fR].reduce((acc, gi) => acc + fmin(gi), 11 + (isFlat ? 4.5 : 0) + frontFixed);
@@ -65,15 +68,20 @@ function makeVastuGround(H) {
         const cap = { fL: 1, fR: 1, L: 4, R: stairRight ? 3 : 4, Cb: 1 };
         const used = { fL: [], fR: [], L: [], R: [], Cb: [] };
         // a lower bound for a group in a column: its best row there
-        const colBound = (g, col) => Math.min(groupCost(o, g, cellZone(o, col, 1)), groupCost(o, g, cellZone(o, col, 2)));
-        const slotBound = (g, s) => (s === "fL" ? groupCost(o, g, cellZone(o, 0, 0)) : s === "fR" ? groupCost(o, g, cellZone(o, 2, 0)) : s === "Cb" ? groupCost(o, g, cellZone(o, 1, 2)) : colBound(g, s === "L" ? 0 : 2));
+        // each group's cost in each of the nine cells, once
+        const cell = new Map(groups.map((g) => [g, [0, 1, 2].map((c) => [0, 1, 2].map((r) => groupCost(o, g, cellZone(o, c, r))))]));
+        const colBound = (g, col) => Math.min(cell.get(g)[col][1], cell.get(g)[col][2]);
+        const bounds = new Map(groups.map((g) => [g, { fL: cell.get(g)[0][0], fR: cell.get(g)[2][0], Cb: cell.get(g)[1][2], L: colBound(g, 0), R: colBound(g, 2) }]));
+        const slotBound = (g, s) => bounds.get(g)[s];
         const allowed = (g, s) => {
             if (used[s].length >= cap[s]) return false;
             if (s === "fL" || s === "fR") return !!g.front;
             if (s === "Cb") return !!g.cb;
             return !g.frontOnly;
         };
-        const remainingBound = (k) => {
+        const _rem = [];
+        const remainingBound = (k) => (_rem[k] ??= remaining(k));
+        const remaining = (k) => {
             let b = 0;
             for (let j = k; j < order.length; j++) {
                 const g = groups[order[j]];
@@ -122,11 +130,11 @@ function makeVastuGround(H) {
                     if ((!reachesPast(R) && !(stairRight && !R.length)) || !toiletLast(R)) continue;
                     let c = 0;
                     const nL = L.length, nR = R.length + (stairRight ? 1 : 0);
-                    L.forEach((gi, i) => { c += groupCost(o, groups[gi], cellZone(o, 0, rowOf(o, F, i, nL))); });
-                    R.forEach((gi, i) => { c += groupCost(o, groups[gi], cellZone(o, 2, rowOf(o, F, i + (stairRight ? 1 : 0), nR))); });
-                    for (const gi of a.slots.fL) c += groupCost(o, groups[gi], cellZone(o, 0, 0));
-                    for (const gi of a.slots.fR) c += groupCost(o, groups[gi], cellZone(o, 2, 0));
-                    for (const gi of a.slots.Cb) c += groupCost(o, groups[gi], cellZone(o, 1, 2));
+                    L.forEach((gi, i) => { c += cell.get(groups[gi])[0][rowOf(o, F, i, nL)]; });
+                    R.forEach((gi, i) => { c += cell.get(groups[gi])[2][rowOf(o, F, i + (stairRight ? 1 : 0), nR)]; });
+                    for (const gi of a.slots.fL) c += cell.get(groups[gi])[0][0];
+                    for (const gi of a.slots.fR) c += cell.get(groups[gi])[2][0];
+                    for (const gi of a.slots.Cb) c += cell.get(groups[gi])[1][2];
                     // the kitchen beside the dining; the pooja never beside a toilet
                     const near = (col, t1, t2) => col.some((gi, i) => i > 0 && ((groups[gi].type === t1 && groups[col[i - 1]].type === t2) || (groups[gi].type === t2 && groups[col[i - 1]].type === t1)));
                     if (near(L, "pooja", "toilet") || near(R, "pooja", "toilet")) c += 3;
@@ -149,13 +157,13 @@ function makeVastuGround(H) {
         const last = cell.rooms[cell.rooms.length - 1];
         if (last.type !== "store" || asked.some((m) => m.type === "store")) return cell;
         const prev = cell.rooms[cell.rooms.length - 2];
-        if (prev.type === "bathroom" || prev.type === "dress") return cell;   // reached through the room before it
+        if (["bathroom", "dress", "stairs"].includes(prev.type)) return cell;   // reached through the room before it; the stair stays where the floor above has it
         const rooms = [...cell.rooms.slice(0, -2), last, prev];
         return { ...cell, rooms };
     }
 
     /** The centre of the rear block, front → back: a hall (dining) or a lobby, maybe a toilet at its end. */
-    function spineCell(kind, width, depth, end, centreAt) {
+    function spineCell(kind, width, depth, end, centreAt, wcBeside = false) {
         const rooms = [];
         const snapH = (v) => Math.round(v * 2) / 2;
         if (kind === "hall") {
@@ -170,7 +178,9 @@ function makeVastuGround(H) {
             let after = r2(avail - before - dining);
             if (after < 0) { before = r2(Math.max(0, before + after)); after = 0; if (before < 3.5) { dining = r2(avail); before = 0; } }
             // a passage too short to walk is folded into the dining; with a room at the end one is needed
-            if (after > 0 && after < 4) { if (end) { const take = r2(4 - after); if (dining - take < dmin - 0.01) return null; dining = r2(dining - take); after = 4; } else { dining = r2(dining + after); after = 0; } }
+            // (a toilet, at the end or last down a side, always needs it: it never opens onto the dining)
+            const wc = wcBeside || (end && end.type === "toilet");
+            if (after < 4 && (after > 0 || wc)) { if (end || wc) { const take = r2(4 - after); if (dining - take < dmin - 0.01) return null; dining = r2(dining - take); after = 4; } else { dining = r2(dining + after); after = 0; } }
             if (before) rooms.push({ name: "Lobby", type: "passage", depth: before });
             rooms.push({ name: "Dining", type: "dining", depth: r2(dining) });
             if (after > 0.01) rooms.push({ name: "Passage", type: "passage", depth: r2(after) });
@@ -243,7 +253,7 @@ function makeVastuGround(H) {
                     for (const x of spinePositions(W, sw, Lc, Rc)) {
                         const wR = r2(W - x - sw);
                         if (wR < sR.min - 0.01 || (sR.max && wR > sR.max + 0.51)) continue;
-                        const cl = storeNotLast(columnCell(Lrooms, x, Rd), Lrooms), cr = storeNotLast(columnCell(Rrooms, wR, Rd), Rrooms), cs = spineCell(kind, sw, Rd, end, D / 2 - F);
+                        const cl = storeNotLast(columnCell(Lrooms, x, Rd), Lrooms), cr = storeNotLast(columnCell(Rrooms, wR, Rd), Rrooms), cs = spineCell(kind, sw, Rd, end, D / 2 - F, [cl, cr].some((c) => c && c.rooms[c.rooms.length - 1].type === "toilet"));
                         if (!cl || !cr || !cs) continue;
                         const passArea = cs.rooms.filter((m) => m.type === "passage").reduce((acc, m) => acc + m.depth * sw, 0);
                         const passCost = kind === "hall" ? Math.max(0, passArea - 70) * 0.6 : 0;

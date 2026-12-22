@@ -47,7 +47,12 @@ function roomsOf(rows) {
         row.cells.forEach((cell, ci) => {
             let yy = y;
             cell.rooms.forEach((m, k) => {
-                out.push({ id: out.length, name: m.name, type: m.type, x: r2(x), y: r2(yy), w: r2(cell.width), d: r2(m.depth), row: ri, col: ci, stack: k, stackCount: cell.rooms.length });
+                // a band of a column may hold two rooms side by side (split: [{ name, type, width }])
+                let xx = x;
+                for (const p of m.split || [{ name: m.name, type: m.type, width: cell.width }]) {
+                    out.push({ id: out.length, name: p.name, type: p.type, x: r2(xx), y: r2(yy), w: r2(p.width), d: r2(m.depth), row: ri, col: ci, stack: k, stackCount: cell.rooms.length });
+                    xx += p.width;
+                }
                 yy += m.depth;
             });
             x += cell.width;
@@ -79,7 +84,8 @@ function sharedWall(a, b) {
 function outsideWalls(r, W, D) {
     return { left: near(r.x, 0), right: near(r.x + r.w, W), front: near(r.y, 0), back: near(r.y + r.d, D) };
 }
-const touchesOutside = (r, W, D) => Object.values(outsideWalls(r, W, D)).some(Boolean);
+/** party: sides built against a neighbour ("left" / "right") — no window or ventilator there. */
+const touchesOutside = (r, W, D, party = []) => Object.entries(outsideWalls(r, W, D)).some(([side, on]) => on && !party.includes(side));
 
 /** A room's role: a living room called a lounge is the upper floor's hub. */
 const roleOf = (r) => (r.type === "living" && /lounge/i.test(r.name) ? "lounge" : r.type);
@@ -357,12 +363,12 @@ function validateSizes(rooms) {
 }
 
 /** Daylight and air: toilets and kitchens on an outside wall; every bedroom with a window. */
-function validateVentilation(rooms, W, D) {
+function validateVentilation(rooms, W, D, party = []) {
     const out = [];
     for (const r of rooms) {
-        if ((WET.has(r.type) || r.type === "kitchen" || /bedroom/.test(r.type)) && !touchesOutside(r, W, D)) {
+        if ((WET.has(r.type) || r.type === "kitchen" || /bedroom/.test(r.type)) && !touchesOutside(r, W, D, party)) {
             out.push(finding("ventilation", /bedroom/.test(r.type) || r.type === "kitchen" ? "error" : "warning",
-                `${r.name} has no outside wall — ${WET.has(r.type) ? "no ventilator" : "no window"} possible.`, [r.name]));
+                WET.has(r.type) ? `${r.name} has no open outside wall — give it an exhaust fan into a 1' × 1' duct up to the terrace.` : `${r.name} has no outside wall — no window possible.`, [r.name]));
         }
     }
     return out;

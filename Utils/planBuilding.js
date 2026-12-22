@@ -141,13 +141,15 @@ function unitSpec(b, beds, pin) {
  * resolve — and then its findings are shown, never hidden.
  */
 function planBuilding(args) {
-    const { brief, type, floors = 1, facing = "North", fpWidth, fpDepth } = args;
+    const { brief, type, floors = 1, facing = "North", fpWidth, fpDepth, setbacks = null, plotWidth = null } = args;
+    // a side with no gap is a wall shared with the neighbour: no windows on it
+    const partyWall = !setbacks || typeOf(type, brief) === "flat" ? [] : setbacks.oneSide ? "either" : [...(setbacks.left === 0 ? ["left"] : []), ...(setbacks.right === 0 ? ["right"] : [])];
     const kind = typeOf(type, brief);
     const nFloors = kind === "flat" ? 1 : Math.max(kind === "duplex" ? 2 : 1, Math.min(4, Number(floors) || 1));
     const b = P.readBrief(brief, nFloors);
     let fresh = null;
     try {
-        fresh = planLayout({ kind, b, nFloors, W: fpWidth, D: fpDepth, facing });
+        fresh = planLayout({ kind, b, nFloors, W: fpWidth, D: fpDepth, facing, partyWall, frontGap: setbacks ? setbacks.front : undefined, plotWidth });
     } catch (e) {
         console.error("planLayout failed:", e);
     }
@@ -160,20 +162,38 @@ function planBuilding(args) {
     const useFresh = fresh && (!legacy || fresh.errors <= errs(legacyCheck));
     if (useFresh) {
         const W = fresh.W || fpWidth, D = fresh.D || fpDepth;
-        const notes = [...fresh.notes];
+        const notes = [...fresh.notes, ...missingFrom(b, fresh)];
         const vn = vastuNote(fresh.floors, { W, D, facing });
         if (b.vastu && vn) notes.unshift(vn);
+        if (fresh.errors > 0) notes.unshift(TOO_TIGHT);
         if (kind === "flat") notes.push(`"Facing" for a flat is the direction its main door faces; the lobby side is drawn at the bottom.`);
         return {
             type: kind, label: LABELS[kind], floors: fresh.floors, notes: dedupe(notes), brief: b,
-            check: fresh.check, footprint: { width: W, depth: D }, planner: "circulation",
+            check: fresh.check, footprint: { width: W, depth: D }, planner: "circulation", party: fresh.party || [],
         };
     }
     if (!legacy) return null;
     // the same Vastu note as the main planner: where the rooms landed, and the score
     const lvn = b.vastu ? vastuNote(legacy.floors, { W: fpWidth, D: fpDepth, facing }) : null;
     const lnotes = [...(lvn ? [lvn] : []), ...(legacy.notes || []).filter((n) => !/^Vastu: /.test(n) && !(lvn && /^(Ground floor|First floor|Flat): /.test(n) && /(north|south|east|west)/.test(n) && /Kitchen|Master|Pooja/.test(n)))];
-    return { ...legacy, notes: lnotes, check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
+    lnotes.push(...missingFrom(b, { floors: legacy.floors, notes: lnotes }));
+    if (errs(legacyCheck) > 0) lnotes.unshift(TOO_TIGHT);
+    return { ...legacy, notes: dedupe(lnotes), check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
+}
+
+/** Said first when no layout keeps every rule: the drawing is a sketch, and why. */
+const TOO_TIGHT = "This footprint is too tight for what was asked: no layout keeps every rule, so take this only as a sketch. Ask for fewer rooms, add a floor, or check the setbacks. What is wrong is marked ⚠ below.";
+
+/** Anything the brief asked for that is neither drawn nor already explained — never dropped in silence. */
+function missingFrom(b, plan) {
+    const rooms = plan.floors.flatMap((f) => Rules.roomsOf(f.rows));
+    const said = plan.notes.join(" ").toLowerCase();
+    const out = [];
+    if (b.pooja && !rooms.some((r) => r.type === "pooja") && !/pooja/.test(said)) out.push("No separate pooja room on this footprint — a pooja niche in the living instead.");
+    if (b.study && !rooms.some((r) => r.type === "study") && !/study/.test(said)) out.push("No room for a separate study on this footprint — a desk fits in a bedroom.");
+    if (b.utility && !rooms.some((r) => r.type === "utility") && !/utility|wash area/.test(said)) out.push("Utility: a wash area outside the kitchen, in the open space.");
+    if (b.parking && !rooms.some((r) => r.type === "parking") && !/parking/.test(said)) out.push("The covered car bay you asked for did not fit this layout.");
+    return out;
 }
 
 const dedupe = (list) => list.filter((n, i) => n && list.indexOf(n) === i);
@@ -290,7 +310,7 @@ function drawBuilding(planned, { fpWidth, fpDepth, plotWidth, plotDepth, facing,
         const ck = checked && checked.floors[i];
         const d = P.floorPlanSvg({
             rows: fl.rows, fpWidth: W, fpDepth: D, plotWidth, plotDepth, facing, title, floorLabel: fl.label, entrance: fl.entrance,
-            plan: ck ? { rooms: ck.rooms, doors: ck.doors, stair: ck.design, toTerrace: i === planned.floors.length - 1 } : null,
+            plan: ck ? { rooms: ck.rooms, doors: ck.doors, stair: ck.design, toTerrace: i === planned.floors.length - 1, party: planned.party || [] } : null,
         });
         return { label: fl.label, svg: d.svg, rooms: d.rooms, geometry: d.geometry };
     });

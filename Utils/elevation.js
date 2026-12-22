@@ -391,7 +391,12 @@ function jaaliPart(scene, st) {
     const { width: W, depth: D } = scene.footprint;
     const f = facadeFrame("front", W, D), n = scene.floors.length, top = scene.roof.base;
     const y0 = n > 1 ? scene.floors[1].base - SLAB : scene.heights.plinth + 1, y1 = top + PARAPET;
-    const a0 = W * 0.42, a1 = W + T / 2 - 0.2, out = 1.6;
+    const a1 = W + T / 2 - 0.2, out = 1.6;
+    // its inner post stands beside the windows, never in front of one
+    const wins = scene.floors.slice(n > 1 ? 1 : 0).flatMap((F) => facadeWindows(F.walls.front, "front"));
+    const clear = (a) => wins.every((w) => a + 0.05 <= w.a0 || a - 0.35 >= w.a1);
+    let a0 = W * 0.42;
+    for (let d = 0; d <= W * 0.3; d += 0.25) { const at = [a0 - d, a0 + d].find((a) => a > 1 && a < W - 4 && clear(a)); if (at != null) { a0 = at; break; } }
     const F = scene.floors[n > 1 ? 1 : 0];
     F.walls.front.push(f.box(a0, a1, y0, y1, out - 0.12, out, "jaali"));
     for (const a of [a0 - 0.3, a1]) F.walls.front.push(f.box(a, a + 0.3, y0, y1 + 0.3, 0, out + 0.1, "accent"));

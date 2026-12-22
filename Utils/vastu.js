@@ -42,11 +42,23 @@ const dirOf = (b) => DIR8[Math.round(b / 45) % 8];
 const gap = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 const BEAR = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
 
+/** The nine zones of a plot facing each way: [3 across][3 back]. Worked out once per facing (the planner asks millions of times). */
+const _zones = new Map();
+function zonesFor(facing) {
+    let z = _zones.get(facing);
+    if (!z) {
+        const c = compass(facing);
+        z = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === 1 && j === 1 ? "C" : dirOf(c(i - 1, j - 1)))));
+        if (_zones.size > 64) _zones.clear();
+        _zones.set(facing, z);
+    }
+    return z;
+}
+
 /** The zone of the nine a point falls in. */
 function zoneOf(cx, cy, W, D, facing) {
     const i = Math.max(0, Math.min(2, Math.floor((cx / W) * 3))), j = Math.max(0, Math.min(2, Math.floor((cy / D) * 3)));
-    if (i === 1 && j === 1) return "C";
-    return dirOf(compass(facing)(i - 1, j - 1));
+    return zonesFor(facing)[i][j];
 }
 
 /**

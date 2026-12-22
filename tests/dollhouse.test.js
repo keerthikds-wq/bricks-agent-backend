@@ -84,7 +84,8 @@ for (const b of all()) {
             const seen = new Set(s ? [s.join()] : []), q = s ? [s] : [];
             while (q.length) { const [i, k] = q.shift(); for (const [a, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [i + a, k + z]; if (free(...n) && !seen.has(n.join())) { seen.add(n.join()); q.push(n); } } }
             // a common stair's lobby is entered from the road, not from the home beside it
-            const shut = F.rooms.filter((r) => r.type !== "stairs" && !(r.type === "passage" && /stair lobby/i.test(r.name)) && !(() => {
+            // (nor is a covered car bay: it stands open to the road, on the front line)
+            const shut = F.rooms.filter((r) => r.type !== "stairs" && !(r.type === "parking" && r.z < 0.5) && !(r.type === "passage" && /stair lobby/i.test(r.name)) && !(() => {
                 for (let k = Math.floor(r.z / c); k < Math.ceil((r.z + r.d) / c); k++) for (let i = Math.floor(r.x / c); i < Math.ceil((r.x + r.w) / c); i++) if (seen.has(`${i},${k}`)) return true;
                 return false;
             })());

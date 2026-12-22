@@ -424,6 +424,7 @@ exports.progressReport = async (req, res) => {
  */
 const plans = require("../Utils/planDrawing");
 const building = require("../Utils/planBuilding");
+const { planInWorker } = require("../Utils/planWorker");
 const plan3d = require("../Utils/plan3d");
 const { planToWadi } = require("../Utils/planToWadi");
 const { wallQuantities } = require("../Utils/wallQuantities");
@@ -468,6 +469,16 @@ async function plotOf(body, project) {
     return { width: 30, depth: 40, from: "default" };
 }
 
+/** The setbacks to build within: this request's, else the last site plan's (when it was given them). */
+async function setbacksOf(body, project) {
+    const keys = ["front_setback", "rear_setback", "side_setback", "left_setback", "right_setback"];
+    if (keys.some((k) => body[k] != null && body[k] !== "")) return body;
+    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 }).sort({ createdAt: -1 }).select("result.setbacks_ft").lean().catch(() => null);
+    const s = last && last.result && last.result.setbacks_ft;
+    if (!s || s.assumed || s.front == null) return body;
+    return { ...body, front_setback: s.front, rear_setback: s.rear, side_setback: s.side, ...(s.left != null ? { left_setback: s.left } : {}), ...(s.right != null ? { right_setback: s.right } : {}) };
+}
+
 // POST /api/projects/:pid/ai/site-plan   (builder)
 exports.sitePlan = async (req, res) => {
     try {
@@ -486,7 +497,7 @@ exports.sitePlan = async (req, res) => {
         const b = drawn.summary.buildable, sb = drawn.summary.setbacks_ft;
         const notes =
             `Plot ${plans.ftIn(width)} × ${plans.ftIn(depth)}, ${facing}-facing. ` +
-            `Leaving ${plans.ftIn(sb.front)} in front, ${plans.ftIn(sb.rear)} at the back and ${plans.ftIn(sb.side)} on each side, ` +
+            `Leaving ${plans.ftIn(sb.front)} in front, ${plans.ftIn(sb.rear)} at the back and ${sb.left === sb.right ? `${plans.ftIn(sb.left)} on each side` : `${plans.ftIn(sb.left + sb.right)} on one side`}, ` +
             `you can build ${plans.ftIn(b.width_ft)} × ${plans.ftIn(b.depth_ft)} — about ${b.area_sqft.toLocaleString("en-IN")} sq ft per floor. ` +
             `Setbacks differ by city and road width; confirm them with your local authority.`;
 
@@ -541,11 +552,12 @@ exports.floorPlan = async (req, res) => {
             sb = { front: 0, rear: 0, side: 0 };
         } else {
             plot = await plotOf(req.body, project);
-            sb = plans.setbacksFor(req.body);
+            // the setbacks of this request, else the ones in the project's site plan, else typical ones (said below)
+            sb = plans.setbacksFor(await setbacksOf(req.body, project), plot);
             fp = plans.footprint(plot.width, plot.depth, sb);
         }
 
-        let planned = building.planBuilding({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth });
+        let planned = await planInWorker({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth, setbacks: kind === "flat" ? null : sb, plotWidth: plot.width });
         if (!planned) {
             // nothing in the rules fits this footprint: the single-floor planner always answers
             const one = plans.layoutFromBrief({ brief, floors: 1, facing, fpWidth: fp.width, fpDepth: fp.depth });
@@ -556,6 +568,12 @@ exports.floorPlan = async (req, res) => {
         // the planner may build less than the whole buildable area (and says so in the notes)
         if (planned.footprint) fp = { ...fp, width: planned.footprint.width, depth: planned.footprint.depth };
         const checked = planned.check || null;
+        // which side stands against the neighbour, once the planner has chosen
+        const party = planned.party || [];
+        if (sb.oneSide) {
+            const gap = Math.max(sb.left, sb.right), left = party.includes("right") ? gap : 0;
+            sb = { ...sb, left, right: gap - left, side: left };
+        }
         // doors and the stair drawn exactly as the rules checked them
         const drawnFloors = building.drawBuilding(planned, {
             fpWidth: fp.width, fpDepth: fp.depth, plotWidth: plot.width, plotDepth: plot.depth, facing,
@@ -575,7 +593,11 @@ exports.floorPlan = async (req, res) => {
             : plot.from === "area" ? "Plot size estimated from the project area — make a site plan with the exact sizes for a truer layout."
             : plot.from === "default" ? "No plot size yet, so this is drawn on a 30' × 40' plot — make a site plan with your sizes first."
             : "";
-        const notes = [...planned.notes, plotLine, ...checkLines].filter(Boolean).join("\n");
+        const ft = plans.ftIn;
+        const setbackLine = kind === "flat" || !sb.assumed ? ""
+            : sb.oneSide ? `Open space assumed: ${ft(sb.front)} in front, ${ft(sb.rear)} at the back, ${ft(sb.left + sb.right)} on the ${sb.left ? "left" : "right"}; the ${sb.left ? "right" : "left"} wall stands on the boundary, so it has no windows. Towns differ — put your setbacks in the site plan and draw again.`
+                : `Open space assumed: ${ft(sb.front)} in front, ${ft(sb.rear)} at the back, ${ft(sb.left)} on each side. Towns differ — put your setbacks in the site plan and draw again.`;
+        const notes = [...planned.notes, plotLine, setbackLine, ...checkLines].filter(Boolean).join("\n");
 
         // each floor as a finished sheet (Utils/planRender): real walls, furniture, dimension chains, schedule, title block
         const builderName = await User.findById(project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");

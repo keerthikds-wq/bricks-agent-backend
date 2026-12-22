@@ -37,6 +37,11 @@ const { checkBuilding } = require("./planCheck");
 const R = require("./planRules");
 const V = require("./vastu");
 const { makeVastuGround } = require("./planVastu");
+const { makeNarrow, NARROW } = require("./planNarrow");
+const { refine } = require("./planRefine");
+let _nr = null;
+/** Homes for narrow plots (Utils/planNarrow), made once with this file's helpers. */
+const narrow = () => (_nr = _nr || makeNarrow({ fitWidths, makeRow, rearRow, stairBay, cellOf, bathColumn, depthRange, TOILET_D }));
 let _vg = null;
 /** The Vastu-first ground floors (Utils/planVastu), made once with this file's helpers. */
 const vastuGround = (...a) => {
@@ -191,6 +196,10 @@ function bathColumn(depth, back) {
  * Rooms: [{ name, type, fixedD? }]. Depths fitted to their ranges; null if not.
  */
 function columnCell(rooms, width, depth) {
+    // the rooms at their shallowest already run past the column: nothing to try
+    let least = 0;
+    for (const m of rooms) least += m.fixedD || depthRange(m.type, width)[0];
+    if (least > depth + 0.05) return null;
     const fit = (list) => {
         const ds = fitWidths(list.map((m) => {
             if (m.fixedD) return { fixed: m.fixedD };
@@ -298,22 +307,31 @@ function* take(gen, n) { let i = 0; for (const v of gen) { if (i++ >= n) return;
 
 /* ───────────────────────────── scoring ───────────────────────────── */
 
+const PER_MS = 1.6;           // layouts weighed per ms of the usual budget
 /** Score candidates with the checker; keep the best. */
 function best(gen, o, { budgetMs = 2500 } = {}) {
+    // how much to look at is counted in layouts, so the same brief gets the same plan on a slow or
+    // busy server; the clock is only the safety limit (5× the usual time)
+    const most = Math.round(budgetMs * PER_MS);
     let top = null, n = 0, firstOk = -1;
     const t0 = Date.now();
     for (const cand of gen) {
-        if (++n > (o.b.vastu ? 6000 : 2000)) break;
-        if ((n & 15) === 0 && Date.now() - t0 > budgetMs * (top && top.errors === 0 ? 1 : 1.6)) break;
+        if (++n > Math.min(most, o.b.vastu ? 6000 : 2000)) break;
+        if ((n & 15) === 0 && Date.now() - t0 > budgetMs * 5) break;
         // once a layout passes, look a little further for a better one, then stop
         if (firstOk >= 0 && n - firstOk > (o.b.vastu ? 4000 : 300)) break;
         uniqueNames(cand.floors);
-        const check = checkBuilding(cand.floors, { W: o.W, D: o.D, flat: o.kind === "flat", facing: o.b.vastu ? o.facing : null });
-        const errors = check.findings.filter((f) => f.severity === "error").length;
-        const warnings = check.findings.filter((f) => f.severity === "warning").length;
-        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + vastuPenalty(cand.floors, o) + (o.b.vastu ? 600 * vastuBreaches(cand.floors, o) : 0) + (cand.penalty || 0);
+        // one side built against the neighbour, and either will do: the side that leaves more rooms their windows
+        let check = null, errors = 0, warnings = 0, party = [];
+        for (const pt of o.partyWall === "either" ? [["left"], ["right"]] : [o.partyWall || []]) {
+            const ck = checkBuilding(cand.floors, { W: o.W, D: o.D, flat: o.kind === "flat", facing: o.b.vastu ? o.facing : null, party: pt });
+            const e = ck.findings.filter((f) => f.severity === "error").length, w = ck.findings.filter((f) => f.severity === "warning").length;
+            if (!check || e * 1000 + w < errors * 1000 + warnings) { check = ck; errors = e; warnings = w; party = pt; }
+        }
+        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + vastuPenalty(cand.floors, o) + (o.b.vastu ? 600 * vastuBreaches(cand.floors, o) : 0) + (cand.penalty || 0) + shortBay(cand.floors, o);
+        cand.score = score;
         if (o.onCandidate) o.onCandidate(cand, { errors, warnings, score, vastu: vastuPenalty(cand.floors, o), check });
-        if (!top || score < top.score) top = { ...cand, check, score, errors, tried: n };
+        if (!top || score < top.score) top = { ...cand, check, score, errors, party, tried: n };
         if (errors === 0 && firstOk < 0) firstOk = n;
     }
     if (top) top.tried = n;
@@ -324,11 +342,12 @@ function best(gen, o, { budgetMs = 2500 } = {}) {
 function uniqueNames(floors) {
     for (const f of floors) {
         const seen = new Map();
-        f.rows = f.rows.map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, rooms: c.rooms.map((m) => {
+        const once = (m) => {
             const n = (seen.get(m.name) || 0) + 1;
             seen.set(m.name, n);
             return n > 1 ? { ...m, name: `${m.name} ${n}` } : m;
-        }) })) }));
+        };
+        f.rows = f.rows.map((row) => ({ ...row, cells: row.cells.map((c) => ({ ...c, rooms: c.rooms.map((m) => (m.split ? { ...m, split: m.split.map(once) } : once(m))) })) }));
     }
 }
 
@@ -341,17 +360,23 @@ function shapePenalty(floors) {
             if (/bedroom|living|dining|kitchen|study/.test(r.type) && a > 1.6) p += (a - 1.6) * 30;
             if (r.type === "kitchen" && r.w * r.d > 150) p += (r.w * r.d - 150) * 0.5;
             if (r.type === "dining" && r.w * r.d > 170) p += (r.w * r.d - 170) * 0.3;
-            if ((r.type === "bathroom" || r.type === "toilet") && r.w * r.d > 60) p += (r.w * r.d - 60) * 0.5;
+            if ((r.type === "bathroom" || r.type === "toilet") && r.w * r.d > 50) p += (r.w * r.d - 50) * 0.6;
+            if ((r.type === "bathroom" || r.type === "toilet") && a > 2) p += (a - 2) * 25;
             if (r.type === "passage" && !R.isCommon(r) && r.w * r.d > 100) p += (r.w * r.d - 100) * 0.4;
             if (r.type === "living" && /lounge/i.test(r.name) && r.w * r.d < 70) p += (70 - r.w * r.d) * 1.5;
             if (r.type === "living" && !/lounge/i.test(r.name) && r.w * r.d > 380) p += (r.w * r.d - 380) * 0.2;
             if (r.type === "balcony" && r.w * r.d > 120) p += (r.w * r.d - 120) * 0.2;
             if (/bedroom/.test(r.type)) p -= Math.min(140, r.w * r.d) * 0.05;   // bigger bedrooms, gently
+            // a bedroom under its minimum is a last resort, not a trade for a better corner
+            const least = r.type === "master_bedroom" ? 100 : r.type === "bedroom" ? 90 : 0;
+            if (least && r.w * r.d < least - 0.5) p += 150 + (least - r.w * r.d) * 5;
         }
         // the master is the biggest bedroom on its floor
         const rs = R.roomsOf(f.rows);
         const master = rs.find((r) => r.type === "master_bedroom");
-        if (master) for (const r of rs) if (r.type === "bedroom" && r.w * r.d > master.w * master.d + 1) p += 40 + (r.w * r.d - master.w * master.d) * 4;
+        const hasBath = (r) => rs.some((q) => q.type === "bathroom" && R.sharedWall(q, r));
+        if (master && !hasBath(master) && rs.some((r) => r.type === "bedroom" && hasBath(r))) p += 90;
+        if (master) for (const r of rs) if (r.type === "bedroom" && r.w * r.d > master.w * master.d + 1) p += 120 + (r.w * r.d - master.w * master.d) * 4;
     }
     return p;
 }
@@ -394,6 +419,7 @@ function homeGroups(b, beds, { guestOnly = false, unit = false } = {}) {
     }
     if (b.study && !guestOnly && !unit) groups.push([{ name: "Study", type: "study" }]);
     if (b.sitout && !unit) notes.push("Sit-out: in the front setback, before the main door.");
+    if (b.study && guestOnly) groups.push([{ name: "Study", type: "study" }]);
     return { groups, notes };
 }
 
@@ -590,8 +616,9 @@ function* singleFloor(o, beds, isFlat) {
     const { groups: g0, notes } = homeGroups(b, beds);
     const back = poojaAtBack(o);
     const groups = back ? [...g0, POOJA] : g0;
-    const parking = b.parking && !isFlat && W >= 28;
-    for (const F of FRONTS) {
+    const parking = b.parking && !isFlat && W >= 28 && o.frontOpen !== false;
+    // every depth of front row in turn, so a search cut short has weighed each
+    yield* interleave(FRONTS.map((F) => (function* () {
         const front = frontCells({ pooja: b.pooja && !back, parking });
         // a flat always has a balcony, off the living
         if (isFlat) front.push({ ...cellOf("Balcony", "balcony", { min: 4.5, pref: 5, max: 6 }), attached: true });
@@ -599,11 +626,11 @@ function* singleFloor(o, beds, isFlat) {
         for (const g of chain(vf, groundFloors(o, { F, front, groups, stair: null, utility: b.utility }), hubFloors(o, { F, front, groups }))) {
             yield {
                 floors: [{ label: isFlat ? "Flat" : "Ground floor", rows: g.rows, entrance: true }],
-                notes: [...notes, ...g.notes, ...(b.parking && !parking && !isFlat ? ["Car parking: in the front setback — the house is too narrow for a covered bay."] : [])],
+                notes: [...notes, ...g.notes, ...(b.parking && !parking && !isFlat ? [carNote(o)] : [])],
                 penalty: g.penalty,
             };
         }
-    }
+    })()));
 }
 
 /* ───────────────────────────── upper floors ───────────────────────────── */
@@ -732,13 +759,16 @@ function* homeOverTwoWith(o, houseGroundBeds) {
     const upGroups = [];
     if (withMaster) upGroups.push([{ name: "Master bedroom", type: "master_bedroom", bath: true }]);
     for (const n of upNames) upGroups.push([{ name: n, type: "bedroom" }]);
-    const parking = b.parking && W >= 30;
+    const parking = b.parking && W >= 23 && o.frontOpen !== false;
+    if (b.parking && !parking) notes.push(carNote(o));
+
+    const uppers = new Map();
 
     // the stair: across the band (run along the width), or along it (run front to back)
     const stairs = [];
     for (const M of [8.5, 8, 9]) for (const comfy of [true, false]) stairs.push({ depth: M, wmin: stairBay(M, comfy), wmax: stairBay(M, comfy) + 1.5, penalty: comfy ? 0 : 3 });
     for (const across of [7.5, 8]) for (const comfy of [true, false]) stairs.push({ depth: stairBay(across, comfy), wmin: across, wmax: across, penalty: comfy ? 2 : 4 });
-    for (const F of FRONTS) {
+    yield* interleave(FRONTS.map((F) => (function* () {
         for (const stair of stairs) {
             if (stair.wmin + LOBBY_W + MINW.dining > W) continue;
             const back = poojaAtBack(o);
@@ -750,19 +780,31 @@ function* homeOverTwoWith(o, houseGroundBeds) {
                 if (!g.upSpine && ++k > (o.b.vastu ? 20 : 12)) break;
                 const sx = g.stairX ?? r2(g.x + g.lobW);
                 const stairRect = { x: sx, w: r2(W - sx) };
-                for (const upper of take(upperFloors(o, { F, M: stair.depth, stair: stairRect, spine: g.upSpine || { x: g.x, lobW: g.lobW }, groups: upGroups, needToilet: upNames.length > 0 }), o.b.vastu ? 160 : 60)) {
-                    for (const mirror of [false, true]) {
+                // the upper floors that suit this stair: all of them with the first ground floor that
+                // has it, then only the best few (best() leaves each candidate's score on it)
+                const spine = g.upSpine || { x: g.x, lobW: g.lobW };
+                const key = [F, stair.depth, stairRect.x, spine.x, spine.lobW].join();
+                const known = uppers.get(key);
+                const pairs = known
+                    ? known.sort((p, q) => p.score - q.score).slice(0, 10)
+                    : [...take(upperFloors(o, { F, M: stair.depth, stair: stairRect, spine, groups: upGroups, needToilet: upNames.length > 0 }), o.b.vastu ? 160 : 60)].flatMap((upper) => [{ upper, mirror: false }, { upper, mirror: true }]);
+                if (!known) uppers.set(key, pairs);
+                {
+                    for (const pair of pairs) {
+                        const { upper, mirror } = pair;
                         const gr = mirror ? mirrorRows(g.rows) : g.rows;
                         const ur = mirror ? mirrorRows(upper.rows) : upper.rows;
-                        yield {
+                        const cand = {
                             floors: [{ label: "Ground floor", rows: gr, entrance: true }, { label: "First floor", rows: ur, entrance: false }],
                             notes: [...ground.notes, ...g.notes, ...notes], penalty: g.penalty + upper.penalty + stair.penalty + (mirror ? 0.1 : 0),
                         };
+                        yield cand;
+                        if (!known) pair.score = cand.score ?? Infinity;
                     }
                 }
             }
         }
-    }
+    })()));
 }
 
 /**
@@ -802,6 +844,25 @@ function* rentalStack(o, maxBeds) {
     }
 }
 
+/** A small car needs about 15' to stand in: the bay, plus the open space in front its nose may use. */
+const CAR_L = 14.5;
+const carLength = (depth, o) => depth + (o.frontGap ?? 5);
+/** A bay too short for a car is no car bay. */
+function shortBay(floors, o) {
+    const bay = o.b.parking && R.roomsOf(floors[0].rows).find((r) => r.type === "parking");
+    return bay && carLength(bay.d, o) < CAR_L ? 500 + (CAR_L - carLength(bay.d, o)) * 60 : 0;
+}
+
+/**
+ * Where the car goes when there is no covered bay — said only if a car really fits there: a
+ * small car needs about 8' × 15', parked nose-in or along the front.
+ */
+function carNote(o) {
+    const f = o.frontGap ?? 5, w = o.plotWidth || o.W + 6;
+    if (f >= 15 || (f >= 8 && w >= 18)) return `Car parking: in the ${f}' open space in front.`;
+    return `Car parking: no room for a car inside this footprint, and the ${f}' in front only takes two-wheelers — a stilt floor or a deeper front setback would make space.`;
+}
+
 /* ───────────────────────────── the planner ───────────────────────────── */
 
 /**
@@ -809,10 +870,27 @@ function* rentalStack(o, maxBeds) {
  * @returns { floors: [{label, rows, entrance}], notes, check, errors } or null
  */
 function planOnce(o0, budgetMs = 2500) {
-    const o = { ...o0, deadline: Math.min(Date.now() + budgetMs * 1.6, o0.hardDeadline || Infinity) };
+    const o = { ...o0, deadline: Math.min(Date.now() + budgetMs * 5, o0.hardDeadline || Infinity) };
     const { kind, b, W, D } = o;
     const maxBeds = o.maxBeds || (D >= 40 && W >= 28 ? 4 : 3);
     if (kind === "flat") return best(singleFloor(o, Math.min(b.bhk, 3), true), o, { budgetMs });
+    // a narrow plot has its own patterns; the wide ones are still tried where they can fit
+    if (W < NARROW) {
+        const N = narrow();
+        const better = (p, q) => (!p ? q : !q ? p : q.score < p.score ? q : p);
+        const withCar = (r) => { if (r && b.parking && !r.floors.some((f) => R.roomsOf(f.rows).some((x) => x.type === "parking"))) r.notes = [...r.notes, carNote(o)]; return r; };
+        if (o.nFloors === 1 && kind !== "duplex" && kind !== "rental") {
+            const beds = Math.min(b.bhk, 3);
+            const p = best(N.oneFloor(o, beds), o, { budgetMs: budgetMs * 0.5 });
+            const q = W >= 18 ? best(singleFloor(o, beds, false), o, { budgetMs: budgetMs * 0.6 }) : null;
+            const r = better(p, q);
+            return r === p ? withCar(r) : r;
+        }
+        if (kind === "rental" || (kind === "house" && (b.rent || o.unitsAbove))) return withCar(best(N.units(o, o.unitBeds ?? Math.min(b.bhk, 2)), o, { budgetMs }));
+        let top = null;
+        for (const gb of b.bhk >= 3 ? [1, 0] : [0]) top = better(top, best(N.home(o, { groundBeds: gb }), o, { budgetMs: budgetMs * 0.6 }));
+        return withCar(top);
+    }
     if (kind === "house" && o.nFloors === 1) return best(singleFloor(o, Math.min(b.bhk, maxBeds), false), o, { budgetMs });
     if (kind === "duplex") return best(homeOverTwoWith(o, 0), o, { budgetMs });
     if (kind === "house" && (b.bhk > maxBeds || o.homeUp)) {
@@ -838,7 +916,7 @@ function planOnce(o0, budgetMs = 2500) {
 /** Roughly the floor area a brief needs (sq ft, all floors), to tell a big plot from a tight one. */
 function areaNeeded(o) {
     const b = o.b, floors = o.kind === "flat" ? 1 : o.nFloors;
-    let a = 250 + 90 + 100 + 35 + 60 + b.bhk * 130 + 45 + (b.pooja ? 30 : 0) + (b.study ? 80 : 0);
+    let a = 250 + 90 + 100 + 35 + 60 + b.bhk * 130 + 45 + (b.pooja ? 30 : 0) + (b.study ? 80 : 0) + (b.parking ? 115 : 0);
     if (floors > 1) a += (o.kind === "rental" || (o.kind === "house" && !o.homeUp) ? (floors - 1) * (a - 60) : 0) + floors * 95 + 90 + 40;
     return a;
 }
@@ -846,44 +924,125 @@ function areaNeeded(o) {
 function* relaxations(o) {
     const roomy = (o.W * o.D * (o.kind === "flat" ? 1 : o.nFloors)) / areaNeeded(o) > 1.45;
     if (!roomy) yield { o, notes: [] };
-    for (const [dw, dd] of [[0, 6], [0, 12], [6, 0], [6, 6], [6, 12]]) {
+    // a plot much bigger than the brief: a compact house near the size it needs, the rest left open.
+    // Nearest to a comfortable size first, so a 50 × 80 site gets a proper house, not a stretched one.
+    const steps = [];
+    if (roomy) {
+        const ideal = (areaNeeded(o) * 1.55) / (o.kind === "flat" ? 1 : o.nFloors);
+        for (const dw of [0, 6, 10, 16, 22]) for (const dd of [0, 6, 12, 18, 24, 30, 36]) {
+            const W = o.W - dw, D = o.D - dd;
+            if ((!dw && !dd) || (dd && D < 34) || (dw && W < 26) || W * D < ideal * 0.82) continue;
+            steps.push([dw, dd, Math.abs(Math.log((W * D) / ideal)) + Math.abs(W / D - 0.78) * 0.6 + (dw + dd) * 0.004]);
+        }
+        steps.sort((p, q) => p[2] - q[2]);
+    }
+    for (const [dw, dd] of steps.slice(0, 5)) {
         const W = o.W - dw, D = o.D - dd;
-        if ((dd && D < 34) || (dw && W < 26)) continue;
-        if (!roomy) break;
         yield { o: { ...o, W, D, shrunk: true }, notes: [`Built ${W}' × ${D}' of the ${o.W}' × ${o.D}' buildable area — the brief doesn't need it all; ${dd ? `the back ${dd}' stays open (a yard / utility court)` : ""}${dd && dw ? " and " : ""}${dw ? `a ${dw}' side strip stays open (a drive / side passage)` : ""}.`] };
     }
     if (roomy) yield { o, notes: [] };
+    // what gives way first: the study, then the car bay, then the utility; the pooja room last
     let b = { ...o.b };
     const notes = [];
-    if (b.pooja) { b = { ...b, pooja: false }; notes.push("No room for a separate pooja room on this footprint — a pooja niche in the living or dining instead."); yield { o: { ...o, b }, notes: notes.slice() }; }
-    if (b.parking) { b = { ...b, parking: false }; notes.push("Car parking: in the front setback."); yield { o: { ...o, b }, notes: notes.slice() }; }
-    if (b.study) { b = { ...b, study: false }; notes.push("No room for a separate study — add a desk in a bedroom."); yield { o: { ...o, b }, notes: notes.slice() }; }
-    if (b.utility) { b = { ...b, utility: false }; notes.push("Utility: a wash area outside the kitchen door, in the back setback."); yield { o: { ...o, b }, notes: notes.slice() }; }
-    const rental = o.kind === "rental" || (o.kind === "house" && o.nFloors > 1 && o.b.bhk <= (o.D >= 40 && o.W >= 28 ? 4 : 3));
+    const extras = [
+        ["study", "No room for a separate study — add a desk in a bedroom."],
+        ["parking", carNote(o)],
+        ["utility", "Utility: a wash area outside the kitchen door, in the back setback."],
+        ["pooja", "No room for a separate pooja room on this footprint — a pooja niche in the living or dining instead."],
+    ];
+    const gave = [];
+    for (const [k, note] of extras) {
+        if (!b[k]) continue;
+        b = { ...b, [k]: false };
+        notes.push(note);
+        gave.push(k);
+        yield { o: { ...o, b }, notes: notes.slice(), gave: gave.slice() };
+    }
+    const thin = o.W < NARROW;
+    const rental = o.kind === "rental" || (o.kind === "house" && o.nFloors > 1 && (thin ? !!(o.b.rent || o.unitsAbove) : o.b.bhk <= (o.D >= 40 && o.W >= 28 ? 4 : 3)));
+    if (thin && rental) {
+        if (Math.min(b.bhk, 2) > 1) yield { less: true, o: { ...o, b, unitBeds: 1 }, notes: [...notes, "Each floor is drawn as a 1 BHK home — a 2 BHK on every floor needs a wider plot."] };
+        yield { less: true, o: { ...o, b, unitBeds: 0 }, notes: notes.slice() };
+        return;
+    }
     if (rental && (o.kind === "house" || b.bhk > 1)) {
-        yield { o: { ...o, b, unitBeds: 1 }, notes: [...notes, "Each rental floor is drawn as a 1 BHK unit — a 2 BHK unit per floor needs a bigger plot."] };
+        yield { less: true, o: { ...o, b, unitBeds: 1 }, notes: [...notes, "Each rental floor is drawn as a 1 BHK unit — a 2 BHK unit per floor needs a bigger plot."] };
     }
     const asked = o.b.bhk;
     for (let bhk = asked - 1; bhk >= Math.max(1, asked - 3); bhk--) {
-        yield { o: { ...o, b: { ...b, bhk }, unitBeds: rental ? 1 : undefined }, notes: [...notes, `Only ${bhk} bedroom${bhk > 1 ? "s" : ""} fit on this footprint (you asked for ${asked}) — a bigger plot or another floor would take the rest.`] };
+        const fewer = `Only ${bhk} bedroom${bhk > 1 ? "s" : ""} fit${bhk > 1 ? "" : "s"} on this footprint (you asked for ${asked}) — a bigger plot or another floor would take the rest.`;
+        // with a bedroom less, the pooja (and the car bay) may fit after all
+        if (o.b.pooja || o.b.parking) {
+            const c = { ...b, bhk, pooja: o.b.pooja, parking: o.b.parking };
+            const kept = notes.filter((n) => !/pooja/i.test(n) && !(o.b.parking && /^Car parking/.test(n)));
+            yield { less: true, o: { ...o, b: c, unitBeds: rental ? 1 : undefined }, notes: [...kept, fewer] };
+            if (o.b.pooja && o.b.parking) yield { less: true, o: { ...o, b: { ...c, parking: false }, unitBeds: rental ? 1 : undefined }, notes: [...kept, carNote(o), fewer] };
+        }
+        yield { less: true, o: { ...o, b: { ...b, bhk }, unitBeds: rental ? 1 : undefined }, notes: [...notes, fewer] };
     }
 }
+
+/** The winning layout with its stretched rooms tidied (Utils/planRefine), re-checked as a whole. */
+function finish(r, o) {
+    const run = (floors) => { uniqueNames(floors); return checkBuilding(floors, { W: o.W, D: o.D, flat: o.kind === "flat", facing: o.b.vastu ? o.facing : null, party: r.party || [] }); };
+    const count = (ck, sev) => ck.findings.filter((f) => f.severity === sev).length;
+    try {
+        const out = refine(r.floors, (floors) => { const ck = run(floors); return { errors: count(ck, "error"), warnings: count(ck, "warning"), breaches: o.b.vastu ? vastuBreaches(floors, o) : 0 }; });
+        if (out.changed) { const check = run(out.floors); return { ...r, floors: out.floors, check, errors: count(check, "error") }; }
+    } catch (e) { console.error("planRefine (kept the plan as it was):", e.message); }
+    return r;
+}
+
+/** How long to keep looking for a plan without a key room in a wrong corner, once a sound one is found. */
+const VASTU_MS = 8000;
+/** What going without an extra counts for, against a key Vastu rule broken (600 each, see best()). */
+const GIVE_UP = { study: 200, parking: 350, utility: 100 };
+const VASTU_LEFT_OUT = {
+    study: "Study: left out — with it, a key room lands in a wrong Vastu corner. A desk fits in a bedroom. Say \"no vastu\" to have it drawn.",
+    parking: "Car parking: a covered bay fits only by putting a key room in a wrong Vastu corner, so it is left out. Say \"no vastu\" to have it drawn.",
+    utility: "Utility: a wash area outside the kitchen door instead — inside, it pushes a key room into a wrong Vastu corner.",
+};
 
 /**
  * @param o { kind: house|duplex|rental|flat, b (readBrief), nFloors, W, D, facing }
  * @returns { floors: [{label, rows, entrance}], notes, check, errors } or null
  */
-function planLayout(o0, { budgetMs = 7000 } = {}) {
+function planLayout(o0, { maxMs = 30000, onStep = null } = {}) {
     const t0 = Date.now();
     const maxBeds = o0.D >= 40 && o0.W >= 28 ? 4 : 3;
-    const o = { ...o0, maxBeds, homeUp: o0.kind === "house" && o0.nFloors > 1 && o0.b.bhk > maxBeds, hardDeadline: t0 + budgetMs };
-    let fallback = null;
+    const o = { ...o0, maxBeds, unitsAbove: false, homeUp: o0.kind === "house" && o0.nFloors > 1 && o0.b.bhk > maxBeds, hardDeadline: t0 + maxMs };
+    let fallback = null, sound = null;
     for (const t of relaxations(o)) {
-        const r = planOnce(t.o);
+        // a sound plan that puts a key room in a wrong corner: see whether another size, or going
+        // without the study / car bay / utility, does better — but never drop a bedroom or the pooja for it
+        if (sound && (t.less || (t.gave || []).includes("pooja") || Date.now() - t0 > VASTU_MS)) break;
+        // a version that can't fit by area gets a short look, so the time goes to the ones that can
+        const tight = (t.o.W * t.o.D * (t.o.kind === "flat" ? 1 : t.o.nFloors)) / areaNeeded(t.o) < 1;
+        const s0 = Date.now();
+        const r = planOnce(t.o, tight ? 1200 : 2500);
+        if (onStep) onStep(`${Date.now() - s0} ms · ${t.o.W}×${t.o.D} · ${t.o.b.bhk} BHK${["study", "parking", "utility", "pooja"].filter((k) => t.o.b[k]).map((k) => ` +${k}`).join("")}${tight ? " (tight)" : ""} → ${r ? `${r.errors} errors, ${r.tried} tried, score ${Math.round(r.score)}` : "nothing"}`);
         if (r) { r.notes = [...t.notes, ...(r.notes || [])]; r.W = t.o.W; r.D = t.o.D; }
-        if (r && r.errors === 0) return r;
-        if (r && (!fallback || r.score < fallback.score)) fallback = r;
-        if (Date.now() - t0 > budgetMs) break;
+        const bay = r && R.roomsOf(r.floors[0].rows).find((x) => x.type === "parking");
+        if (bay && carLength(bay.d, t.o) < CAR_L) continue;      // a car would not fit: the next version goes without
+        if (bay && bay.d < CAR_L) r.notes.push(`Car bay: ${bay.d}' under cover and the car's nose in the open space in front — keep that space clear.`);
+        if (r && r.errors === 0) {
+            const wrong = o.b.vastu ? vastuBreaches(r.floors, t.o) : 0;
+            const total = r.score + (t.gave || []).reduce((acc, k) => acc + (GIVE_UP[k] || 0), 0);
+            if (!sound || total < sound.total) sound = { r, o: t.o, total, wrong, gave: t.gave || [], over: sound };
+            if (!wrong) break;
+        } else if (r && (!fallback || r.score < fallback.score)) fallback = r;
+        // nothing sound yet: keep looking (up to maxMs) — never hand over a plan with broken
+        // rules because the machine was busy
+        if (Date.now() - t0 > maxMs) break;
+    }
+    if (sound) {
+        // left out for the compass, not for want of room: say so
+        const first = (function root(x) { return x.over ? root(x.over) : x; })(sound);
+        for (const k of sound.gave.filter((g) => !first.gave.includes(g))) {
+            const at = sound.r.notes.findIndex((n) => (k === "parking" ? /^Car parking: no room/ : k === "study" ? /separate study/ : /^Utility:/).test(n));
+            if (at >= 0) sound.r.notes[at] = VASTU_LEFT_OUT[k];
+        }
+        return finish(sound.r, sound.o);
     }
     return fallback;
 }

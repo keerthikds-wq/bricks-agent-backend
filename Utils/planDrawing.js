@@ -125,19 +125,36 @@ function footer(width, y, lines) {
 
 const pxPerFt = (w, l, maxW = 820, maxH = 760) => Math.max(4, Math.min(maxW / w, maxH / l, 30));
 
-function setbacksFor(input = {}) {
-    const n = (v, d) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 40 ? Number(v) : d);
+/**
+ * The open space left round the building: what the builder gave, else typical values.
+ * On a small site (up to about 100 sq m) towns ask for less, and a site under 24' wide is
+ * usually built against the neighbour on one side with a passage on the other. Rules differ
+ * by town — these are assumptions, and whoever uses them says so (`assumed`).
+ *
+ * `side` is the gap on the left (where the building starts); `left` and `right` are both
+ * gaps; `oneSide` means one side is 0 and the planner may choose which.
+ */
+function setbacksFor(input = {}, plot = null) {
+    const given = (v) => v !== "" && v != null && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 40;
+    const n = (v, d) => (given(v) ? Number(v) : d);
+    const pw = Number(plot && plot.width) || Number(input.plot_width) || 0, pd = Number(plot && plot.depth) || Number(input.plot_length) || 0;
+    const small = pw > 0 && pd > 0 && pw * pd <= 1100;
+    const def = small ? { front: pd < 36 ? 3.5 : 5, rear: 3 } : DEFAULT_SETBACKS;
+    const both = given(input.side_setback) || given(input.left_setback) || given(input.right_setback);
+    const oneSide = !both && small && pw < 24;
+    const left = oneSide ? 0 : n(input.left_setback, n(input.side_setback, DEFAULT_SETBACKS.side));
+    const right = oneSide ? DEFAULT_SETBACKS.side : n(input.right_setback, n(input.side_setback, DEFAULT_SETBACKS.side));
     return {
-        front: n(input.front_setback, DEFAULT_SETBACKS.front),
-        rear:  n(input.rear_setback,  DEFAULT_SETBACKS.rear),
-        side:  n(input.side_setback,  DEFAULT_SETBACKS.side),
+        front: n(input.front_setback, def.front), rear: n(input.rear_setback, def.rear), side: left, left, right,
+        ...(oneSide ? { oneSide: true } : {}),
+        ...(![input.front_setback, input.rear_setback].every(given) || !both ? { assumed: true } : {}),
     };
 }
 
 /** The buildable footprint left after setbacks (never below a 10×10 core). */
 function footprint(plotW, plotL, sb) {
     return {
-        width: Math.max(10, plotW - 2 * sb.side),
+        width: Math.max(10, plotW - (sb.left ?? sb.side) - (sb.right ?? sb.side)),
         depth: Math.max(10, plotL - sb.front - sb.rear),
     };
 }
@@ -146,7 +163,7 @@ function footprint(plotW, plotL, sb) {
 
 function sitePlanSvg({ plotWidth, plotDepth, facing = "North", road = "", title = "Site plan", place = "", setbacks }) {
     const W = Number(plotWidth), L = Number(plotDepth);
-    const sb = setbacksFor(setbacks);
+    const sb = setbacksFor(setbacks, { width: W, depth: L });
     const fp = footprint(W, L, sb);
     const s  = pxPerFt(W, L);
 
@@ -178,10 +195,8 @@ function sitePlanSvg({ plotWidth, plotDepth, facing = "North", road = "", title 
     const lab = (x, y, t, rot) => `<text x="${x}" y="${y}" font-family="${FONT}" font-size="11.5" fill="${ACCENT}" text-anchor="middle"${rot ? ` transform="rotate(-90 ${x} ${y})"` : ""}>${esc(t)}</text>`;
     if (sb.front * s >= 14) parts.push(lab(cx, top + pl - (sb.front * s) / 2 + 4, `${ftIn(sb.front)} front setback`));
     if (sb.rear * s >= 14)  parts.push(lab(cx, top + (sb.rear * s) / 2 + 4, `${ftIn(sb.rear)} rear setback`));
-    if (sb.side * s >= 14) {
-        parts.push(lab(left + (sb.side * s) / 2 + 4, cy, `${ftIn(sb.side)} side`, true));
-        parts.push(lab(left + pw - (sb.side * s) / 2 + 4, cy, `${ftIn(sb.side)} side`, true));
-    }
+    if (sb.left * s >= 14) parts.push(lab(left + (sb.left * s) / 2 + 4, cy, `${ftIn(sb.left)} side`, true));
+    if (sb.right * s >= 14) parts.push(lab(left + pw - (sb.right * s) / 2 + 4, cy, `${ftIn(sb.right)} side`, true));
 
     // gate on the road side, centred
     const gate = Math.min(10, W * 0.4) * s;
@@ -409,11 +424,17 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             let yb = y + h;
             cell.rooms.forEach((m, k) => {
                 const rh = m.depth * s;
-                const r = { ...m, width: cell.width, x, y: yb - rh, w, h: rh, row: ri, cell: c,
-                    stackIndex: k, stackCount: cell.rooms.length };
+                // a band may hold two rooms side by side
+                const parts2 = m.split || [{ name: m.name, type: m.type, width: cell.width }];
+                let px = x;
+                parts2.forEach((p, pi) => {
+                    const r = { ...m, split: undefined, name: p.name, type: p.type, width: p.width, x: px, y: yb - rh, w: p.width * s, h: rh, row: ri, cell: c,
+                        stackIndex: k, stackCount: cell.rooms.length, part: pi, firstPart: pi === 0, lastPart: pi === parts2.length - 1 };
+                    px += p.width * s;
+                    c.rooms.push(r);
+                    rooms.push(r);
+                });
                 yb -= rh;
-                c.rooms.push(r);
-                rooms.push(r);
             });
             cells.push(c);
             x += w;
@@ -453,8 +474,9 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
     for (const c of cells) {
         if (c.row < lastRow) parts.push(`<line x1="${c.x}" y1="${c.y}" x2="${c.x + c.w}" y2="${c.y}" stroke="${INK}" stroke-width="${IW}"/>`);
         if (!c.last) parts.push(`<line x1="${c.x + c.w}" y1="${c.y}" x2="${c.x + c.w}" y2="${c.y + c.h}" stroke="${INK}" stroke-width="${IW}"/>`);
-        for (const r of c.rooms.slice(1)) {
-            parts.push(`<line x1="${c.x}" y1="${r.y + r.h}" x2="${c.x + c.w}" y2="${r.y + r.h}" stroke="${INK}" stroke-width="${IW}"/>`);
+        for (const r of c.rooms) {
+            if (r.stackIndex > 0 && r.firstPart) parts.push(`<line x1="${c.x}" y1="${r.y + r.h}" x2="${c.x + c.w}" y2="${r.y + r.h}" stroke="${INK}" stroke-width="${IW}"/>`);
+            if (!r.lastPart) parts.push(`<line x1="${r.x + r.w}" y1="${r.y}" x2="${r.x + r.w}" y2="${r.y + r.h}" stroke="${INK}" stroke-width="${IW}"/>`);
         }
     }
     parts.push(`<rect x="${left}" y="${top}" width="${bw}" height="${bl}" fill="none" stroke="${INK}" stroke-width="${WALL}"/>`);
@@ -483,6 +505,7 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
 <line x1="${edgeX}" y1="${y0 + dw}" x2="${ex}" y2="${y0 + dw}" stroke="${INK}" stroke-width="1.6"/>
 <path d="M ${edgeX} ${y0} A ${dw} ${dw} 0 0 ${dir > 0 ? 1 : 0} ${ex} ${y0 + dw}" fill="none" stroke="${MUTED}" stroke-width="1" stroke-dasharray="3 3"/>` };
     };
+    const party = (plan && plan.party) || [];   // sides built against a neighbour
     const wins = [];   // window openings, for the 3D views
     const winH = (cx, y, len) => (wins.push({ o: "h", at: y, a: cx - len / 2, b: cx + len / 2 }), `<rect x="${cx - len / 2}" y="${y - WALL / 2 - 0.5}" width="${len}" height="${WALL + 1}" fill="#FFFFFF"/>
 <line x1="${cx - len / 2}" y1="${y - WALL / 4}" x2="${cx + len / 2}" y2="${y - WALL / 4}" stroke="${INK}" stroke-width="1"/>
@@ -612,8 +635,9 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
 
         if (r.type === "stairs" || r.type === "passage") continue;
         const winLen = (avail) => Math.min((wet ? 2 : 4) * s, avail * 0.4);
-        if (r.cell.first) parts.push(winV(left, r.y + r.h / 2, winLen(r.h)));
-        if (r.cell.last)  parts.push(winV(left + bw, r.y + r.h / 2, winLen(r.h)));
+        // never a window in a wall shared with the neighbour
+        if (r.cell.first && r.firstPart && !party.includes("left")) parts.push(winV(left, r.y + r.h / 2, winLen(r.h)));
+        if (r.cell.last && r.lastPart && !party.includes("right"))  parts.push(winV(left + bw, r.y + r.h / 2, winLen(r.h)));
         if (r.row === lastRow && top_) parts.push(winH(r.x + r.w / 2, top, winLen(r.w)));
         if (r.row === 0 && r.stackIndex === 0 && r !== entry) parts.push(winH(r.x + r.w * 0.62, top + bl, Math.min(4 * s, r.w * 0.35)));
     }
@@ -686,6 +710,7 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             // the designed staircase, for drawing it in any style (Utils/planRender)
             stair: plan && plan.stair && plan.stair.walk ? { walk: plan.stair.walk, report: plan.stair.report || null, toTerrace: !!plan.toTerrace } : null,
             facing,
+            ...(party.length ? { party } : {}),
         };
     }
 }
@@ -784,6 +809,7 @@ function readBrief(brief, floors) {
         pooja: has(/pooja|puja|prayer|mandir/, "(pooja|puja)"),
         parking: has(/parking|car\b|garage/, "(parking|car)"),
         study: has(/study|office|work from home|wfh/, "study"),
+        rent: /\b(rent|rental|tenants?|let out|to let|units? per floor|portions?)\b/.test(t),
         utility: has(/utility|wash(ing)? area|washing/, "utility"),
         sitout: has(/sit\s*-?out|verandah|veranda|porch/, "sit"),
         stairs: floors > 1 || /stair|duplex|g\s*\+\s*[1-3]|first floor/.test(t),

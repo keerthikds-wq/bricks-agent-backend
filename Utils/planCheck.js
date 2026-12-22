@@ -15,9 +15,9 @@ const FLOOR_H = 10, SLAB = 0.5, PLINTH = 2;
 
 /**
  * @param floors  [{ label, rows }]  ground first — the planner's rows
- * @param opts    { W, D, flat }
+ * @param opts    { W, D, flat, party: ["left"|"right"] sides built against a neighbour }
  */
-function checkBuilding(floors, { W, D, flat = false, facing = null } = {}) {
+function checkBuilding(floors, { W, D, flat = false, facing = null, party = [] } = {}) {
     const findings = [];
     const out = [];
     const roomsByFloor = floors.map((f) => R.roomsOf(f.rows));
@@ -45,7 +45,7 @@ function checkBuilding(floors, { W, D, flat = false, facing = null } = {}) {
         here.push(...R.validateAccess(rooms, doors, { start }).map(tag));
         here.push(...R.validateDoors(rooms, doors).map(tag));
         here.push(...R.validateSizes(rooms).map(tag));
-        here.push(...R.validateVentilation(rooms, W, D).map(tag));
+        here.push(...R.validateVentilation(rooms, W, D, party).map(tag));
         for (const n of unplaced) if (!here.some((f) => f.rooms.includes(n))) here.push(tag({ rule: "access", severity: "error", message: `${n} could not get a door off a hall, lobby or lounge.`, rooms: [n] }));
         findings.push(...here);
         out.push({ label, rooms, doors, stair: designs[i] ? designs[i].report : null, design: designs[i] || null, findings: here });
