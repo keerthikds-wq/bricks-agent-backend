@@ -73,6 +73,7 @@ router.use('/builder',          require("./builder"));
 router.use('/boq',              require("./boq"));
 router.use('/builder-book',     require("./builder_book"));
 router.use('/today',            require("./today"));
+router.use('/usage',            require("./usage"));
 router.use('/prices',           require("./prices"));
 router.use('/weather',          require("./weather"));
 router.use('/rfq',              require("./rfq"));

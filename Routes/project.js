@@ -218,6 +218,22 @@ router.get ("/:pid/attendance/summary", Auth, projectAccess("builder"), attendan
 router.get("/:pid/invoice", Auth, projectAccess("builder", "client"),
                                   requireCapability("can_view_finance"), cashflow.projectInvoice);
 
+/* ── Close today: the one place a site's day is recorded (Controller/day_close) ── */
+const dayClose = require("../Controller/day_close");
+router.get ("/:pid/day/start", Auth, projectAccess("builder", "field_staff"),
+                                     requireCapability("can_log_progress"), dayClose.start);
+router.post("/:pid/day/close", Auth, projectAccess("builder", "field_staff"),
+                                     requireCapability("can_log_progress"), dayClose.close);
+
+/* ── Day links: site staff report the day without the app (Controller/day_link) ── */
+const dayLink = require("../Controller/day_link");
+router.post  ("/:pid/day-links",                 Auth, projectAccess("builder"), dayLink.create);
+router.get   ("/:pid/day-links",                 Auth, projectAccess("builder"), dayLink.list);
+router.delete("/:pid/day-links/:lid",            Auth, projectAccess("builder"), dayLink.revoke);
+router.get   ("/:pid/day-drafts",                Auth, projectAccess("builder"), dayLink.drafts);
+router.post  ("/:pid/day-drafts/:did/approve",   Auth, projectAccess("builder"), dayLink.approve);
+router.post  ("/:pid/day-drafts/:did/reject",    Auth, projectAccess("builder"), dayLink.reject);
+
 /* ── Daily logs ───────────────────────────────────────────────────────── */
 router.get ("/:pid/daily-logs", Auth, projectAccess("any"), collab.listDailyLogs);
 router.post("/:pid/daily-logs", Auth, projectAccess("builder", "field_staff"),

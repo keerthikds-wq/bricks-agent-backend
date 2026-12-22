@@ -22,7 +22,8 @@ const projectNotificationSchema = new Schema(
         kind: {
             type: String,
             enum: ["info", "progress", "milestone", "payment", "approval",
-                   "document", "rfq", "invite", "ai", "success", "warning"],
+                   "document", "rfq", "invite", "ai", "success", "warning",
+                   "share_opened", "day_report"],
             default: "info",
             index: true,
         },

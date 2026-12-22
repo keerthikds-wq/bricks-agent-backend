@@ -122,6 +122,45 @@ async function weatherRun({ now = Date.now(), force = false } = {}) {
     return { sent: official + daily, official, daily, sites: sites.length };
 }
 
+/**
+ * The evening nudge: at 6 pm (IST), a builder with active sites that have no report for
+ * today — no daily log, no staff report waiting — gets one push naming them, so the day
+ * is recorded while it's fresh. At most one a day per builder; quiet when every site is
+ * done. Opening it lands on the home, where each site shows "Close today".
+ */
+async function eveningRun({ now = Date.now(), force = false } = {}) {
+    if (String(process.env.TODAY_PUSH || "").toLowerCase() === "off") return { sent: 0, skipped: "off" };
+    const istHour = new Date(now + 5.5 * 3600e3).getUTCHours();
+    if (!force && (istHour < 18 || istHour >= 21)) return { sent: 0, skipped: "not evening" };
+    const DailyLog = require("../Model/DailyLog");
+    const DayDraft = require("../Model/DayDraft");
+    const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const since = istMidnight(now);
+    const route = `/today?evening=${today}`;
+    const sites = await Project.find({ is_delete: 0, status: "active" }).select("name builder_id").lean();
+    const ids = sites.map((p) => p._id);
+    const logged = new Set((await DailyLog.find({ project_id: { $in: ids }, is_delete: 0, log_date: { $gte: new Date(since.getTime() - 5.5 * 3600e3), $lt: new Date(since.getTime() + 864e5) } }).distinct("project_id")).map(String));
+    const waiting = new Set((await DayDraft.find({ project_id: { $in: ids }, status: "pending", date: today }).distinct("project_id")).map(String));
+    const missing = new Map();
+    for (const p of sites) {
+        if (!p.builder_id || logged.has(String(p._id)) || waiting.has(String(p._id))) continue;
+        const k = String(p.builder_id);
+        missing.set(k, [...(missing.get(k) || []), p]);
+    }
+    const langs = await languagesOf([...missing.keys()]);
+    let sent = 0;
+    for (const [b, list] of missing) {
+        if (await ProjectNotification.exists({ user_id: b, route })) continue;
+        const lang = langs.get(b) || "en";
+        const title = list.length === 1
+            ? tr(lang, "No report yet for {site} today", { site: list[0].name })
+            : tr(lang, "{n} sites have no report today", { n: list.length });
+        await notifyUsers([b], { projectId: list[0]._id, title, body: tr(lang, "Close today while it's fresh — or send your supervisor the day link."), kind: "info", route });
+        sent++;
+    }
+    return { sent, builders: missing.size };
+}
+
 let timer = null;
 /** Look every 15 minutes; morningRun itself decides whether it's time and who's done. */
 function start() {
@@ -129,10 +168,11 @@ function start() {
     const tick = () => {
         morningRun().catch((e) => console.error("today push tick:", e.message));
         weatherRun().catch((e) => console.error("weather push tick:", e.message));
+        eveningRun().catch((e) => console.error("evening push tick:", e.message));
     };
     timer = setInterval(tick, 15 * 60 * 1000);
     if (timer.unref) timer.unref();
     setTimeout(tick, 60 * 1000).unref?.();
 }
 
-module.exports = { morningRun, weatherRun, start, ROUTE };
+module.exports = { morningRun, weatherRun, eveningRun, start, ROUTE };

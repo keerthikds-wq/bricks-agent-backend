@@ -15,6 +15,8 @@
 const mongoose = require("mongoose");
 const Project = require("../Model/Project");
 const ProjectPayment = require("../Model/ProjectPayment");
+const DayDraft = require("../Model/DayDraft");
+const DailyLog = require("../Model/DailyLog");
 const { healthFor } = require("../Controller/intelligence");
 const { buildForecast } = require("../Controller/forecast");
 const { profitForSites, lakh } = require("./profit");
@@ -32,12 +34,12 @@ const PER_SITE = 2;
 const WEIGHT = {
     overdue: 90, raise: 86, loss: 84, short: 80, slip: 68, approvals: 64,
     schedule: 56, budget: 52, wages: 46, quiet: 34, lever: 30,
-    weather: 82, price: 42,
+    weather: 82, price: 42, day_report: 88, no_report: 62,
 };
 const TONE = {
     overdue: "bad", raise: "money", loss: "bad", short: "bad", slip: "warn", approvals: "warn",
     schedule: "warn", budget: "warn", wages: "warn", quiet: "info", lever: "good",
-    weather: "bad", price: "warn",
+    weather: "bad", price: "warn", day_report: "warn", no_report: "info",
 };
 
 // "7 Dec", the month in the language
@@ -113,7 +115,7 @@ async function todayFor(builderId, { now = Date.now(), lang = "en" } = {}) {
         .select("name budget status progress phases start_date area_sqft built_up_sqft floors builder_id client_name pincode location address").lean();
     const midnight = istMidnight(now);
     const dayIndex = Math.floor((midnight.getTime() + 5.5 * 3600e3) / DAY);
-    if (!projects.length) return { as_of: new Date(now).toISOString(), sites: [], items: [], more: 0, pulse: null, facts: [] };
+    if (!projects.length) return { as_of: new Date(now).toISOString(), sites: [], items: [], close_today: [], more: 0, pulse: null, facts: [] };
 
     const ids = projects.map((p) => p._id);
     const site = (p) => ({ id: String(p._id), name: p.name });
@@ -260,6 +262,38 @@ async function todayFor(builderId, { now = Date.now(), lang = "en" } = {}) {
         }
     }
 
+    // ── the day's reports: staff reports waiting, and (after 5 pm) sites with none ──
+    const drafts = await DayDraft.find({ project_id: { $in: ids }, status: "pending" }).sort({ createdAt: -1 }).limit(10).lean();
+    for (const d of drafts) {
+        const pr = byId.get(String(d.project_id));
+        if (!pr) continue;
+        const b = d.body || {};
+        const n = (b.labour || []).reduce((a, l) => a + (Number(l.count) || 0), 0) || (b.attendance || []).length;
+        items.push(item("day_report", {
+            site: site(pr), tag: String(d._id),
+            title: T("{name} sent the report for {date}", { name: d.from_name || T("Site staff"), date: day(d.date) }),
+            why: [T("{site}: {n} on site.", { site: pr.name, n }), b.work_done ? String(b.work_done).slice(0, 140) : ""].filter(Boolean).join(" "),
+            action: { type: "approve_day", label: T("Approve"), project_id: String(pr._id), draft_id: String(d._id) },
+        }));
+    }
+    // its own lane, not ranked against money and risks: a reminder must never push those out
+    const closeToday = [];
+    const istHour = new Date(now + 5.5 * 3600e3).getUTCHours();
+    if (istHour >= 17) {
+        const active = projects.filter((p) => p.status === "active");
+        const logged = new Set((await DailyLog.find({ project_id: { $in: active.map((p) => p._id) }, log_date: { $gte: new Date(midnight.getTime() - 5.5 * 3600e3), $lt: new Date(midnight.getTime() + DAY) }, is_delete: 0 }).distinct("project_id")).map(String));
+        const waiting = new Set(drafts.map((d) => String(d.project_id)));
+        for (const pr of active) {
+            if (logged.has(String(pr._id)) || waiting.has(String(pr._id))) continue;
+            closeToday.push(item("no_report", {
+                site: site(pr), tag: "today",
+                title: T("Close today at {site}", { site: pr.name }),
+                why: T("Nothing recorded for today yet — who came, what got done. It takes a minute."),
+                action: { type: "close_day", label: T("Close today"), project_id: String(pr._id) },
+            }));
+        }
+    }
+
     // ── rank: weight + money, no more than two from one site, five in all ──
     items.sort((a, b) => b.score - a.score);
     const top = [], perSite = new Map();
@@ -282,6 +316,7 @@ async function todayFor(builderId, { now = Date.now(), lang = "en" } = {}) {
     return {
         as_of: new Date(now).toISOString(),
         items: top,
+        close_today: closeToday,
         more: items.length - top.length,
         all_clear: items.filter((i) => i.tone === "bad" || i.tone === "warn" || i.tone === "money").length === 0,
         pulse: {

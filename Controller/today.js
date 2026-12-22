@@ -19,7 +19,7 @@ exports.today = async (req, res) => {
         const me = callerId(req);
         // the brief is about the sites you build — an owner's home shows their own site instead
         if (!(await Project.exists({ builder_id: me, is_delete: 0 }))) {
-            return ok(res, { as_of: new Date().toISOString(), items: [], sites: [], facts: [], pulse: null, more: 0, builder: false });
+            return ok(res, { as_of: new Date().toISOString(), items: [], close_today: [], sites: [], facts: [], pulse: null, more: 0, builder: false });
         }
         return ok(res, { ...(await todayFor(me, { lang: langOf(req) })), builder: true });
     } catch (err) {
@@ -87,7 +87,12 @@ exports.morningRun = async (req, res) => {
     const same = want && got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
     if (!same) return fail(res, 403, "Forbidden");
     try {
-        return ok(res, await require("../Utils/todayScheduler").morningRun({ force: req.query.force === "1" }));
+        // the same outside cron wakes the evening nudge too; each run checks its own hour
+        const sch = require("../Utils/todayScheduler");
+        const force = req.query.force === "1";
+        const morning = await sch.morningRun({ force: force && req.query.run !== "evening" });
+        const evening = await sch.eveningRun({ force: force && req.query.run === "evening" });
+        return ok(res, { ...morning, evening });
     } catch (err) {
         console.error("morning run error:", err);
         return fail(res, 500, "Server error");

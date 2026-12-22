@@ -13,8 +13,11 @@ const { model, Schema } = require("mongoose");
 const shareLinkSchema = new Schema(
     {
         token:      { type: String, required: true, unique: true },
-        // "design": the house, plans and quotation (/d/<token>); "film": one stage's film for the owner (/f/<token>)
-        kind:       { type: String, enum: ["design", "film"], default: "design", index: true },
+        // "design": the house, plans and quotation (/d/<token>); "film": one stage's film for the owner (/f/<token>);
+        // "day": a site person's link to report the day without the app (/s/<token>, Controller/day_link)
+        kind:       { type: String, enum: ["design", "film", "day"], default: "design", index: true },
+        to_phone:   { type: String, default: "" },
+        last_sent_at: { type: Date, default: null },        // a day link: the last report sent from it
         stage_key:  { type: String, default: "" },
         project_id: { type: Schema.Types.ObjectId, ref: "project", required: true, index: true },
         created_by: { type: Schema.Types.ObjectId, ref: "user", required: true },

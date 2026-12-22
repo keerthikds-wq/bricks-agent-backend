@@ -94,6 +94,26 @@ app.get("/d/:token/floor/:i.svg", shareCtl.floorSvg);
 app.get("/d/:token/site.svg", shareCtl.siteSvg);
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '10mb' }));
+// a site person's day link (/s/<token>): today's report from the phone's browser, no app,
+// no sign-in (Controller/day_link). Own script and style only; photos posted as JSON.
+const dayLinkCtl = require("./Controller/day_link");
+app.use("/s", rateLimit({ windowMs: 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }), helmet({
+    contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+            "script-src": ["'self'"],
+            "style-src": ["'self'"],
+            "img-src": ["'self'", "data:", "blob:", "https://res.cloudinary.com"],
+            "connect-src": ["'self'"],
+        },
+    },
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: "no-referrer" },
+}));
+app.use("/s/_", express.static("dayshare", { maxAge: "1d" }));
+app.get("/s/:token", dayLinkCtl.page);
+app.get("/s/:token/data.json", dayLinkCtl.data);
+app.post("/s/:token/submit", dayLinkCtl.submit);
 app.use(session({
     secret: process.env.SESSION_SECRET || 'change_me_in_production',
     resave: false,
@@ -135,6 +155,8 @@ connect().then(async () => {
     }, 3000);
 });
 
+// retry-safe writes: the app's offline outbox resends a save whose reply was lost (Utils/idempotency)
+app.use('/api', require('./Utils/idempotency').middleware);
 app.use('/api', require('./Routes/index'));
 
 app.get('/', (req, res) => {
