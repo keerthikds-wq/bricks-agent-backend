@@ -853,6 +853,17 @@
   }
  },
  {
+  "key": "{n} bedrooms",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › plan reveal page"
+  ],
+  "slots": {
+   "n": "h.bedrooms"
+  }
+ },
+ {
   "key": "{n} bills",
   "origin": "app",
   "kind": "label",
@@ -864,6 +875,18 @@
   }
  },
  {
+  "key": "{n} by name, {m} others",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "n": "named",
+   "m": "_peopleCount - named"
+  }
+ },
+ {
   "key": "{n} checklist finished",
   "origin": "server",
   "kind": "label"
@@ -872,6 +895,17 @@
   "key": "{n} checklists finished",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} counted",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "n": "_peopleCount"
+  }
  },
  {
   "key": "{n} cubic metres of concrete went in.",
@@ -967,13 +1001,14 @@
  },
  {
   "key": "{n} floors",
-  "origin": "server",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Projects › ai › plan reveal page",
    "share"
   ],
   "slots": {
-   "n": "floors.length"
+   "n": "h.floors"
   }
  },
  {
@@ -1061,6 +1096,17 @@
   }
  },
  {
+  "key": "{n} not saved — tap to see why",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "failed"
+  }
+ },
+ {
   "key": "{n} of {total} steps done.",
   "origin": "server",
   "kind": "sentence",
@@ -1070,6 +1116,32 @@
   "slots": {
    "n": "steps.filter(closed).length",
    "total": "steps.length"
+  }
+ },
+ {
+  "key": "{n} on site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "n": "_peopleCount"
+  }
+ },
+ {
+  "key": "{n} people on site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "n": "_peopleCount"
   }
  },
  {
@@ -1090,8 +1162,26 @@
  },
  {
   "key": "{n} photos",
-  "origin": "server",
-  "kind": "label"
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ],
+  "slots": {
+   "n": "_photos.length"
+  }
+ },
+ {
+  "key": "{n} photos are in the app",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "n": "_photos.length"
+  }
  },
  {
   "key": "{n} price received",
@@ -1112,6 +1202,17 @@
   "key": "{n} requests",
   "origin": "server",
   "kind": "label"
+ },
+ {
+  "key": "{n} saves waiting for signal",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "waiting"
+  }
  },
  {
   "key": "{n} seconds · from {p} site photos",
@@ -1150,6 +1251,18 @@
   "kind": "label"
  },
  {
+  "key": "{n} steps ticked",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ],
+  "slots": {
+   "n": "_steps.length"
+  }
+ },
+ {
   "key": "{n} supplier",
   "origin": "server",
   "kind": "label"
@@ -1158,17 +1271,6 @@
   "key": "{n} suppliers",
   "origin": "server",
   "kind": "label"
- },
- {
-  "key": "{n} things",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Home › home page"
-  ],
-  "slots": {
-   "n": "count"
-  }
  },
  {
   "key": "{n} things across your sites today",
@@ -1316,6 +1418,44 @@
   ],
   "slots": {
    "name": "s.name"
+  }
+ },
+ {
+  "key": "{name} sent the report for {date}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "name": "d.from_name || T(\"Site staff\")",
+   "date": "day(d.date)"
+  }
+ },
+ {
+  "key": "{name} sent today's report",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "brief actions"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "name": "'${d['from_name'] ?? ''}'"
+  }
+ },
+ {
+  "key": "{name}, please send today's report for {site} here before you leave the site — it takes a minute, no app needed: {url}",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
+  ],
+  "slots": {
+   "name": "l.to_name",
+   "site": "p ? p.name : \"\""
   }
  },
  {
@@ -1536,6 +1676,34 @@
   }
  },
  {
+  "key": "{q} {u} {m} came",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ],
+  "slots": {
+   "q": "_fmt(m.qty)",
+   "u": "m.unit",
+   "m": "tr(m.label)"
+  }
+ },
+ {
+  "key": "{q} {u} {m} used",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ],
+  "slots": {
+   "q": "_fmt(m.qty)",
+   "u": "m.unit",
+   "m": "tr(m.label)"
+  }
+ },
+ {
   "key": "{qty} {what} came in",
   "origin": "server",
   "kind": "label",
@@ -1620,6 +1788,18 @@
   }
  },
  {
+  "key": "{site} · {n} on site. The owner's timeline and your books are up to date.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "site": "widget.projectName",
+   "n": "_peopleCount"
+  }
+ },
+ {
   "key": "{site} is heading for a loss",
   "origin": "server",
   "kind": "sentence",
@@ -1640,6 +1820,17 @@
   "slots": {
    "site": "ranked[0].name",
    "pct": "ranked[0].projected_margin_pct"
+  }
+ },
+ {
+  "key": "{site}: {n} on site.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "pr.name"
   }
  },
  {
@@ -1732,6 +1923,19 @@
   "where": [
    "profit"
   ]
+ },
+ {
+  "key": "{stage} · day {d} of about {of}. Tick what finished today.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "stage": "tr('${st['name']}')",
+   "d": "st['day'] ?? '–'",
+   "of": "st['of'] ?? '–'"
+  }
  },
  {
   "key": "{stage} added",
@@ -2519,6 +2723,20 @@
   }
  },
  {
+  "key": "+{n} more",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "n": "widget.total - 1"
+  }
+ },
+ {
   "key": "₹{amount} less than the highest quote.",
   "origin": "app",
   "kind": "sentence",
@@ -2533,11 +2751,28 @@
   }
  },
  {
-  "key": "1 floor",
-  "origin": "server",
+  "key": "1 bedroom",
+  "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › plan reveal page"
+  ]
+ },
+ {
+  "key": "1 floor",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Projects › ai › plan reveal page",
    "share"
+  ]
+ },
+ {
+  "key": "1 save waiting for signal",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
   ]
  },
  {
@@ -2783,6 +3018,25 @@
   ]
  },
  {
+  "key": "A line is enough. Say it or type it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "A log for today is already in — this adds what's new and keeps the first log.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "A new site — start with the basics, and skip anything this site doesn't need.",
   "origin": "server",
   "kind": "sentence",
@@ -2823,6 +3077,14 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "A photo of today?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -3012,11 +3274,12 @@
  },
  {
   "key": "Add",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
    "Projects › stages › stages tab",
-   "Projects › stages › stage detail page"
+   "Projects › stages › stage detail page",
+   "day link"
   ],
   "as": [
    "text on screen"
@@ -3214,6 +3477,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Add photo",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -3429,6 +3700,17 @@
   ]
  },
  {
+  "key": "Add your workers under People to give advances by name.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Added on top of cost and contingency, from 0 to 40%.",
   "origin": "app",
   "kind": "sentence",
@@ -3456,6 +3738,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Advances",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -3702,6 +3992,17 @@
   ]
  },
  {
+  "key": "Allow the microphone to speak the log",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "short message after an action"
+  ]
+ },
+ {
   "key": "Allowed",
   "origin": "app",
   "kind": "label",
@@ -3855,6 +4156,7 @@
    "Assistant › assistant page"
   ],
   "as": [
+   "line under a title",
    "text on screen"
   ]
  },
@@ -3864,6 +4166,22 @@
   "kind": "sentence",
   "where": [
    "stageWork"
+  ]
+ },
+ {
+  "key": "Any advances today?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "Any material today?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -3889,14 +4207,11 @@
   ]
  },
  {
-  "key": "Anything else? (optional)",
-  "origin": "app",
-  "kind": "label",
+  "key": "Anything stuck or a problem?",
+  "origin": "server",
+  "kind": "sentence",
   "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "hint inside an input box"
+   "day link"
   ]
  },
  {
@@ -3931,10 +4246,11 @@
  },
  {
   "key": "Approve",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › project detail"
+   "Projects › project detail",
+   "today"
   ],
   "as": [
    "text on screen"
@@ -3946,6 +4262,25 @@
   "kind": "label",
   "where": [
    "Projects › ai › estimate page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Approved",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "brief actions"
+  ]
+ },
+ {
+  "key": "Approved — it's in the books",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "brief actions"
   ],
   "as": [
    "text on screen"
@@ -4134,6 +4469,7 @@
    "Assistant › assistant page"
   ],
   "as": [
+   "title",
    "text on screen"
   ]
  },
@@ -4314,7 +4650,7 @@
    "Attendance › attendance page"
   ],
   "as": [
-   "text on screen"
+   "title"
   ]
  },
  {
@@ -4340,31 +4676,6 @@
   }
  },
  {
-  "key": "Attendance is marked: {list}",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "text on screen"
-  ],
-  "slots": {
-   "list": "n.byTrade.join(' · ')"
-  }
- },
- {
-  "key": "Attendance, material, advances — say it in your language",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "BottomBar › create sheet"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Aug",
   "origin": "server",
   "kind": "label",
@@ -4387,9 +4698,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › catch up page",
-   "Projects › stages › owner stage page",
-   "Projects › stages › stage detail page"
+   "Day › close day flow",
+   "Owner › owner money",
+   "Owner › owner progress"
   ],
   "as": [
    "text on screen",
@@ -4803,7 +5114,7 @@
    "Tools › emi calculator"
   ],
   "as": [
-   "text on screen"
+   "line under a title"
   ]
  },
  {
@@ -5222,7 +5533,7 @@
    "Calculators › calculators home"
   ],
   "as": [
-   "text on screen"
+   "title"
   ]
  },
  {
@@ -5250,10 +5561,19 @@
   }
  },
  {
+  "key": "Came in",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Camera",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › project detail"
   ],
   "as": [
@@ -5310,6 +5630,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Cash given to a worker today. Bills and owner payments are under “Something else” on the + button.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -5455,7 +5783,7 @@
    "Tools › concrete calculator"
   ],
   "as": [
-   "text on screen"
+   "line under a title"
   ]
  },
  {
@@ -5744,6 +6072,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Projects › project edit sheet",
    "copilot"
   ],
@@ -5861,25 +6190,63 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Money › ledger page",
-   "Projects › stages › owner stage page",
-   "stage art"
+   "Projects › ai › plan reveal page"
   ],
   "as": [
+   "label or button",
    "text on screen",
    "tooltip"
   ]
  },
  {
-  "key": "Close today",
+  "key": "Close the floors",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › plan reveal page"
+  ]
+ },
+ {
+  "key": "Close today",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "BottomBar › create sheet",
+   "Day › close day flow",
    "Projects › stages › runway tab"
   ],
   "as": [
+   "label or button",
    "text on screen"
   ]
+ },
+ {
+  "key": "Close today · {site}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "BottomBar › create sheet",
+   "Day › close day flow"
+  ],
+  "as": [
+   "label or button"
+  ],
+  "slots": {
+   "site": "site!"
+  }
+ },
+ {
+  "key": "Close today at {site}",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "today"
+  ],
+  "slots": {
+   "site": "pr.name"
+  }
  },
  {
   "key": "Closed",
@@ -6093,7 +6460,7 @@
    "Tools › concrete calculator"
   ],
   "as": [
-   "text on screen"
+   "title"
   ]
  },
  {
@@ -6510,6 +6877,14 @@
   ]
  },
  {
+  "key": "Could not send — check the signal and press send again.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "Could not share: {x}",
   "origin": "app",
   "kind": "label",
@@ -6587,6 +6962,14 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Count each trade. Yesterday's numbers are filled in — change only what changed.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -6847,6 +7230,22 @@
   ]
  },
  {
+  "key": "curing watered",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "Curing watered today",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Curing, cube tests and open checklists show up here the day they are due.",
   "origin": "app",
   "kind": "sentence",
@@ -7069,6 +7468,25 @@
    "n": "n.day",
    "total": "n.of"
   }
+ },
+ {
+  "key": "Day closed",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "Day-report link",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "Days between regenerations",
@@ -7325,11 +7743,12 @@
   "origin": "both",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › catch up page",
-   "Projects › stages › stage detail page",
-   "stage work"
+   "Projects › stages › stage detail page"
   ],
   "as": [
+   "label or button",
    "text on screen"
   ]
  },
@@ -7389,6 +7808,20 @@
   ]
  },
  {
+  "key": "Done: {what}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "what": "it.title"
+  }
+ },
+ {
   "key": "Door and window frames",
   "origin": "server",
   "kind": "label",
@@ -7438,6 +7871,17 @@
   "kind": "sentence",
   "where": [
    "estimate"
+  ]
+ },
+ {
+  "key": "Drag the house to turn it",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › plan reveal page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -7665,6 +8109,18 @@
   "kind": "label",
   "where": [
    "Projects › stages › stages tab"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Shuttering finished, steel started on the east side",
+  "origin": "both",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow",
+   "day link"
   ],
   "as": [
    "hint inside an input box"
@@ -8458,17 +8914,6 @@
   ]
  },
  {
-  "key": "Fastest",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "BottomBar › create sheet"
-  ],
-  "as": [
-   "text on screen"
-  ]
- },
- {
   "key": "Fastest response — tap to chat",
   "origin": "app",
   "kind": "sentence",
@@ -8581,17 +9026,6 @@
   "kind": "label",
   "where": [
    "stagePlan"
-  ]
- },
- {
-  "key": "Finishes the stage",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -9090,6 +9524,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › project detail"
   ],
   "as": [
@@ -9649,17 +10084,6 @@
   ]
  },
  {
-  "key": "Helpers",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
   "key": "Here is the design for {project}: {what}.",
   "origin": "server",
   "kind": "sentence",
@@ -9726,6 +10150,28 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Hold to approve",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "brief actions"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Hold to close the day",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "label or button"
   ]
  },
  {
@@ -10191,6 +10637,17 @@
   ]
  },
  {
+  "key": "It stops working at once. You can send them a new one any time.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "It's correct",
   "origin": "app",
   "kind": "label",
@@ -10359,10 +10816,31 @@
   }
  },
  {
+  "key": "Keep going",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Keep holding…",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "brief actions"
+  ]
+ },
+ {
   "key": "Keep it",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › day link sheet",
    "Projects › catch up page",
    "Projects › share design sheet"
   ],
@@ -10620,6 +11098,17 @@
   }
  },
  {
+  "key": "Last report sent {d}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "slots": {
+   "d": "'${l['last_sent_at']}'.substring(0"
+  }
+ },
+ {
   "key": "Last sent {date}",
   "origin": "server",
   "kind": "label",
@@ -10691,6 +11180,28 @@
   "kind": "sentence",
   "where": [
    "siteWeather"
+  ]
+ },
+ {
+  "key": "Leave",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Leave without closing the day?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -10808,6 +11319,25 @@
   ]
  },
  {
+  "key": "Link made",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ]
+ },
+ {
+  "key": "Links for {site}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "slots": {
+   "site": "widget.projectName"
+  }
+ },
+ {
   "key": "Links you have shared",
   "origin": "app",
   "kind": "label",
@@ -10822,6 +11352,17 @@
   "where": [
    "stageWork"
   ]
+ },
+ {
+  "key": "Listening… {s}s — tap to finish",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "s": "_secs"
+  }
  },
  {
   "key": "Live",
@@ -10862,7 +11403,6 @@
    "Tools › tools page"
   ],
   "as": [
-   "text on screen",
    "title"
   ]
  },
@@ -11075,6 +11615,17 @@
   ]
  },
  {
+  "key": "Make the link and send on WhatsApp",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
   "key": "Manage your projects, track payments and more.",
   "origin": "app",
   "kind": "sentence",
@@ -11112,6 +11663,14 @@
    "forecast",
    "prices",
    "today"
+  ]
+ },
+ {
+  "key": "Mark all present",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -11225,21 +11784,11 @@
   ]
  },
  {
-  "key": "Masons",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "label or button"
-  ]
- },
- {
   "key": "Material",
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › daily log page"
   ],
   "as": [
@@ -11255,6 +11804,22 @@
   ],
   "as": [
    "line under a title"
+  ]
+ },
+ {
+  "key": "Material that came",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
+  "key": "Material used",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -11735,8 +12300,12 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › stages › runway tab",
    "workflow card"
+  ],
+  "as": [
+   "label or button"
   ]
  },
  {
@@ -12187,6 +12756,14 @@
   ]
  },
  {
+  "key": "No signal right now. It sends by itself when the phone is back online.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "No site reports yet",
   "origin": "app",
   "kind": "label",
@@ -12289,6 +12866,22 @@
   ]
  },
  {
+  "key": "Nobody",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "nobody counted yet",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Nobody has posted from this site in a week — check on it",
   "origin": "server",
   "kind": "sentence",
@@ -12297,11 +12890,27 @@
   ]
  },
  {
+  "key": "Nobody marked yet",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "none",
   "origin": "app",
   "kind": "label",
   "where": [
    "entry actions"
+  ]
+ },
+ {
+  "key": "None",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -12454,11 +13063,38 @@
   ]
  },
  {
+  "key": "Not right — send it back",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "brief actions"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Not saved",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Not signed yet",
   "origin": "server",
   "kind": "label",
   "where": [
    "stage work"
+  ]
+ },
+ {
+  "key": "Not ticked",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -12569,6 +13205,14 @@
   }
  },
  {
+  "key": "Nothing moved",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Nothing needs your attention right now",
   "origin": "app",
   "kind": "sentence",
@@ -12618,6 +13262,14 @@
   ]
  },
  {
+  "key": "Nothing recorded for today yet — who came, what got done. It takes a minute.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "today"
+  ]
+ },
+ {
   "key": "Nothing saved yet",
   "origin": "app",
   "kind": "label",
@@ -12626,6 +13278,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Nothing sent yet",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
   ]
  },
  {
@@ -12711,6 +13371,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Nothing written",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -13006,7 +13674,8 @@
   "origin": "app",
   "kind": "label",
   "where": [
-   "Calculators › calculator screen"
+   "Calculators › calculator screen",
+   "Day › close day flow"
   ],
   "as": [
    "title"
@@ -13030,6 +13699,17 @@
   "slots": {
    "list": "n.byTrade.join(' · ')"
   }
+ },
+ {
+  "key": "On the phone",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "On time",
@@ -13067,6 +13747,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "One or two is plenty. They go on the site's timeline for the owner.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -13188,9 +13876,9 @@
   "origin": "both",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Tools › tools page",
-   "workflow card",
-   "stage work"
+   "workflow card"
   ],
   "as": [
    "text on screen"
@@ -13296,6 +13984,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Open the floors",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › plan reveal page"
   ]
  },
  {
@@ -13521,6 +14217,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Others, without names",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -14101,11 +14805,11 @@
  },
  {
   "key": "Photos",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Projects › project detail",
-   "Projects › stages › runway tab",
    "Projects › stages › stage detail page"
   ],
   "as": [
@@ -15047,6 +15751,14 @@
   ]
  },
  {
+  "key": "qty",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "Quantities and rates are PWD thumb rules for ${_qualities.firstWhere((q) => q.$1 == _conType).$2.toLowerCase()} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.",
   "origin": "app",
   "kind": "sentence",
@@ -15247,14 +15959,11 @@
   ]
  },
  {
-  "key": "RATE CARD",
+  "key": "Rate card",
   "origin": "app",
   "kind": "label",
   "where": [
    "Money › wage rates page"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -15354,6 +16063,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Reading what you said…",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -15595,9 +16312,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Inspections › site checks page",
-   "Money › add entry sheet",
-   "Money › wage rates page"
+   "Money › add entry sheet"
   ],
   "as": [
    "tooltip",
@@ -15985,14 +16702,29 @@
  },
  {
   "key": "Same as yesterday",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › daily log page"
+   "Projects › daily log page",
+   "day link"
   ],
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Same as yesterday: {w}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "w": "lastWork"
+  }
  },
  {
   "key": "sand",
@@ -16098,14 +16830,6 @@
   ]
  },
  {
-  "key": "Save the day",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ]
- },
- {
   "key": "Saved",
   "origin": "app",
   "kind": "label",
@@ -16141,24 +16865,32 @@
   ]
  },
  {
+  "key": "Saved on the phone",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Saving…",
   "origin": "app",
   "kind": "label",
   "where": [
    "Money › ledger page",
    "Projects › daily log page",
-   "Projects › stages › runway tab"
+   "Projects › stages › stages tab"
   ]
  },
  {
-  "key": "Say today's work",
+  "key": "Say the whole day",
   "origin": "app",
   "kind": "label",
   "where": [
-   "BottomBar › create sheet"
+   "Day › close day flow"
   ],
   "as": [
-   "text on screen"
+   "label or button"
   ]
  },
  {
@@ -16254,6 +16986,17 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "See all {n}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "n": "widget.total"
+  }
  },
  {
   "key": "See it as the owner does",
@@ -16352,6 +17095,17 @@
   ]
  },
  {
+  "key": "Send a day-report link (no app needed)",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Send a material list to your {n} suppliers on WhatsApp and compare what they quote.",
   "origin": "server",
   "kind": "sentence"
@@ -16367,6 +17121,17 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Send again",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "tooltip"
   ]
  },
  {
@@ -16434,6 +17199,17 @@
   ]
  },
  {
+  "key": "Send the owner a line on WhatsApp",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Send the owner a progress report",
   "origin": "server",
   "kind": "sentence",
@@ -16483,6 +17259,22 @@
   ]
  },
  {
+  "key": "Send today's report",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
+  "key": "Sending…",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "Sent back to your builder",
   "origin": "app",
   "kind": "sentence",
@@ -16502,6 +17294,14 @@
   ],
   "as": [
    "short message after an action"
+  ]
+ },
+ {
+  "key": "Sent. The builder will check it.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -16731,6 +17531,14 @@
   ]
  },
  {
+  "key": "Show less",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ]
+ },
+ {
   "key": "Shown at the top of every receipt and stage letter.",
   "origin": "app",
   "kind": "sentence",
@@ -16858,7 +17666,8 @@
    "SiteLog › site log page"
   ],
   "as": [
-   "text on screen"
+   "text on screen",
+   "title"
   ]
  },
  {
@@ -16996,10 +17805,11 @@
  },
  {
   "key": "Site staff",
-  "origin": "app",
+  "origin": "both",
   "kind": "label",
   "where": [
-   "Projects › project detail"
+   "Projects › project detail",
+   "today"
   ],
   "as": [
    "label or button"
@@ -17085,6 +17895,17 @@
   "kind": "label",
   "where": [
    "Projects › stages › stage detail page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Skip to the end",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ],
   "as": [
    "text on screen"
@@ -17250,6 +18071,14 @@
   ]
  },
  {
+  "key": "Something else",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "BottomBar › create sheet"
+  ]
+ },
+ {
   "key": "Something needs your input — take a quick look.",
   "origin": "server",
   "kind": "sentence",
@@ -17287,17 +18116,6 @@
   "kind": "label",
   "where": [
    "Projects › ai › ai tool page"
-  ]
- },
- {
-  "key": "Speak instead",
-  "origin": "app",
-  "kind": "label",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "text on screen"
   ]
  },
  {
@@ -17629,17 +18447,6 @@
   ]
  },
  {
-  "key": "Start a site first — then say today's work into it.",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "BottomBar › create sheet"
-  ],
-  "as": [
-   "short message after an action"
-  ]
- },
- {
   "key": "Start a site first — then this is one tap.",
   "origin": "app",
   "kind": "sentence",
@@ -17896,6 +18703,14 @@
   "kind": "label",
   "where": [
    "Projects › stages › stage detail page"
+  ]
+ },
+ {
+  "key": "Steps done today",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -18335,6 +19150,14 @@
   ]
  },
  {
+  "key": "Tap a line to change it. Then hold the button to close the day.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "Tap a plan to open it full size and zoom in.",
   "origin": "server",
   "kind": "sentence",
@@ -18367,6 +19190,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Tap the mic on your keyboard to speak it",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -18743,6 +19574,14 @@
   ]
  },
  {
+  "key": "The last step — it finishes the stage",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
   "key": "The last step — ticking it finishes the stage",
   "origin": "app",
   "kind": "sentence",
@@ -19002,11 +19841,30 @@
   ]
  },
  {
+  "key": "Their name, e.g. Ravi",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ]
+ },
+ {
   "key": "These are AI estimates, not a substitute for a quantity surveyor or an architect. Check anything you are about to spend money on.",
   "origin": "app",
   "kind": "sentence",
   "where": [
    "Projects › ai › ai hub page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "These send by themselves when there is signal.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Home › home page"
   ],
   "as": [
    "text on screen"
@@ -19177,6 +20035,14 @@
   ]
  },
  {
+  "key": "This link is no longer active. Ask your builder for a new one.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "This link works until {date}.",
   "origin": "server",
   "kind": "sentence",
@@ -19189,6 +20055,14 @@
    "month": "\"short\"",
    "year": "\"numeric\""
   }
+ },
+ {
+  "key": "This report was already handled.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "brief actions"
+  ]
  },
  {
   "key": "This request could not be loaded.",
@@ -19294,6 +20168,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Ticked",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
   ]
  },
  {
@@ -19458,6 +20340,17 @@
   }
  },
  {
+  "key": "Today at {site}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ],
+  "slots": {
+   "site": "widget.projectName"
+  }
+ },
+ {
   "key": "Today on site",
   "origin": "app",
   "kind": "label",
@@ -19469,28 +20362,11 @@
   ]
  },
  {
-  "key": "Today on site — {stage}",
-  "origin": "app",
-  "kind": "sentence",
-  "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "title"
-  ],
-  "slots": {
-   "stage": "n.name"
-  }
- },
- {
-  "key": "Today saved",
+  "key": "Today, at a glance",
   "origin": "app",
   "kind": "label",
   "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "short message after an action"
+   "Day › close day flow"
   ]
  },
  {
@@ -19506,6 +20382,14 @@
   "slots": {
    "label": "it.plan!['label']"
   }
+ },
+ {
+  "key": "Today's report",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
  },
  {
   "key": "Today's work at which site?",
@@ -19565,6 +20449,17 @@
   "kind": "sentence",
   "where": [
    "workWeather"
+  ]
+ },
+ {
+  "key": "Too short — tap, speak, then tap again",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -19711,12 +20606,23 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Day › close day flow",
    "Finance › cashflow page",
-   "Finance › finance page",
+   "Finance › finance page"
+  ],
+  "as": [
+   "label or button",
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Try sending now",
+  "origin": "app",
+  "kind": "label",
+  "where": [
    "Home › home page"
   ],
   "as": [
-   "text on screen",
    "label or button"
   ]
  },
@@ -19836,13 +20742,13 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Home › home page",
    "Projects › catch up page",
-   "Projects › project detail",
-   "Projects › stages › runway tab"
+   "Projects › project detail"
   ],
   "as": [
-   "text on screen",
-   "label or button"
+   "label or button",
+   "text on screen"
   ]
  },
  {
@@ -19876,7 +20782,8 @@
    "Tools › emi calculator"
   ],
   "as": [
-   "text on screen"
+   "text on screen",
+   "title"
   ]
  },
  {
@@ -20077,6 +20984,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Used",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -20293,6 +21208,17 @@
   ]
  },
  {
+  "key": "Waiting since {t}",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Home › home page"
+  ],
+  "slots": {
+   "t": "TimeOfDay.fromDateTime(i.created).format(c)"
+  }
+ },
+ {
   "key": "Waits for: {name}",
   "origin": "app",
   "kind": "label",
@@ -20325,6 +21251,17 @@
   "kind": "label",
   "where": [
    "share"
+  ]
+ },
+ {
+  "key": "Walk inside",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › plan reveal page"
+  ],
+  "as": [
+   "label or button"
   ]
  },
  {
@@ -20437,11 +21374,33 @@
   ]
  },
  {
+  "key": "Watch again",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › plan reveal page"
+  ],
+  "as": [
+   "tooltip"
+  ]
+ },
+ {
   "key": "Watch for cracks in the slope above the site",
   "origin": "server",
   "kind": "sentence",
   "where": [
    "officialAlerts"
+  ]
+ },
+ {
+  "key": "Watch it stand up",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "text on screen"
   ]
  },
  {
@@ -20705,7 +21664,7 @@
    "Tools › emi calculator"
   ],
   "as": [
-   "text on screen"
+   "line under a title"
   ]
  },
  {
@@ -20725,6 +21684,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "What came in, and what was used. Skip if nothing moved.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -20758,14 +21725,20 @@
   ]
  },
  {
-  "key": "What got done today?",
+  "key": "What got done",
+  "origin": "both",
+  "kind": "label",
+  "where": [
+   "Day › close day flow",
+   "day link"
+  ]
+ },
+ {
+  "key": "What got done?",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › stages › runway tab"
-  ],
-  "as": [
-   "text on screen"
+   "Day › close day flow"
   ]
  },
  {
@@ -20937,6 +21910,17 @@
   ]
  },
  {
+  "key": "What you entered here is not saved yet.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "What you have paid and what is owed, across all your sites.",
   "origin": "app",
   "kind": "sentence",
@@ -20987,6 +21971,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "WhatsApp number (optional)",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
   ]
  },
  {
@@ -21239,11 +22231,46 @@
   ]
  },
  {
+  "key": "Who came",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "Who came today",
+  "origin": "server",
+  "kind": "label",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "Who came today?",
   "origin": "app",
   "kind": "sentence",
   "where": [
-   "Projects › stages › runway tab"
+   "Day › close day flow"
+  ]
+ },
+ {
+  "key": "Who came, what got done, material, advances — in your language",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Who came, what got done, material, photos — about a minute. Or just say it.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "BottomBar › create sheet"
   ],
   "as": [
    "text on screen"
@@ -21323,6 +22350,17 @@
   "kind": "sentence",
   "where": [
    "prices"
+  ]
+ },
+ {
+  "key": "Whose link is it? Add their name.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -21451,6 +22489,32 @@
   "as": [
    "text on screen"
   ]
+ },
+ {
+  "key": "Withdraw",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "tooltip",
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Withdraw {name}'s link?",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "text on screen"
+  ],
+  "slots": {
+   "name": "'${l['to_name']}'"
+  }
  },
  {
   "key": "Worded by AI from these figures only — a sentence with any other amount is removed.",
@@ -21634,6 +22698,14 @@
   "kind": "label",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Yesterday's crew is ticked. Tap to change; tap twice for half a day.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › close day flow"
   ]
  },
  {
@@ -22006,6 +23078,28 @@
   ]
  },
  {
+  "key": "Your house, drawn from its plan",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "plan rise"
+  ],
+  "as": [
+   "label or button"
+  ]
+ },
+ {
+  "key": "Your house, from your plan",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › plan reveal page"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
   "key": "Your labour cost per sq ft built — contract and wages together.",
   "origin": "app",
   "kind": "sentence",
@@ -22165,6 +23259,14 @@
   ]
  },
  {
+  "key": "Your report for today was already sent. Sending again replaces it.",
+  "origin": "server",
+  "kind": "sentence",
+  "where": [
+   "day link"
+  ]
+ },
+ {
   "key": "Your sites",
   "origin": "app",
   "kind": "label",
@@ -22182,6 +23284,17 @@
   "slots": {
    "amount": "rupees(all.value)"
   }
+ },
+ {
+  "key": "Your supervisor opens it from WhatsApp and sends the day in a minute — who came, what got done, photos. No app, no password. You approve it from your home.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Day › day link sheet"
+  ],
+  "as": [
+   "text on screen"
+  ]
  },
  {
   "key": "Your suppliers",
