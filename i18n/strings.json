@@ -15759,7 +15759,7 @@
   ]
  },
  {
-  "key": "Quantities and rates are PWD thumb rules for ${_qualities.firstWhere((q) => q.$1 == _conType).$2.toLowerCase()} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.",
+  "key": "Quantities and rates are PWD thumb rules for {quality} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.",
   "origin": "app",
   "kind": "sentence",
   "where": [
@@ -15767,7 +15767,10 @@
   ],
   "as": [
    "text on screen"
-  ]
+  ],
+  "slots": {
+   "quality": "tr(_qualities.firstWhere((q) => q.$1 == _conType).$2).toLowe"
+  }
  },
  {
   "key": "Quantity",
