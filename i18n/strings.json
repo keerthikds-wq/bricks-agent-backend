@@ -2827,6 +2827,17 @@
   ]
  },
  {
+  "key": "3BHK, attached bath for the master bedroom, pooja room, car parking, utility area, as per vastu",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai tool page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
   "key": "3D",
   "origin": "app",
   "kind": "label",
@@ -3254,6 +3265,14 @@
   ]
  },
  {
+  "key": "Account",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "More › more page"
+  ]
+ },
+ {
   "key": "active sites",
   "origin": "app",
   "kind": "label",
@@ -3556,6 +3575,14 @@
   ]
  },
  {
+  "key": "Add the merchants you buy from. Quotes go out over WhatsApp — they never need the app.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "People › people page"
+  ]
+ },
+ {
   "key": "Add the mestri in People first.",
   "origin": "app",
   "kind": "sentence",
@@ -3564,6 +3591,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Add the people who work your sites, then mark who turned up. Wages accrue automatically from their trade rate.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Attendance › attendance page"
   ]
  },
  {
@@ -4462,6 +4497,14 @@
   }
  },
  {
+  "key": "Ask about your business and get figures from your data, never guesses.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Onboarding › onboarding wizard"
+  ]
+ },
+ {
   "key": "Ask about your sites",
   "origin": "app",
   "kind": "label",
@@ -4674,6 +4717,14 @@
   "slots": {
    "date": "DateFormat('d MMM').format(_date)"
   }
+ },
+ {
+  "key": "attendance for the day",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Attendance › attendance page"
+  ]
  },
  {
   "key": "Aug",
@@ -4993,6 +5044,14 @@
   ],
   "as": [
    "title"
+  ]
+ },
+ {
+  "key": "Bills, client payments and wages in one ledger, to the paisa.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Onboarding › onboarding wizard"
   ]
  },
  {
@@ -5361,6 +5420,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Budget, schedule, labour, cash and approvals, scored per site.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Onboarding › onboarding wizard"
   ]
  },
  {
@@ -7986,6 +8053,17 @@
   }
  },
  {
+  "key": "Drawn from the rooms you list and the plot size — add \"vastu\" to place rooms by direction",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › ai › ai hub page"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
   "key": "Dry ingredients lose bulk once water fills the voids",
   "origin": "app",
   "kind": "sentence",
@@ -8104,11 +8182,88 @@
   ]
  },
  {
+  "key": "e.g. 560068 — for weather alerts and local prices",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project create"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Change flooring to vitrified tile",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Completed ground floor slab shuttering",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Projects › daily log page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
   "key": "e.g. Compound wall",
   "origin": "app",
   "kind": "label",
   "where": [
    "Projects › stages › stages tab"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. First floor slab",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. mason",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Money › wage rates page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. No cover blocks near the staircase",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Inspections › checklist run page"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Sharma Residence",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project create"
   ],
   "as": [
    "hint inside an input box"
@@ -8121,6 +8276,28 @@
   "where": [
    "Day › close day flow",
    "day link"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Slab casting completed",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project detail"
+  ],
+  "as": [
+   "hint inside an input box"
+  ]
+ },
+ {
+  "key": "e.g. Villa 27, Whitefield",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Onboarding › onboarding wizard"
   ],
   "as": [
    "hint inside an input box"
@@ -8592,6 +8769,14 @@
   "kind": "sentence",
   "where": [
    "Projects › share design sheet"
+  ]
+ },
+ {
+  "key": "Every payment between you and your builder appears here with its date, purpose and stage — so there is never a question about what was paid when.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Owner › owner money"
   ]
  },
  {
@@ -9118,6 +9303,17 @@
   ]
  },
  {
+  "key": "Floor plan (vastu included), site plan and the cost estimate for one of your sites",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Tools › tools page"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
   "key": "floor plans",
   "origin": "server",
   "kind": "label",
@@ -9406,6 +9602,17 @@
   "slots": {
    "x": "_shop(q)"
   }
+ },
+ {
+  "key": "From built-up area to a material list, by PWD thumb rules.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "BOQ › boq calculator"
+  ],
+  "as": [
+   "line under a title"
+  ]
  },
  {
   "key": "From the {title} check",
@@ -10490,6 +10697,14 @@
   ]
  },
  {
+  "key": "Invite a site engineer, supervisor or mason to a site — they post the logs and photos from there.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "People › people page"
+  ]
+ },
+ {
   "key": "Invite link",
   "origin": "app",
   "kind": "label",
@@ -10607,6 +10822,14 @@
   "kind": "sentence",
   "where": [
    "Projects › stages › runway tab"
+  ]
+ },
+ {
+  "key": "Issues or delays",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
   ]
  },
  {
@@ -10993,6 +11216,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Labour on site",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
   ]
  },
  {
@@ -11757,6 +11988,14 @@
   ]
  },
  {
+  "key": "marked for today",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Inspections › site checks page"
+  ]
+ },
+ {
   "key": "Market sample",
   "origin": "app",
   "kind": "label",
@@ -11801,6 +12040,17 @@
   "kind": "sentence",
   "where": [
    "Projects › project detail"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
+  "key": "Material requests go to these people on WhatsApp. They never need the app.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Vendor › vendor roster page"
   ],
   "as": [
    "line under a title"
@@ -11854,6 +12104,14 @@
   "slots": {
    "list": "mats.items.slice(0"
   }
+ },
+ {
+  "key": "Materials received",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
+  ]
  },
  {
   "key": "May",
@@ -12261,6 +12519,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Network Error Occurred",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "constant › handlers"
+  ],
+  "as": [
+   "title"
   ]
  },
  {
@@ -13153,6 +13422,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › ai › ai tool page",
    "Projects › stages › stages tab",
    "SiteMoney › labour pay page"
   ],
@@ -13637,6 +13907,17 @@
   "kind": "label",
   "where": [
    "Projects › stages › runway tab"
+  ],
+  "as": [
+   "text on screen"
+  ]
+ },
+ {
+  "key": "Okay",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "constant › handlers"
   ],
   "as": [
    "text on screen"
@@ -14289,6 +14570,7 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Projects › project create",
    "Projects › project detail"
   ],
   "as": [
@@ -15735,6 +16017,14 @@
   ]
  },
  {
+  "key": "Put the owner on their site — they can follow the build and what they owe shows here.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "People › people page"
+  ]
+ },
+ {
   "key": "Putty · 2 coats",
   "origin": "server",
   "kind": "label",
@@ -16232,6 +16522,14 @@
   ]
  },
  {
+  "key": "Record a bill or a wage payment and this breaks your spending down by category.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Finance › finance page"
+  ]
+ },
+ {
   "key": "Record money",
   "origin": "app",
   "kind": "label",
@@ -16666,6 +16964,14 @@
   ]
  },
  {
+  "key": "Run a calculation and tap Save to keep it here — useful when you are comparing two options.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Calculators › calculators home"
+  ]
+ },
+ {
   "key": "Run projects, invite owners and site staff, send material requests",
   "origin": "app",
   "kind": "sentence",
@@ -16946,6 +17252,22 @@
   ],
   "as": [
    "hint inside an input box"
+  ]
+ },
+ {
+  "key": "Schedule",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project create"
+  ]
+ },
+ {
+  "key": "Scope",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project create"
   ]
  },
  {
@@ -17323,6 +17645,17 @@
   "kind": "label",
   "where": [
    "stagePlan"
+  ]
+ },
+ {
+  "key": "Session Expired",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "api provider › api provider"
+  ],
+  "as": [
+   "title"
   ]
  },
  {
@@ -18087,6 +18420,17 @@
   "kind": "sentence",
   "where": [
    "project workflow"
+  ]
+ },
+ {
+  "key": "Something went wrong. Please try again.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "api provider › api provider"
+  ],
+  "as": [
+   "short message after an action"
   ]
  },
  {
@@ -19498,6 +19842,14 @@
   ]
  },
  {
+  "key": "The build",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › project create"
+  ]
+ },
+ {
   "key": "The builder or the engineer signs this check — run the site check, or ask the builder.",
   "origin": "server",
   "kind": "sentence",
@@ -19808,6 +20160,14 @@
   "kind": "sentence",
   "where": [
    "stageWork"
+  ]
+ },
+ {
+  "key": "The toolkit",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "More › more page"
   ]
  },
  {
@@ -20300,6 +20660,14 @@
   ]
  },
  {
+  "key": "to sellers nearby",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "RFQ › create rfq"
+  ]
+ },
+ {
   "key": "To,",
   "origin": "app",
   "kind": "label",
@@ -20609,9 +20977,9 @@
   "origin": "app",
   "kind": "label",
   "where": [
+   "Attendance › attendance page",
    "Day › close day flow",
-   "Finance › cashflow page",
-   "Finance › finance page"
+   "Finance › cashflow page"
   ],
   "as": [
    "label or button",
@@ -20627,6 +20995,14 @@
   ],
   "as": [
    "label or button"
+  ]
+ },
+ {
+  "key": "Try the material — brick, cement, steel — or the member, like slab or footing.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Calculators › calculators home"
   ]
  },
  {
@@ -21802,6 +22178,17 @@
   ]
  },
  {
+  "key": "What one day of each trade costs you. Daily logs use these, so the site team only counts heads.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Money › wage rates page"
+  ],
+  "as": [
+   "line under a title"
+  ]
+ },
+ {
   "key": "WHAT SELLERS WILL SEE",
   "origin": "app",
   "kind": "label",
@@ -21899,6 +22286,17 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "What you asked sellers to price, and what they came back with.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "RFQ › rfq list"
+  ],
+  "as": [
+   "line under a title"
   ]
  },
  {
@@ -22540,6 +22938,14 @@
   ]
  },
  {
+  "key": "Work done today",
+  "origin": "app",
+  "kind": "label",
+  "where": [
+   "Projects › daily log page"
+  ]
+ },
+ {
   "key": "Work finished — close the contract",
   "origin": "app",
   "kind": "sentence",
@@ -22937,6 +23343,22 @@
   ]
  },
  {
+  "key": "Your builder adds you to the project from their app. Everything about your house appears here once they do.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Owner › owner tabs"
+  ]
+ },
+ {
+  "key": "Your builder adds you to the project from their app. Once they do, everything about your house appears here.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Owner › owner home"
+  ]
+ },
+ {
   "key": "Your builder connects you to your house with an invite link. Open it after you sign up and the project appears here.",
   "origin": "app",
   "kind": "sentence",
@@ -22945,6 +23367,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "your builder has been told",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Owner › owner decisions"
   ]
  },
  {
@@ -22975,6 +23405,14 @@
   ],
   "as": [
    "text on screen"
+  ]
+ },
+ {
+  "key": "Your builder posts a short update each day — who was on site, what was done, and photos. They appear here as soon as the first one is posted.",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Owner › owner timeline"
   ]
  },
  {
@@ -23240,6 +23678,17 @@
   "kind": "sentence",
   "where": [
    "Projects › ai › estimate page"
+  ]
+ },
+ {
+  "key": "Your rates against builders near you and the official price index — buy now or wait",
+  "origin": "app",
+  "kind": "sentence",
+  "where": [
+   "Tools › tools page"
+  ],
+  "as": [
+   "line under a title"
   ]
  },
  {
