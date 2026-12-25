@@ -102,5 +102,13 @@
   "{mm} mm — trench walls soften": "{mm} mm వర్షం — గుంత గోడలు మెత్తబడతాయి",
   "Quantities and rates are PWD thumb rules for {quality} construction. Actual costs vary by region, brand and labour. Where builders' bills give a real rate, it is shown beside the line.": "ఈ పరిమాణాలు, రేట్లు {quality} నిర్మాణానికి PWD సాధారణ లెక్కల ప్రకారం వేసినవి. అసలు ఖర్చు ప్రాంతం, బ్రాండ్, లేబర్‌ను బట్టి మారుతుంది. బిల్డర్ల బిల్లుల్లో నిజమైన రేటు ఉంటే, అది ఆ లైన్ పక్కన కనిపిస్తుంది.",
   "Add the people who work your sites, then mark who turned up. Wages accrue automatically from their trade rate.": "మీ సైట్‌లలో పనిచేసే వారిని చేర్చి, ఎవరు వచ్చారో గుర్తించండి. వారి రేటు ప్రకారం కూలి దానంతట అదే లెక్కకు వస్తుంది.",
-  "marked for today": "ఈరోజుకు గుర్తించారు"
+  "marked for today": "ఈరోజుకు గుర్తించారు",
+  "Opening your sites…": "మీ సైట్‌లను తెరుస్తున్నాము…",
+  "Starting the server…": "సర్వర్ మొదలవుతోంది…",
+  "Getting your sites ready…": "మీ సైట్‌లను సిద్ధం చేస్తున్నాము…",
+  "The server rests when nobody is using it. Starting it takes about a minute.": "సర్వర్ మళ్ళీ మొదలవుతోంది. దీనికి సుమారు ఒక నిమిషం పడుతుంది.",
+  "Open without waiting": "వేచి ఉండకుండా తెరవండి",
+  "No internet. Check your connection and try again.": "ఇంటర్నెట్ లేదు. కనెక్షన్ చూసి మళ్ళీ ప్రయత్నించండి.",
+  "Our server is taking long to answer. Please try again in a minute.": "సర్వర్ స్పందించడానికి ఎక్కువ సమయం పడుతోంది. ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.",
+  "The server sent an answer the app could not read. Please try again.": "సర్వర్ నుండి వచ్చిన సమాధానం యాప్‌కు అర్థం కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి."
 }
