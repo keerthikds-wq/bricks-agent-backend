@@ -87,7 +87,7 @@ export class Walker {
     this.y = floor.F.base;
     this.camera.position.set(x, this.y + eye, -pz);
     this.yaw = spot ? spot.yaw : this.bestView(floor.F, x, pz);
-    this.pitch = -0.08;
+    this.pitch = room.w * room.d < 60 ? -0.3 : -0.08;            // in a small room, look down at what is in it
     this.active = true;
     this._apply();
   }
@@ -116,16 +116,45 @@ export class Walker {
   bestSpot(F, room) {
     let best = null;
     const step = Math.max(1, Math.min(room.w, room.d) / 7);
+    // what is worth seeing from in here: the furniture and the windows. A doorway close by is not
+    const see = [], WORTH = { bed: 9, sofa: 8, table: 7, counter: 6, tvunit: 5, basin: 9, desk: 5, mandir: 8, armchair: 3, coffee: 3, wardrobe: 1, wc: 5, plant: 1, shelf: 3, swing: 6 };
+    const mine = F.items ? F.items.filter((p) => F.rooms[p.room] && F.rooms[p.room].x === room.x && F.rooms[p.room].z === room.z) : [];
+    for (const p of mine) if (WORTH[p.k]) see.push([p.x, p.z, WORTH[p.k]]);
+    const on = (at, lo, hi) => Math.abs(at - lo) < 0.5 || Math.abs(at - hi) < 0.5;
+    for (const q of F.openings || []) {
+      const m = (q.a + q.b) / 2, h = q.o === "h";
+      if (h ? m > room.x && m < room.x + room.w && on(q.at, room.z, room.z + room.d) : m > room.z && m < room.z + room.d && on(q.at, room.x, room.x + room.w)) see.push([h ? m : q.at, h ? q.at : m, q.kind === "window" ? (room.w * room.d < 60 ? 2 : 7) : -14]);
+    }
+    const size = Math.max(room.w, room.d), reach = Math.min(13, size);
     for (let x = room.x + 1; x <= room.x + room.w - 1; x += step) {
       for (let pz = room.z + 1; pz <= room.z + room.d - 1; pz += step) {
         if (!this.free(F, x, pz)) continue;
         for (let k = 0; k < 16; k++) {
           const yaw = (k / 16) * Math.PI * 2;
           let s = 0;
-          for (const o of [-0.4, 0, 0.4]) s += Math.min(30, this.sight(F, x, pz, yaw + o, 30));
+          for (const o of [-0.4, 0, 0.4]) s += Math.min(see.length ? reach : 30, this.sight(F, x, pz, yaw + o, 30));
+          // an open door leaf across the view
+          for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) { const d = this.toLeaf(F, x, pz, yaw + o); if (d < 7) s -= 7 - d; }
+          for (const [ix, iz, w] of see) {
+            const dx = ix - x, dz = iz - pz, d = Math.hypot(dx, dz) || 1e-3, c = (-Math.sin(yaw) * dx + Math.cos(yaw) * dz) / d;
+            if (c > 0.8) s += w * (w < 0 ? 1 : Math.min(1, (d - 1) / Math.min(5, size * 0.55))) * (0.5 + 2.5 * (c - 0.8));
+          }
           if (!best || s > best.s) best = { s, x, pz, yaw };
         }
       }
+    }
+    return best;
+  }
+
+  /** How far ahead an open door leaf stands across this heading (Infinity if none). */
+  toLeaf(F, x, pz, yaw) {
+    const dx = -Math.sin(yaw), dz = Math.cos(yaw);
+    let best = Infinity;
+    for (const [ax, az, bx, bz] of F.leaves || []) {
+      const ex = bx - ax, ez = bz - az, det = dx * ez - dz * ex;
+      if (Math.abs(det) < 1e-6) continue;
+      const t = ((ax - x) * ez - (az - pz) * ex) / det, u = ((ax - x) * dz - (az - pz) * dx) / det;
+      if (t > 0 && u > -0.05 && u < 1.05) best = Math.min(best, t);
     }
     return best;
   }

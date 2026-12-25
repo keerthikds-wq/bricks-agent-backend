@@ -90,6 +90,14 @@ for (const b of all()) {
                 return false;
             })());
             check(`${b.name} · ${F.label}: you can walk into every room from the way in`, !shut.length, `can't reach: ${shut.map((r) => r.name).join(", ")}`);
+            // each piece stands in its own room, off the doors' way
+            const at = (p) => { const x = p.r % 180 === 0; return [p.x - (x ? p.w : p.d) / 2, p.z - (x ? p.d : p.w) / 2, p.x + (x ? p.w : p.d) / 2, p.z + (x ? p.d : p.w) / 2]; };
+            const out = F.items.filter((p) => { const q = F.rooms[p.room], f = at(p); return f[0] < q.x - 0.05 || f[1] < q.z - 0.05 || f[2] > q.x + q.w + 0.05 || f[3] > q.z + q.d + 0.05; });
+            check(`${b.name} · ${F.label}: every piece of furniture stands inside its room`, F.items.length > 0 && !out.length, JSON.stringify(out.slice(0, 3)));
+            const blocked = F.openings.filter((o) => o.kind === "door").filter((o) => F.items.some((p) => { if (p.k === "rug") return false; const f = at(p), m = (o.a + o.b) / 2; return o.o === "h" ? f[0] < m && f[2] > m && f[1] < o.at + 1.6 && f[3] > o.at - 1.6 : f[1] < m && f[3] > m && f[0] < o.at + 1.6 && f[2] > o.at - 1.6; }));
+            eq(`${b.name} · ${F.label}: no furniture in a doorway`, blocked.length, 0);
+            const bare = F.rooms.map((q, i) => [q, i]).filter(([q, i]) => ((q.type === "bathroom" || q.type === "toilet") && q.w * q.d >= 24 && !F.items.some((p) => p.room === i && p.k === "wc")) || (/bedroom/.test(q.type) && q.w * q.d >= 90 && !F.items.some((p) => p.room === i && p.k === "bed")));
+            eq(`${b.name} · ${F.label}: a bed in every bedroom, a WC in every bathroom`, bare.map(([q]) => `${q.name} ${q.w}×${q.d}`), []);
             // furniture is solid underfoot but not to the eye (the viewer looks over it)
             check(`${b.name} · ${F.label}: furniture marked apart from walls on the walk grid`, F.furniture.length === 0 || w.rows.some((row) => row.includes("2")));
         }
@@ -211,11 +219,14 @@ for (const b of all()) {
     eq("the viewer page is served", page.status, 200);
     const csp = page.headers["content-security-policy"] || "";
     check("strict: scripts only from our server, nothing inline", /script-src 'self'(;|$)/.test(csp), csp);
-    check("no workers, WebAssembly or outside connections allowed", !/blob:|wasm|https?:/.test((csp.match(/script-src[^;]*/) || [""])[0] + (csp.match(/connect-src[^;]*/) || [""])[0]), csp);
-    eq("its bundle and styles load", [(await api.get("/viewer3d/viewer3d.js")).status, (await api.get("/viewer3d/viewer3d.css")).status], [200, 200]);
-    const bundle = fs.readFileSync(path.join(REPO, "viewer3d/dist/viewer3d.js"), "utf8");
+    check("no blob workers, WebAssembly or outside connections allowed", !/blob:|wasm|https?:/.test((csp.match(/script-src[^;]*/) || [""])[0] + (csp.match(/connect-src[^;]*/) || [""])[0]), csp);
+    eq("its bundle, its light solver and its styles load", [(await api.get("/viewer3d/viewer3d.js")).status, (await api.get("/viewer3d/baker.js")).status, (await api.get("/viewer3d/viewer3d.css")).status], [200, 200, 200]);
+    check("the light solver may run as a worker, from our own server only", /script-src 'self'/.test(csp) && !/worker-src/.test(csp), csp);
+    const bundle = fs.readFileSync(path.join(REPO, "viewer3d/dist/viewer3d.js"), "utf8") + fs.readFileSync(path.join(REPO, "viewer3d/dist/baker.js"), "utf8");
     check("the bundle fetches nothing from anywhere", !/https?:\/\/(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}\/[^"'`\s]*\.(hdr|json|woff2?|png|jpe?g|glb|gltf)/i.test(bundle) && !/\bfetch\(/.test(bundle));
-    check("…and is light (< 700 KB)", bundle.length < 700 * 1024, `${Math.round(bundle.length / 1024)} KB`);
+    // what a phone downloads (the server compresses it): the furniture, garden and textures are all code
+    const zip = require("zlib").gzipSync(bundle).length;
+    check("…and is light (< 230 KB to download)", zip < 230 * 1024, `${Math.round(zip / 1024)} KB of ${Math.round(bundle.length / 1024)} KB`);
 
     console.log("\n" + "=".repeat(60));
     console.log(`  ${pass} passed, ${fail} failed`);

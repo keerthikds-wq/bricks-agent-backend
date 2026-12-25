@@ -5,9 +5,13 @@
 // negated here: the road side sits at z = 0, the house runs into −z, and a
 // camera on +z looks at its front with left and right where they should be.
 import * as THREE from "three";
+import { baked } from "./light.js";
+import { Pour } from "./kit.js";
+import { furnish } from "./furniture.js";
+import { dress } from "./dress.js";
 
 /** Many boxes → one BufferGeometry, UVs in world feet (textures repeat true to size). */
-function boxesGeometry(boxes, { originY = 0, colors = false, caps = false } = {}) {
+function boxesGeometry(boxes, { originY = 0, colors = false, caps = false, place = null } = {}) {
   const n = boxes.length;
   const pos = new Float32Array(n * 24 * 3), nor = new Float32Array(n * 24 * 3), uv = new Float32Array(n * 24 * 2);
   const col = colors ? new Float32Array(n * 24 * 3) : null;
@@ -15,6 +19,8 @@ function boxesGeometry(boxes, { originY = 0, colors = false, caps = false } = {}
   // with caps: every box's top face goes last, as its own group — the wall tops drawn dark in the dollhouse
   const topIdx = caps ? [] : null;
   const c = new THREE.Color();
+  // where each face's light is on the light map (light.js); [1, 1] is a dark corner of it
+  const lm = place ? new Float32Array(n * 24 * 2).fill(0.5) : null;
   let v = 0, t = 0;
   for (const b of boxes) {
     const x0 = b[0], x1 = b[3], y0 = b[1] - originY, y1 = b[4] - originY, z0 = -b[5], z1 = -b[2];
@@ -28,24 +34,31 @@ function boxesGeometry(boxes, { originY = 0, colors = false, caps = false } = {}
       [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], "xy"],
       [[0, 0, -1], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], "xy"],
     ];
-    for (const [nrm, corners, plane] of faces) {
+    const charts = place ? place.get(b) : null;
+    faces.forEach(([nrm, corners, plane], fi) => {
+      const ch = charts && charts[fi];
       for (const p of corners) {
         pos.set(p, v * 3); nor.set(nrm, v * 3);
         const u = plane === "zy" ? p[2] : p[0], w = plane === "xz" ? p[2] : p[1] + originY;
         uv[v * 2] = u; uv[v * 2 + 1] = w;
         if (colors) col.set([c.r, c.g, c.b], v * 3);
+        if (ch) {
+          const a = plane === "zy" ? (p[2] - z0) / (z1 - z0) : (p[0] - x0) / (x1 - x0), e = plane === "xz" ? (p[2] - z0) / (z1 - z0) : (p[1] - y0) / (y1 - y0);
+          lm[v * 2] = ch.x + 0.5 + a * (ch.nu - 1); lm[v * 2 + 1] = ch.y + 0.5 + e * (ch.nv - 1);
+        }
         v++;
       }
       const s = v - 4;
       if (topIdx && nrm[1] === 1) topIdx.push(s, s + 1, s + 2, s, s + 2, s + 3);
       else { idx.set([s, s + 1, s + 2, s, s + 2, s + 3], t); t += 6; }
-    }
+    });
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   if (colors) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  if (lm) g.setAttribute("aLm", new THREE.BufferAttribute(lm, 2));
   if (topIdx) {
     idx.set(topIdx, t);
     g.addGroup(0, t, 0);
@@ -56,8 +69,10 @@ function boxesGeometry(boxes, { originY = 0, colors = false, caps = false } = {}
   return g;
 }
 
+/** Casts a shadow and is never seen. */
+const SHEET = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
 /** Boxes grouped by material → meshes in a group (positioned at originY). */
-function meshGroup(boxes, M, { originY = 0, shadows = true, name = "" } = {}) {
+function meshGroup(boxes, M, { originY = 0, shadows = true, name = "", place = null } = {}) {
   const group = new THREE.Group();
   group.name = name;
   group.position.y = originY;
@@ -68,15 +83,22 @@ function meshGroup(boxes, M, { originY = 0, shadows = true, name = "" } = {}) {
     by.get(key).push(b);
   }
   for (const [key, list] of by) {
-    const mat = M[key] || M.int;
+    const lit = place && place.get(list[0]);
+    const own = M[key] || M.int, mat = lit ? baked(own, "map") : own;
     const cap = key === "ext" ? M.capExt : key === "int" || key === "rail" ? M.capInt : null;
-    const mesh = new THREE.Mesh(boxesGeometry(list, { originY, colors: key === "furniture", caps: !!cap }), cap ? [mat, cap] : mat);
+    const mesh = new THREE.Mesh(boxesGeometry(list, { originY, colors: key === "furniture", caps: !!cap, place: lit ? place : null }), cap ? [mat, cap] : mat);
     // thin detail (frames, glass, the door) gets no shadow maps: at 3" they only shimmer
-    const fine = key === "glass" || key === "frame" || key === "teak" || key === "rail";
+    const fine = key === "glass" || key === "glassrail" || key === "skirt";
     mesh.castShadow = shadows && !fine;
-    mesh.receiveShadow = shadows && !fine;
+    mesh.receiveShadow = shadows && !key.startsWith("glass");
     mesh.userData.material = key;
     group.add(mesh);
+    if (key === "slab" && shadows) {
+      // a slab casts from its underside, just where the walls stop, and a line of sun got in along the top of
+      // the wall: a sheet inside its thickness, never drawn, casts from above that line
+      const mid = list.filter((b) => b[4] - b[1] > 0.4).map((b) => [b[0], b[4] - 0.32, b[2], b[3], b[4] - 0.3, b[5], "slab"]);
+      if (mid.length) { const sheet = new THREE.Mesh(boxesGeometry(mid, { originY }), SHEET); sheet.castShadow = true; sheet.userData.material = "sheet"; group.add(sheet); }
+    }
   }
   return group;
 }
@@ -169,11 +191,12 @@ function shapesGroup(shapes, M) {
 }
 
 /** The whole scene description → groups the viewer animates. */
-export function buildScene(S, M) {
+export function buildScene(S, M, { place = null, points = null } = {}) {
+  const box = (list, o) => meshGroup(list, M, { ...o, place });
   const root = new THREE.Group();
   const site = new THREE.Group();
-  site.add(meshGroup(S.site.boxes, M, { name: "site" }));
-  site.add(shapesGroup(S.site.shapes, M));
+  site.add(box(S.site.boxes, { name: "site" }));
+  site.add(shapesGroup(S.site.shapes.filter((s) => s.m !== "trunk" && s.m !== "leaf"), M));   // the garden grows its own trees (outdoors.js)
   root.add(site);
 
   const floors = S.floors.map((F) => {
@@ -181,24 +204,56 @@ export function buildScene(S, M) {
     group.name = `floor-${F.index}`;
     const content = new THREE.Group();   // everything but the deck, so a floor can be lifted as one
     group.add(content);
-    if (F.slab.length) content.add(meshGroup(F.slab, M, { name: "slab" }));
-    content.add(meshGroup(F.floors, M, { name: "floors", shadows: true }));
-    const interior = meshGroup([...F.walls.inside, ...F.detail, ...F.stairs], M, { name: "interior" });
+    if (F.slab.length) content.add(box(F.slab, { name: "slab" }));
+    content.add(box(F.floors, { name: "floors", shadows: true }));
+    // a railing's cap indoors is timber, whatever colour the house is outside
+    const interior = box([...F.walls.inside, ...F.detail, ...F.stairs], { name: "interior" });
+    // and the lining of an inside door is timber
+    const own = { coping: M.handrail, frame: M.lining };
+    for (const m of interior.children) { const t = own[m.userData.material]; if (t) m.material = place ? baked(t, "map") : t; }
+    const ceil = box(F.ceil || [], { name: "ceilings" });
+    content.add(ceil);
     content.add(interior);
-    const furniture = meshGroup(F.furniture, M, { name: "furniture" });
+    // the furniture and everything that dresses the rooms (older scenes only have the solids)
+    let furniture;
+    if (F.items && points) {
+      furniture = new THREE.Group(); furniture.name = "furniture";
+      const room = (i) => points.room(F, i), K = new Pour(), hang = new Pour();
+      furnish(K, F, room);
+      dress(hang, S, F, room);
+      for (const [pour, high] of [[K, false], [hang, true]]) for (const { slot, geometry, ranges } of pour.meshes()) {
+        const mesh = new THREE.Mesh(geometry, baked(M.f[slot] || M.f.matt, "point"));
+        mesh.name = slot; mesh.castShadow = !["glass", "pane", "glow", "shade", "sheer", "leaf"].includes(slot) || slot === "leaf"; mesh.receiveShadow = !["glow", "screen", "mirror"].includes(slot);
+        mesh.userData.hang = high;
+        points.add(mesh, ranges);
+        furniture.add(mesh);
+      }
+    } else furniture = box(F.furniture, { name: "furniture" });
     content.add(furniture);
     // the staircase's inclined parts: waist slabs and handrails
-    if (F.shapes && F.shapes.length) content.add(shapesGroup(F.shapes, M));
+    if (F.shapes && F.shapes.length) {
+      const sg = shapesGroup(F.shapes, M);
+      if (points) for (const m of sg.children) {
+        if (!m.isMesh || m.position.lengthSq() > 1e-6) continue;
+        const g = m.geometry; g.computeBoundingBox();
+        const c = g.boundingBox.getCenter(new THREE.Vector3()), ri = F.rooms.findIndex((r) => c.x > r.x && c.x < r.x + r.w && -c.z > r.z && -c.z < r.z + r.d);
+        if (ri < 0) continue;
+        const n = g.attributes.position.count;
+        g.setAttribute("aDay", new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.5), 3)); g.setAttribute("aLamp", new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+        m.material = baked(m.material, "point");
+        points.add(m, [{ start: 0, count: n, room: points.room(F, ri) }]);
+      }
+      content.add(sg);
+    }
     // each outside face its own group, scaled down from its floor for the cutaway
     const facades = {};
     for (const side of ["front", "back", "left", "right"]) {
-      facades[side] = meshGroup(F.walls[side], M, { originY: F.base, name: `facade-${side}` });
+      facades[side] = box(F.walls[side], { originY: F.base, name: `facade-${side}` });
       // the style's sloped hoods, arches, columns and domes on this face drop with it in the cutaway
       const extra = F.facadeShapes && F.facadeShapes[side];
       if (extra && extra.length) { const sg = shapesGroup(extra, M); sg.position.y = -F.base; facades[side].add(sg); }
       content.add(facades[side]);
     }
-    content.add(contactShadows(F, M));
     // invisible tap targets, one per room
     const pick = F.rooms.map((r) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), new THREE.MeshBasicMaterial({ visible: false }));
@@ -209,68 +264,15 @@ export function buildScene(S, M) {
       return m;
     });
     root.add(group);
-    return { F, group, content, facades, interior, furniture, pick };
+    return { F, group, content, facades, interior, furniture, ceil, pick };
   });
 
   const roof = new THREE.Group();
-  roof.add(meshGroup(S.roof.boxes, M, { name: "roof" }));
+  roof.add(box(S.roof.boxes, { name: "roof" }));
   roof.add(shapesGroup(S.roof.shapes, M));
   root.add(roof);
 
-  // one warm lamp per storey for dusk (cheap: no shadows)
-  for (const f of floors) {
-    const lamp = new THREE.PointLight("#FFC98A", 0, S.footprint.width * 1.6, 1.6);
-    lamp.position.set(S.footprint.width / 2, f.F.base + 7.5, -S.footprint.depth / 2);
-    f.content.add(lamp);
-    f.lamp = lamp;
-  }
   return { root, site, floors, roof };
-}
-
-/**
- * Soft shadow along the foot of every wall, inside every room — the cue that
- * makes a room read as a room from above (what ambient occlusion would give, for
- * the cost of a few flat strips). Only where a wall really stands: an open-plan
- * edge between living and dining gets none.
- */
-function contactShadows(F, M) {
-  const walls = [...F.walls.inside, ...F.walls.front, ...F.walls.back, ...F.walls.left, ...F.walls.right]
-    .filter((b) => (b[6] === "int" || b[6] === "ext" || b[6] === "rail") && b[4] - b[1] > 1.5);
-  const pos = [], uv = [], idx = [];
-  const y = F.base + 0.045, w = 1.1;
-  // the stretches of a room edge a wall stands along: h edges at plan z = at over x, v edges at x = at over z
-  const covered = (o, at, a0, a1) => {
-    const segs = [];
-    for (const b of walls) {
-      const near = o === "h" ? b[2] - 0.05 <= at && at <= b[5] + 0.05 : b[0] - 0.05 <= at && at <= b[3] + 0.05;
-      if (!near) continue;
-      const s0 = Math.max(a0, o === "h" ? b[0] : b[2]), s1 = Math.min(a1, o === "h" ? b[3] : b[5]);
-      if (s1 - s0 > 0.3) segs.push([s0, s1]);
-    }
-    return segs;
-  };
-  const quad = (p0, p1, p2, p3) => {
-    const v = pos.length / 3;
-    for (const p of [p0, p1, p2, p3]) pos.push(p[0], y, -p[1]);
-    uv.push(0, 0, 0, 0, 1, 0, 1, 0);       // u = 0 at the wall, 1 a foot into the room
-    idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
-  };
-  for (const r of F.rooms) {
-    const x0 = r.x + 0.36, x1 = r.x + r.w - 0.36, z0 = r.z + 0.36, z1 = r.z + r.d - 0.36;
-    if (x1 - x0 < 2 || z1 - z0 < 2) continue;
-    for (const [s0, s1] of covered("h", r.z, x0, x1)) quad([s0, z0], [s1, z0], [s1, z0 + w], [s0, z0 + w]);
-    for (const [s0, s1] of covered("h", r.z + r.d, x0, x1)) quad([s0, z1], [s1, z1], [s1, z1 - w], [s0, z1 - w]);
-    for (const [s0, s1] of covered("v", r.x, z0, z1)) quad([x0, s0], [x0, s1], [x0 + w, s1], [x0 + w, s0]);
-    for (const [s0, s1] of covered("v", r.x + r.w, z0, z1)) quad([x1, s0], [x1, s1], [x1 - w, s1], [x1 - w, s0]);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  const mesh = new THREE.Mesh(g, M.contact);
-  mesh.renderOrder = 1;
-  mesh.name = "contact-shadows";
-  return mesh;
 }
 
 /**

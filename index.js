@@ -48,7 +48,8 @@ app.use("/wadi", helmet({
 }), express.static("vendor/wadi", { maxAge: "7d", index: "index.html" }));
 
 // Our own 3D dollhouse viewer (viewer3d/, three.js, MIT). No inline scripts,
-// no workers, no outside requests: script-src stays 'self'. Inline style
+// no outside requests: script-src stays 'self', which also covers its one worker
+// (dist/baker.js, the light solver, from this same folder). Inline style
 // attributes are set from code (palette swatches), hence style-src-attr.
 app.use("/viewer3d", helmet({
     contentSecurityPolicy: {

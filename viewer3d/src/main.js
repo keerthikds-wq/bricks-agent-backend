@@ -13,7 +13,6 @@
 // plus outside colour schemes and a day / evening switch.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
@@ -21,6 +20,10 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { makeMaterials, applyPalette, PALETTES } from "./materials.js";
 import { buildScene, buildPlan, FACADE_NORMAL } from "./build.js";
 import { Walker } from "./walk.js";
+import { LIGHT, ALL, twin, RoomPoints, layout, bake, airOf } from "./light.js";
+import { trimBoxes, lampList } from "./dress.js";
+import { repaint } from "./surfaces.js";
+import { SKY, skyMaterial, garden, farLight, ASIDE } from "./outdoors.js";
 
 const $ = (id) => document.getElementById(id);
 const post = (msg) => {
@@ -71,8 +74,16 @@ const DPR_MIN = Math.min(DEVICE_DPR, 1.5);
 let dpr = DPR_MAX;
 renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// Colour the way a camera sees it: bright windows roll off to white without turning lurid
+// (AgX), then a print's contrast and a little of the colour back.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", `vec3 CustomToneMapping( vec3 color ) {
+  vec3 c = clamp(AgXToneMapping(color), 0.0, 1.0);
+  c = pow(c, vec3(1.32)) * 1.16;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return clamp(mix(vec3(l), c, 1.2), 0.0, 1.0);
+}`);
+renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 stage.appendChild(renderer.domElement);
@@ -112,9 +123,9 @@ function makeFx() {
     c.addPass(new RenderPass(scene, camera));
     const ao = new GTAOPass(scene, camera, Math.max(1, size.x), Math.max(1, size.y));
     // in feet: shade reaches about two feet from a corner, fades with distance, never blackens
-    ao.updateGtaoMaterial({ radius: 2.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.0, samples: PHONE ? 10 : 16, distanceFallOff: 1, screenSpaceRadius: false });
+    ao.updateGtaoMaterial({ radius: 1.3, distanceExponent: 1.6, thickness: 2.5, scale: 1.0, samples: PHONE ? 10 : 16, distanceFallOff: 1, screenSpaceRadius: false });
     ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: PHONE ? 5 : 8, radiusExponent: 1, rings: 2, samples: PHONE ? 10 : 16 });
-    ao.blendIntensity = 0.85;
+    ao.blendIntensity = 0.6;                   // the baked light already shades the corners
     c.addPass(ao);
     c.addPass(new OutputPass());
     fx.composer = c; fx.ao = ao; fx.on = true;
@@ -139,53 +150,44 @@ function draw() {
   else renderer.render(scene, view);
 }
 
-// sky: a painted gradient dome (no image downloads)
-const skyU = { top: { value: new THREE.Color("#7FB2E5") }, horizon: { value: new THREE.Color("#F4EADB") }, bottom: { value: new THREE.Color("#DCD3C3") } };
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
-  uniforms: skyU, side: THREE.BackSide, depthWrite: false,
-  vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-  fragmentShader: "uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon, bottom, pow(-h, 0.4)); gl_FragColor = vec4(c, 1.0); }",
-}));
+// the sky: clouds and sun drawn by the graphics chip (no image downloads)
+SKY.gain.value = 1.9;             // the sky you look at is brighter than the light the house is balanced to
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), skyMaterial());
+sky.renderOrder = -1;
 scene.add(sky);
 scene.fog = new THREE.Fog("#EDE6DA", 260, 900);
 
 // the land beyond the plot: a soft field that fades into the horizon fog
-const land = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: "#AEB98F", roughness: 1 }));
+const land = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: "#8f9c63", roughness: 1 }));
 land.rotation.x = -Math.PI / 2;
 land.position.y = -0.2;
 land.receiveShadow = true;
 scene.add(land);
 
-// Image-based light: a soft studio room made in code (no download). Every surface gets the
-// light a real sky and ground would bounce onto it, and glass, tiles and granite their
-// reflections — the flat "computer model" look goes. The hemisphere fills a little less for it.
-{
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+// What shines in glass, granite and polished floors is this same sky; one picture of it for
+// the day and one for the evening, made here.
+const envs = { day: null, dusk: null };
+function makeEnv(T) {
+  const pm = new THREE.PMREMGenerator(renderer), sc = new THREE.Scene(), g = new THREE.SphereGeometry(40, 32, 16), was = {};
+  for (const k of ["top", "horizon", "bottom", "cloudLit", "cloudShade"]) { was[k] = SKY[k].value.clone(); SKY[k].value.set(T[k]); }
+  const d = SKY.disc.value; SKY.disc.value = 0.25; const gain = SKY.gain.value; SKY.gain.value = 1;
+  const mesh = new THREE.Mesh(g, skyMaterial()); sc.add(mesh);
+  const t = pm.fromScene(sc, 0.01, 1, 100);
+  for (const k in was) SKY[k].value.copy(was[k]);
+  SKY.disc.value = d; SKY.gain.value = gain; g.dispose(); mesh.material.dispose(); pm.dispose();
+  return t.texture;
 }
-const ENV_DAY = 0.4, ENV_DUSK = 0.1, ENV_WALK = 0.5;
-scene.environmentIntensity = ENV_DAY;
-const hemi = new THREE.HemisphereLight("#FFFFFF", "#BFA88A", 0.55);
-scene.add(hemi);
 const sun = new THREE.DirectionalLight("#FFF4E2", 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048);
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.04;
+sun.shadow.mapSize.set(PHONE ? 2048 : 4096, PHONE ? 2048 : 4096);
+sun.shadow.bias = -0.00008;              // over the whole depth of the sun's view: about half an inch
+sun.shadow.normalBias = 0.05;
+sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 
-const M = makeMaterials();
-// indoors the ceiling blocks the sun: a soft light that walks with you, like daylight bouncing off the floor
-const walkLight = new THREE.PointLight("#FFF1DD", 0, 34, 1.6);
-// behind and above your head, like light bouncing off the room — never a flashlight on a wall a foot away
-walkLight.position.set(0, 1.6, 3.2);
-camera.add(walkLight);
-scene.add(camera);
-// indoors only: daylight through the windows, from one fixed direction (no shadows — cheap)
-const daylight = new THREE.DirectionalLight("#FFF3E4", 0);
-daylight.position.set(0.55, 1, 0.3);
-scene.add(daylight, daylight.target);
+const M = makeMaterials(renderer, { quick: PHONE });
+const landPlain = land.material, landGrass = M.grass.clone();
+landPlain.color.set("#c3bda6"); landGrass.color.set("#c9c79f"); landGrass.normalScale.setScalar(0.35); land.material = landGrass;
 // where a tap-to-walk is taking you: a ring on the floor
 const marker = new THREE.Mesh(
   new THREE.RingGeometry(0.55, 0.85, 40),
@@ -224,11 +226,17 @@ function load(scn, opts = {}) {
     for (const g of plan.groups.values()) { scene.remove(g); dispose(g); }
     plan.groups.clear();
     S = scn;
-    built = buildScene(S, M);
+    trimBoxes(S);
+    const map = layout(S), points = new RoomPoints(S);
+    built = buildScene(S, M, { place: map.place, points });
+    built.points = points;
+    built.garden = garden(S, PHONE, M);
+    built.site.add(built.garden);
     scene.add(built.root);
     levels = [...built.floors];
     if (S.roof.walk) levels.push({ F: { index: S.floors.length, label: "Terrace", base: S.roof.base, walk: S.roof.walk, rooms: S.roof.rooms, stairRoom: S.roof.stairRoom, stair: null }, group: built.roof });
     fitSun();
+    startBake(map, points);
     buildChips();
     $("name").textContent = opts.title || S.name || "Your house";
     $("sub").textContent = `${S.floors.length === 1 ? "1 floor" : `${S.floors.length} floors`} · ${Math.round(S.footprint.width)}' × ${Math.round(S.footprint.depth)}'`;
@@ -261,25 +269,104 @@ function load(scn, opts = {}) {
   }
 }
 
+/** Work the house's light out in the background; until it lands the open sky stands in for it. */
+let bakedIn = 0;
+function startBake(map, points) {
+  bakedIn = 0;
+  dropProbes();
+  const lin = (c) => { const q = new THREE.Color(c); return [q.r, q.g, q.b].map((v) => v * Math.PI * DAY.env); };
+  const dir = sun.position.clone().sub(sun.target.position).normalize(), sc = new THREE.Color(DAY.sunC);
+  LIGHT.uniforms.uSkyE.value = 0.72 * Math.PI * DAY.env * 0.62;
+  bake(map, points, {
+    tris: new Float32Array(0), lamps: lampList(S), rooms: airOf(S), open: 5,
+    sun: { dir: [dir.x, dir.y, dir.z], e: DAY.sun, colour: [sc.r, sc.g, sc.b] },
+    sky: { top: lin(DAY.top), horizon: lin(DAY.horizon), ground: lin(DAY.bottom) },
+    passes: 5, rays: PHONE ? 69 : 111,
+  }, () => { dropProbes(); if (!bakedIn) tween(0.9, (k) => { bakedIn = k; }); });
+}
+/**
+ * A picture of the room from its middle, taken once per room and hour, for its polished floor,
+ * its granite and its mirror to reflect: the window where the window is, not a patch of open sky.
+ */
+const probes = new Map();
+let probeAt = null;
+function dropProbes() { for (const p of probes.values()) p.rt.dispose(); probes.clear(); probeAt = null; LIGHT.uniforms.uProbe.value = 0; for (const m of ALL) m.envMap = null; }
+function probeRoom(f, i) {
+  const r = f.F.rooms[i], key = `${f.F.index}:${i}:${dusk}`, U = LIGHT.uniforms;
+  if (probeAt === key) return;
+  let p = probes.get(key);
+  if (!p) {
+    const cam = new THREE.CubeCamera(0.2, 2000, new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }));
+    cam.position.set(r.x + r.w / 2, f.F.base + 4.6, -(r.z + r.d / 2));
+    U.uProbe.value = 0; for (const m of ALL) m.envMap = null;
+    marker.visible = false;
+    cam.update(renderer, scene);
+    const pm = new THREE.PMREMGenerator(renderer);
+    const m = built.points.meter(built.points.room(f.F, i));
+    p = { rt: pm.fromCubemap(cam.renderTarget.texture), at: cam.position.clone(), E: m ? m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value) : 1 };
+    cam.renderTarget.dispose(); pm.dispose();
+    probes.set(key, p);
+    // a few rooms are remembered; walking back to an older one takes its picture again
+    if (probes.size > 4) { const [k, q] = probes.entries().next().value; q.rt.dispose(); probes.delete(k); }
+  }
+  probeAt = key;
+  for (const m of ALL) { m.envMap = p.rt.texture; m.envMapIntensity = 1; }
+  U.uProbe.value = 1; U.uRoomE.value = p.E; U.pAt.value.copy(p.at);
+  U.pMin.value.set(r.x + 0.37, f.F.base, -(r.z + r.d) + 0.37); U.pMax.value.set(r.x + r.w - 0.37, f.F.base + 9.5, -r.z - 0.37);
+}
+/** How far the eye has opened: wide in a dim room, closed down in the sun. */
+let eye = 1;
+const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+function adapt(dt) {
+  const U = LIGHT.uniforms, inside = mode === "walk" && walker.active;
+  // from above, with the roof off, the rooms are lit by the open sky as well as their own light
+  const share = mode === "plan" ? 0 : mode === "dollhouse" ? 0.45 : 1;
+  U.uBaked.value += (bakedIn * share - U.uBaked.value) * Math.min(1, dt * 5);
+  // haze is for looking across the land, not down on the plan
+  const R = S.camera.radius, away = Math.hypot(camera.position.x - S.footprint.width / 2, camera.position.z + S.footprint.depth / 2);
+  scene.fog.near = mode === "plan" ? 1e6 : away + R * 0.9; scene.fog.far = mode === "plan" ? 2e6 : away + R * 10.5;
+  scene.fog.color.copy(SKY.horizon.value).multiplyScalar(SKY.gain.value * 0.82);
+  ASIDE.uHouse.value.set(S.footprint.width / 2, 0, -S.footprint.depth / 2); ASIDE.uClear.value = mode === "walk" && walker.active ? -1 : R * 0.45;
+  let want = (dusk ? DUSK.exp : DAY.exp) * (mode === "dollhouse" ? 1.2 : 1);
+  if (mode === "walk" && bakedIn) {
+    // which room the eye is in, on foot or on the way through the door
+    const p = camera.position, fl = built.floors.find((f) => p.y > f.F.base && p.y < f.F.base + 9.6), i = fl ? fl.F.rooms.findIndex((r) => p.x > r.x && p.x < r.x + r.w && -p.z > r.z && -p.z < r.z + r.d) : -1;
+    // the eye starts to open at the doorstep
+    if (!inside && i < 0 && fl === built.floors[0]) want *= 1 + 1.4 * Math.max(0, Math.min(1, (7 - p.z) / 6));
+    const m = i >= 0 ? built.points.meter(built.points.room(fl.F, i)) : null;
+    if (m && inside && !tweens.size && !walker.guiding) probeRoom(fl, i);
+    if (m) want = Math.max(want * 0.9, Math.min(want * 7, KEY / Math.max(0.05, m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value))));
+  }
+  if (!inside && probeAt) { probeAt = null; U.uProbe.value = 0; for (const m of ALL) { m.envMap = null; } }
+  eye += (want - eye) * Math.min(1, dt * (want < eye ? 2.6 : 1.7));
+  renderer.toneMappingExposure = eye;
+}
+
 function dispose(obj) {
-  obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
 }
 
 function fitSun() {
   const W = S.footprint.width, D = S.footprint.depth, R = Math.max(W, D) * 1.4 + 20;
   // land and haze sized to the house, so the scene reads the same at any size
   const r = S.camera.radius;
-  land.scale.setScalar(r * 12);
+  {
+    const k = r * 12, g = land.geometry, uv = g.attributes.uv, p = g.attributes.position;
+    land.scale.setScalar(k);
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * k * 0.6, p.getY(i) * k * 0.6);   // the turf's own size, a little larger
+    uv.needsUpdate = true;
+  }
   land.position.set(W / 2, -0.2, -D / 2);
-  scene.fog.near = r * 3.2;
-  scene.fog.far = r * 11;
+  scene.fog.near = r * 1.8;
+  scene.fog.far = r * 9;
   // from the front-left, the way an architect lights a render: the front in sun, the side
   // you see from the road in soft shade, and the house's shadow laid across the plot. Lit
   // from where you stand, both faces came out the same white and the house read flat.
-  sun.position.set(W / 2 - R * 0.6, R * 1.1, -D / 2 + R * 0.78);
+  sun.position.set(W / 2 - R * 1.55, R * 2.5 * (dusk ? DUSK.sunH : DAY.sunH), -D / 2 + R * 2.15);
+  SKY.sunDir.value.copy(sun.position).sub(new THREE.Vector3(W / 2, 0, -D / 2)).normalize();
   sun.target.position.set(W / 2, 0, -D / 2);
   const c = sun.shadow.camera;
-  c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = R * 4;
+  c.left = c.bottom = -R; c.right = c.top = R; c.near = R * 0.8; c.far = R * 7;
   c.updateProjectionMatrix();
 }
 
@@ -289,8 +376,9 @@ function fitSun() {
  * centre it there. A sphere fitted to a portrait phone's narrow width left the
  * house a small thing off to one side.
  */
-function fitView(dir, { lift = 0 } = {}) {
-  const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + 3 + lift;
+function fitView(dir, { lift = 0, open = false } = {}) {
+  // roof off, the top floor's cut walls are the top of it
+  const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + (open ? -5 : 3) + lift;
   const pts = [];
   for (const x of [-1, W + 1]) for (const y of [0, H]) for (const z of [1, -D - 1]) pts.push(new THREE.Vector3(x, y, z));
   const h = Math.max(1, stage.clientHeight);
@@ -393,6 +481,7 @@ function setMode(m, { fly = true } = {}) {
   $("styles").hidden = true;
   setCaps(m === "dollhouse");
   if (was === "plan" && m !== "plan") leavePlan();
+  dressRooms();
   if (m === "walk") return enterWalk();
   exitWalkUI();
   if (m === "plan") return enterPlan();
@@ -403,7 +492,7 @@ function setMode(m, { fly = true } = {}) {
     if (m === "dollhouse") {
       // higher, so you look down into the rooms
       const f = focus >= 0 ? built.floors[focus].F : null;
-      const v = fitView(new THREE.Vector3(0.42, 0.95, 0.86), { lift: f ? 0 : (built.floors.length - 1) * 12 });
+      const v = fitView(new THREE.Vector3(0.42, 0.95, 0.86), { lift: f ? 0 : (built.floors.length - 1) * 12, open: true });
       if (f) { const dy = f.base + 2 - v.target.y; v.target.y += dy; v.pos.y += dy; }
       flyTo(v.pos, v.target);
     } else {
@@ -412,6 +501,14 @@ function setMode(m, { fly = true } = {}) {
   }
 }
 
+/** Ceilings and what hangs from them are for people in the room: seen from above they are in the way. */
+function dressRooms() {
+  const up = mode === "walk" || mode === "outside";
+  for (const f of built.floors) { if (f.ceil) f.ceil.visible = up; for (const m of f.furniture.children) if (m.userData.hang) m.visible = up; }
+  // from above the house is a model on a table: no countryside round it
+  land.material = up ? landGrass : landPlain;
+  for (const m of built.garden.children) if (m.userData.far) m.visible = up;
+}
 /** Where each floor and the roof should sit for the current mode and focus. */
 function layoutFloors() {
   const n = built.floors.length;
@@ -502,7 +599,7 @@ function enterPlan() {
   plan.floor = fi;
   built.floors.forEach((f, i) => { f.group.visible = i === fi; f.group.position.y = 0; for (const g of Object.values(f.facades)) { g.scale.y = 1; facadeCut.set(g, 1); } });
   built.roof.visible = false;
-  if (built.site.children[1]) built.site.children[1].visible = false;     // trees would be cut through
+  if (built.garden) built.garden.visible = false;     // trees would be cut through
   const F = built.floors[fi].F;
   clipPlane.constant = F.base + PLAN_CUT;
   renderer.clippingPlanes = [clipPlane];
@@ -516,7 +613,7 @@ function enterPlan() {
 function leavePlan() {
   renderer.clippingPlanes = [];
   for (const g of plan.groups.values()) g.visible = false;
-  if (built.site.children[1]) built.site.children[1].visible = true;
+  if (built.garden) built.garden.visible = true;
   view = camera;
   $("scalebar").hidden = true;
 }
@@ -617,10 +714,18 @@ function walkFov() {
   const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(60) / 2) / a));
   return Math.max(55, Math.min(74, v));
 }
-function enterWalk(room = null, floorIndex = null) {
+/** The front door on the road side: where it is, and its leaf on a hinge (0 shut … 1 open). */
+function frontDoor(f) {
+  const q = (f.F.openings || []).find((o) => o.main && o.kind === "door" && o.o === "h" && Math.abs(o.at) < 0.6);
+  if (!q) return null;
+  const leaf = f.facades.front.children.find((m) => m.userData.material === "teak"), hz = -q.at;
+  return { x: (q.a + q.b) / 2, swing: (k, right) => { if (!leaf) return; const a = k * (right ? -1.65 : 1.65), hx = right ? q.b : q.a; leaf.rotation.y = a; leaf.position.set(hx - (hx * Math.cos(a) + hz * Math.sin(a)), leaf.position.y, hz - (-hx * Math.sin(a) + hz * Math.cos(a))); } };
+}
+function enterWalk(room = null, floorIndex = null, through = false) {
   if (mode === "plan") leavePlan();
   setCaps(false);
   mode = "walk";
+  dressRooms();
   markMode("walk");
   const fi = floorIndex ?? Math.max(0, focus);
   // everything back in place, walls up, ceilings on
@@ -632,21 +737,34 @@ function enterWalk(room = null, floorIndex = null) {
   controls.enabled = false;
   const f = built.floors[fi];
   const r = room || pickStartRoom(f.F);
-  // fly in, then hand over to the walker
-  const eyeY = f.F.base + S.heights.eye;
-  const cx = r.x + r.w / 2, cz = -(r.z + r.d / 2);
-  tween(1.0, (k) => {
-    camera.position.lerpVectors(orbitSaved.pos, new THREE.Vector3(cx, eyeY, cz), k);
-    camera.fov = lerp(40, walkFov(), k); camera.updateProjectionMatrix();
-  }, { done: () => { walker.enter(f, r, S.heights.eye); showWalkUI(); } });
-  // indoors: daylight from one side (walls facing different ways get different tones — that is
-  // what makes a room read as 3D), a soft bounce from behind you, and only a little flat ambient
-  tween(0.8, (k) => {
-    walkLight.intensity = lerp(0, dusk ? 20 : 30, k);
-    hemi.intensity = lerp(dusk ? DUSK.hemi : DAY.hemi, dusk ? 0.5 : 0.75, k);
-    scene.environmentIntensity = lerp(dusk ? ENV_DUSK : ENV_DAY, dusk ? 0.2 : ENV_WALK, k);
-    daylight.intensity = lerp(0, dusk ? 0.3 : 0.85, k);
-  });
+  const eyeY = f.F.base + S.heights.eye, spot = walker.bestSpot(f.F, r) || { x: r.x + r.w / 2, pz: r.z + r.d / 2, yaw: 0 };
+  const inside = () => { walker.enter(f, r, S.heights.eye); showWalkUI(); };
+  const way = fi === 0 && (through || !room) && frontDoor(f);
+  const route = way && walker.route(f.F, walker.nearestFree(f.F, way.x, 2.2), [spot.x, spot.pz]);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), ahead = V(spot.x - Math.sin(spot.yaw) * 6, eyeY - 0.5, -spot.pz - Math.cos(spot.yaw) * 6);
+  if (route) {
+    // the way a visitor comes: along to the gate, up the steps, the door swings open, in
+    const pts = [orbitSaved.pos, V(way.x + 1, eyeY + 3, 19), V(way.x, eyeY + 0.4, 7), V(way.x, eyeY, 1.4), ...route.map(([x, z]) => V(x, eyeY, -z)), V(spot.x, eyeY, -spot.pz)].filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 0.6);
+    const path = new THREE.CatmullRomCurve3(pts, false, "centripetal"), look0 = orbitSaved.target.clone(), door = V(way.x, eyeY - 0.3, 0), at = new THREE.Vector3(), hall = V(spot.x, eyeY - 0.5, -spot.pz), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // slower as the house comes close
+    const total = path.getLength(), near = (total - orbitSaved.pos.distanceTo(pts[1])) / total;
+    const pace = (k) => (k < 0.32 ? (1 - near) * sm(0, 0.36, k) / sm(0, 0.36, 0.32) : 1 - near + near * (1 - Math.pow(1 - (k - 0.32) / 0.68, 1.5)));
+    tween(5.2, (k) => {
+      const u = pace(k); path.getPointAt(Math.min(1, u), camera.position);
+      const z = camera.position.z, close = sm(16, 3, z);
+      at.lerpVectors(look0, door, sm(0, 0.3, k)); at.lerp(hall, sm(8, -1, z)); at.lerp(ahead, sm(0.72, 1, k));
+      if (at.distanceTo(camera.position) < 1.5) at.copy(ahead);
+      camera.lookAt(at);
+      way.swing(z > -3.5 ? close : 1 - sm(0.8, 0.98, k), spot.x < way.x);
+      camera.fov = lerp(40, walkFov(), sm(0, 0.6, k)); camera.updateProjectionMatrix();
+    }, { e: (t) => t, done: () => { way.swing(0, spot.x < way.x); inside(); } });
+  } else {
+    const p1 = V(spot.x, eyeY, -spot.pz), q0 = camera.quaternion.clone(), m = new THREE.Matrix4().lookAt(p1, ahead, UPV), q1 = new THREE.Quaternion().setFromRotationMatrix(m);
+    tween(1.1, (k) => {
+      camera.position.lerpVectors(orbitSaved.pos, p1, k); camera.quaternion.slerpQuaternions(q0, q1, k);
+      camera.fov = lerp(40, walkFov(), k); camera.updateProjectionMatrix();
+    }, { done: inside });
+  }
   $("labels").innerHTML = "";
 }
 function showWalkUI() {
@@ -705,11 +823,7 @@ function exitWalkUI() {
   $("walkui").hidden = true;
   camera.fov = 40; camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
-  walkLight.intensity = 0;
-  daylight.intensity = 0;
   marker.visible = false;
-  hemi.intensity = dusk ? DUSK.hemi : DAY.hemi;
-  scene.environmentIntensity = dusk ? ENV_DUSK : ENV_DAY;
   if (orbitSaved) { camera.position.copy(orbitSaved.pos); controls.target.copy(orbitSaved.target); }
   controls.update();
 }
@@ -877,6 +991,7 @@ function updateCutaway(dt) {
       const want = mode === "dollhouse" && facing ? CUT : 1;
       const cur = facadeCut.get(g) ?? 1;
       const next = cur + (want - cur) * Math.min(1, dt * 7);
+      if (Math.abs(next - cur) > 1e-3) renderer.shadowMap.needsUpdate = true;
       facadeCut.set(g, next);
       g.scale.y = next;
       // sunshades, glass and frames belong to a standing wall: hide them while it is lowered
@@ -913,30 +1028,44 @@ function setPalette(id, tell = true) {
   try { localStorage.setItem(`bricks3d.palette.${S?.elevation?.id || ""}`, p.id); } catch (_) { /* private mode */ }
   if (tell) post({ type: "palette", id: p.id });
 }
-// evening is blue hour, not brown: cool sky light on the walls, warm light in every window
-const DAY = { top: "#7FB2E5", horizon: "#F4EADB", bottom: "#DCD3C3", fog: "#EDE6DA", hemi: 0.55, env: ENV_DAY, hemiSky: "#FFFFFF", hemiGround: "#BFA88A", sun: 3.2, sunC: "#FFF4E2", glow: 0, glassOp: 0.55, lamp: 0, exp: 1.0, sunH: 1.1 };
-const DUSK = { top: "#1E2A55", horizon: "#E98A5E", bottom: "#2A2630", fog: "#4B4A68", hemi: 0.75, env: ENV_DUSK, hemiSky: "#7D8CC9", hemiGround: "#2B2530", sun: 0.7, sunC: "#FF8A4C", glow: 2.6, glassOp: 0.94, lamp: 46, exp: 1.15, sunH: 0.3 };
+// evening is blue hour, not brown: cool sky light on the walls, every room's own lamps in its windows
+const DAY = { top: "#3f78b8", horizon: "#d5e2ea", bottom: "#8f917c", cloudLit: "#ffffff", cloudShade: "#9fb0c2", env: 1, sun: 7.4, sunC: "#FFE7C4", exp: 0.74, sunH: 0.92, uDay: "#ffffff", dayK: 1, lampC: "#c9dfff", lampK: 0.5, glassOp: 0.2, glow: 0.35, shade: 0.35 };
+const DUSK = { top: "#1c356f", horizon: "#b7958c", bottom: "#33353c", cloudLit: "#d99a8c", cloudShade: "#465482", env: 0.3, sun: 0.16, sunC: "#ffb48a", exp: 1.8, sunH: 0.24, uDay: "#e6c9a8", dayK: 0.24, lampC: "#dfe9ff", lampK: 2.4, glassOp: 0.24, glow: 7, shade: 2.6 };
+const KEY = 2.1;             // how bright a room should land on the screen, whatever its light
+{
+  const skies = () => { envs.day = makeEnv(DAY); envs.dusk = makeEnv({ ...DUSK, top: "#4a4b5c", horizon: "#7d8094", cloudLit: "#8d8fae" }); };
+  skies();
+  // the graphics memory came back empty (the app was away): paint the finishes and the sky again
+  renderer.domElement.addEventListener("webglcontextrestored", () => setTimeout(() => {
+    repaint(renderer); skies(); scene.environment = dusk ? envs.dusk : envs.day; dropProbes(); renderer.shadowMap.needsUpdate = true;
+  }, 0));
+  scene.environment = envs.day; scene.environmentIntensity = DAY.env;
+  for (const k of ["top", "horizon", "bottom", "cloudLit", "cloudShade"]) SKY[k].value.set(DAY[k]);
+  LIGHT.uniforms.uLamp.value.set(DAY.lampC).multiplyScalar(DAY.lampK); SKY.sunC.value.set(DAY.sunC); sun.color.set(DAY.sunC); sun.intensity = DAY.sun; eye = DAY.exp;
+}
 function setTime(toDusk) {
+  if (toDusk === dusk && !tweens.size) return;
   dusk = toDusk;
   $("time").classList.toggle("on", dusk);
   $("time-label").textContent = dusk ? "Daytime" : "Evening";
-  const a = dusk ? DAY : DUSK, b = dusk ? DUSK : DAY;
-  const c = (x, y) => [new THREE.Color(x), new THREE.Color(y)];
-  const [t0, t1] = c(a.top, b.top), [h0, h1] = c(a.horizon, b.horizon), [g0, g1] = c(a.bottom, b.bottom), [f0, f1] = c(a.fog, b.fog), [s0, s1] = c(a.sunC, b.sunC);
-  const [k0, k1] = c(a.hemiSky, b.hemiSky), [q0, q1] = c(a.hemiGround, b.hemiGround);
-  const base = sun.position.clone();
-  tween(1.6, (k) => {
-    skyU.top.value.lerpColors(t0, t1, k); skyU.horizon.value.lerpColors(h0, h1, k); skyU.bottom.value.lerpColors(g0, g1, k);
-    scene.fog.color.lerpColors(f0, f1, k);
-    hemi.intensity = lerp(a.hemi, b.hemi, k);
-    if (mode !== "walk") scene.environmentIntensity = lerp(a.env, b.env, k);
-    hemi.color.lerpColors(k0, k1, k); hemi.groundColor.lerpColors(q0, q1, k);
+  const a = dusk ? DAY : DUSK, b = dusk ? DUSK : DAY, U = LIGHT.uniforms, A = {}, B = {};
+  for (const k of ["top", "horizon", "bottom", "cloudLit", "cloudShade", "sunC", "uDay", "lampC"]) { A[k] = new THREE.Color(a[k]); B[k] = new THREE.Color(b[k]); }
+  const y0 = sun.position.y, y1 = (y0 / a.sunH) * b.sunH;
+  tween(1.8, (k) => {
+    for (const n of ["top", "horizon", "bottom", "cloudLit", "cloudShade"]) SKY[n].value.lerpColors(A[n], B[n], k);
+    SKY.sunC.value.lerpColors(A.sunC, B.sunC, k); SKY.disc.value = lerp(dusk ? 1 : 0.5, dusk ? 0.5 : 1, k); SKY.gain.value = lerp(dusk ? 1.9 : 0.95, dusk ? 0.95 : 1.9, k);
+    if (k > 0.5) scene.environment = dusk ? envs.dusk : envs.day;
+    scene.environmentIntensity = lerp(a.env, b.env, k);
+    sun.intensity = lerp(a.sun, b.sun, k); sun.color.lerpColors(A.sunC, B.sunC, k);
+    sun.position.y = lerp(y0, y1, k);
+    SKY.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
+    U.uDay.value.lerpColors(A.uDay, B.uDay, k).multiplyScalar(lerp(a.dayK, b.dayK, k));
+    U.uLamp.value.lerpColors(A.lampC, B.lampC, k).multiplyScalar(lerp(a.lampK, b.lampK, k));
     M.glass.opacity = lerp(a.glassOp, b.glassOp, k);
-    sun.intensity = lerp(a.sun, b.sun, k); sun.color.lerpColors(s0, s1, k);
-    sun.position.y = lerp(base.y, (base.y / (dusk ? a.sunH : a.sunH)) * b.sunH, k);
-    M.glass.emissiveIntensity = lerp(a.glow, b.glow, k);
-    for (const f of built?.floors || []) f.lamp.intensity = lerp(a.lamp, b.lamp, k);
-    renderer.toneMappingExposure = lerp(a.exp, b.exp, k);
+    M.f.glow.emissiveIntensity = lerp(a.glow, b.glow, k); M.f.shade.emissiveIntensity = lerp(a.shade, b.shade, k);
+    for (const m of [M.f.glow, M.f.shade]) { const t = twin(m, "point"); if (t) t.emissiveIntensity = m.emissiveIntensity; }
+    farLight(new THREE.Color("#ffffff").lerp(new THREE.Color("#2e3350"), dusk ? k : 1 - k));
+    renderer.shadowMap.needsUpdate = true;
   });
   post({ type: "time", dusk });
 }
@@ -1087,6 +1216,8 @@ function stopTour(quiet = false) {
   if (mode === "outside" || mode === "dollhouse") controls.enabled = true;
   if (!quiet) showHint("Tour stopped — you're in control");
   post({ type: "tour", playing: false });
+  // the tour had picked a floor to show; the whole house is yours again
+  if (focus >= 0 && mode !== "plan") { focus = -1; markChips(false); if (mode !== "walk") layoutFloors(); }
 }
 const sqft = (n) => `${Math.round(n).toLocaleString("en-IN")} sq ft`;
 /** The rooms worth stepping into on a floor: the big ones, the living room first. */
@@ -1165,8 +1296,9 @@ async function playTour() {
     const rooms = tourRooms(f.F, f.F.index ? 2 : 3);
     if (i === 0) {
       focus = f.F.index;
-      enterWalk(rooms[0], f.F.index);
-      await wait(1500); if (!on()) return;
+      tourSay("Come in", "Through the front door");
+      enterWalk(rooms[0], f.F.index, true);
+      await until(() => walker.active, 9000); if (!on()) return;
     } else {
       const S0 = walker.stairUp();
       if (!S0) break;
@@ -1306,7 +1438,8 @@ $("gyro").onclick = () => setGyro(!gyro.on);
 const fpsWin = { t: 0, n: 0, slow: 0, fast: 0 };
 let settleUntil = 0;
 function quality(dt) {
-  renderer.shadowMap.autoUpdate = !(mode === "walk" && walker.active) || !!walker.guiding;
+  // the sun stands still: its shadows are drawn again only when something moves
+  renderer.shadowMap.autoUpdate = intro || tweens.size > 0 || performance.now() < settleUntil;
   if (intro || tweens.size || performance.now() < settleUntil || document.hidden) { fpsWin.t = 0; fpsWin.n = 0; return; }
   fpsWin.t += dt; fpsWin.n++;
   if (fpsWin.t < 2) return;
@@ -1320,9 +1453,7 @@ function quality(dt) {
 }
 const clock = new THREE.Clock();
 const perf = { frames: 0, cpuMs: 0, worstMs: 0 };
-function frame() {
-  const t0 = performance.now();
-  const dt = Math.min(clock.getDelta(), 0.12);
+function tick(dt) {
   quality(dt);
   stepTweens(dt);
   keyWalk(dt);
@@ -1350,11 +1481,17 @@ function frame() {
       const hereName = here ? here.name : "";
       for (const b of $("goto").children) b.classList.toggle("on", b.textContent === hereName);
     } else {
-      controls.update();
+      if (mode !== "walk") controls.update();        // on the way in, the path has the camera
       updateCutaway(dt);
     }
     updateLabels();
+    adapt(dt);
   }
+  sky.position.copy(view.position);
+}
+function frame() {
+  const t0 = performance.now();
+  tick(Math.min(clock.getDelta(), 0.12));
   draw();
   const ms = performance.now() - t0;
   perf.frames++; perf.cpuMs += ms; perf.worstMs = Math.max(perf.worstMs, ms);
@@ -1416,5 +1553,7 @@ window.bricks3d = {
   }),
 };
 // developer hook (only with ?dev in the URL): look inside while tuning performance
-if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { renderer, scene, camera, perf, M, sun, controls, walker, get levels() { return levels; } };
+if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { renderer, scene, camera, perf, M, sun, controls, walker, LIGHT, scene3: scene, get built() { return built; }, get eye() { return eye; },
+  /** Run the clock on without waiting for the screen, then draw: for checking pictures in a hidden tab. */
+  step(sec) { for (let t = 0; t < sec; t += 0.05) tick(0.05); renderer.shadowMap.needsUpdate = true; draw(); return renderer.domElement.toDataURL("image/jpeg", 0.92); }, get levels() { return levels; } };
 post({ type: "boot" });

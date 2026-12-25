@@ -9,7 +9,10 @@ const dist = path.join(__dirname, "dist");
 const html = path.join(dist, "index.html");
 let s = fs.readFileSync(html, "utf8");
 for (const file of ["viewer3d.js", "viewer3d.css"]) {
-  const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(dist, file))).digest("hex").slice(0, 10);
+  // the light solver is fetched with the viewer's own stamp (light.js), so either changing renews both
+  const own = crypto.createHash("sha256").update(fs.readFileSync(path.join(dist, file)));
+  if (file === "viewer3d.js") own.update(fs.readFileSync(path.join(dist, "baker.js")));
+  const hash = own.digest("hex").slice(0, 10);
   const re = new RegExp(`${file.replace(".", "\\.")}(\\?v=[a-f0-9]+)?`, "g");
   if (!re.test(s)) throw new Error(`${file} is not referenced in index.html`);
   s = s.replace(re, `${file}?v=${hash}`);

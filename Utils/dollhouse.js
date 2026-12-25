@@ -27,6 +27,7 @@
  */
 
 const { designStair } = require("./stairDesign");
+const { furnishRoom, boxesOf } = require("./furnish");
 
 const FLOOR_H = 10, SLAB = 0.5, WALL_H = FLOOR_H - SLAB, T = 0.75, PLINTH = 2;
 const PARAPET = 3.5, RAIL = 3.5, STAIR_RAIL = 3;
@@ -198,123 +199,6 @@ function wallBoxes(piece, ops, base) {
 
 /* ─────────────────────────────── stairs ──────────────────────────────── */
 
-/* ────────────────────────────── furniture ─────────────────────────────── */
-
-const WOOD = "#9A6B45", FABRIC = "#7D8FA6", LINEN = "#F3EFE7", STONE = "#C9C3B8";
-
-/**
- * A room's furniture that never stands in a doorway: the layout is tried as
- * drawn and mirrored (left–right, front–back, both), and the first that keeps
- * every door's 3' clear zone free wins; if none does, the fewest pieces that
- * block are left out rather than blocking the way.
- */
-function furnishClear(r, base, zones) {
-    const mine = zones.filter((z) => z.x1 > r.x && z.x0 < r.x + r.w && z.z1 > r.y && z.z0 < r.y + r.d);
-    const blocks = (b) => b[4] > base + 0.5 && mine.some((z) => b[0] < z.x1 && b[3] > z.x0 && b[2] < z.z1 && b[5] > z.z0);
-    const flip = (b, fx, fz) => {
-        const [x0, y0, z0, x1, y1, z1, m] = b;
-        const X0 = fx ? 2 * r.x + r.w - x1 : x0, X1 = fx ? 2 * r.x + r.w - x0 : x1;
-        const Z0 = fz ? 2 * r.y + r.d - z1 : z0, Z1 = fz ? 2 * r.y + r.d - z0 : z1;
-        return [r2(X0), y0, r2(Z0), r2(X1), y1, r2(Z1), m];
-    };
-    const plain = furnish(r, base);
-    let best = null;
-    for (const [fx, fz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        const items = plain.map((b) => flip(b, fx, fz));
-        const bad = items.filter(blocks).length;
-        if (!best || bad < best.bad) best = { items, bad };
-        if (!bad) break;
-    }
-    return best ? best.items.filter((b) => !blocks(b)) : [];
-}
-
-/** Simple massing sized to Indian norms — enough to read a room, not a catalogue. */
-function furnish(r, base) {
-    const out = [];
-    const { x, y, w, d } = r;
-    const cx = x + w / 2, m = 0.6;
-    const put = (x0, z0, x1, z1, y0, y1, c) => { if (x1 - x0 > 0.3 && z1 - z0 > 0.3) out.push(box(x0, base + y0, z0, x1, base + y1, z1, `f:${c}`)); };
-    switch (r.type) {
-        case "master_bedroom": case "bedroom": {
-            const bw = Math.min(r.type === "master_bedroom" ? 6 : 5, w - 2 * m), bl = Math.min(6.5, d - 2.5);
-            if (bw < 3 || bl < 4) break;
-            const z1 = y + d - m;
-            put(cx - bw / 2, z1 - bl, cx + bw / 2, z1, 0, 1.0, WOOD);
-            put(cx - bw / 2 + 0.1, z1 - bl + 0.1, cx + bw / 2 - 0.1, z1 - 0.1, 1.0, 1.6, LINEN);
-            put(cx - bw / 2, z1 - 0.35, cx + bw / 2, z1, 0, 3.2, WOOD);
-            put(cx - bw / 2 + 0.4, z1 - 1.6, cx + bw / 2 - 0.4, z1 - 0.5, 1.6, 2.0, "#E4DCCF");
-            put(cx - bw / 2 + 0.1, z1 - bl + 0.1, cx + bw / 2 - 0.1, z1 - bl * 0.45, 1.6, 1.7, "#C9785A");
-            if (w - bw > 5) put(x + m, y + d - m - 6, x + m + 2, y + d - m, 0, 6.5, WOOD);
-            break;
-        }
-        case "living": {
-            const sw = Math.min(7, w - 2 * m);
-            if (sw < 4 || d < 7) break;
-            const z1 = y + d - m;
-            put(cx - sw / 2, z1 - 2.8, cx + sw / 2, z1, 0, 1.4, FABRIC);
-            put(cx - sw / 2, z1 - 0.7, cx + sw / 2, z1, 1.4, 2.8, "#6A7B92");
-            put(cx - 2.6, z1 - 7.4, cx + 2.6, z1 - 3.6, 0, 0.04, "#C9A27A");
-            put(cx - 1.6, z1 - 6.2, cx + 1.6, z1 - 4.4, 0, 1.3, WOOD);
-            if (d > 11) put(cx - 2.5, y + m, cx + 2.5, y + m + 1.4, 0, 1.8, "#4C525C");
-            break;
-        }
-        case "dining": {
-            if (w < 7 || d < 7) break;
-            const tw = Math.min(5, w - 4), tl = 3, cz = y + d / 2;
-            put(cx - tw / 2, cz - tl / 2, cx + tw / 2, cz + tl / 2, 0, 2.5, WOOD);
-            for (const s of [-1, 1]) for (const k of [-0.25, 0.25]) {
-                const chx = cx + k * tw, chz = cz + s * (tl / 2 + 0.9);
-                put(chx - 0.7, chz - 0.7, chx + 0.7, chz + 0.7, 0, 1.5, "#B38A63");
-                put(chx - 0.7, s > 0 ? chz + 0.55 : chz - 0.7, chx + 0.7, s > 0 ? chz + 0.7 : chz - 0.55, 1.5, 3.2, "#B38A63");
-            }
-            break;
-        }
-        case "kitchen": {
-            const deep = 2;
-            put(x + 0.4, y + d - deep - 0.4, x + w - 0.4, y + d - 0.4, 0, 2.8, STONE);
-            put(x + 0.4, y + d - deep - 0.4, x + w - 0.4, y + d - 0.4, 2.8, 2.95, "#2F3540");
-            if (d > 6) put(x + 0.4, y + 0.6, x + 0.4 + deep, y + d - deep - 0.4, 0, 2.8, STONE);
-            put(x + w / 2 - 1, y + d - deep, x + w / 2 + 1, y + d - 0.6, 2.95, 3.05, "#1C1F24");
-            put(x + 0.4, y + d - 1.6, x + w - 0.4, y + d - 0.4, 5, 7, "#E9E3D8");
-            break;
-        }
-        case "bathroom": case "toilet": {
-            if (w < 3 || d < 3) break;
-            put(x + w - 2.3, y + d - 2.6, x + w - 0.6, y + d - 0.5, 0, 1.4, "#FAFAF7");
-            put(x + 0.5, y + d - 1.7, x + 2.0, y + d - 0.5, 2.5, 2.9, "#FAFAF7");
-            break;
-        }
-        case "pooja":
-            put(cx - 1, y + d - 2, cx + 1, y + d - 0.5, 0, 3, "#C8922E");
-            put(cx - 0.6, y + d - 1.6, cx + 0.6, y + d - 0.7, 3, 3.9, "#E0B14A");
-            break;
-        case "study":
-            put(x + m, y + d - 2.4, x + Math.min(w - m, m + 4.5), y + d - m, 2.4, 2.55, WOOD);
-            put(x + m, y + d - 2.4, x + m + 0.2, y + d - m, 0, 2.4, WOOD);
-            break;
-        case "utility":
-            put(x + 0.5, y + d - 2.4, x + 2.4, y + d - 0.5, 0, 2.8, "#F4F4F0");
-            break;
-        case "parking": {
-            const cw = Math.min(5.8, w - 1.6), cl = Math.min(13.5, d - 2);
-            if (cw < 4.5 || cl < 9) break;
-            const c0 = y + (d - cl) / 2;
-            put(cx - cw / 2, c0, cx + cw / 2, c0 + cl, 0.7, 2.9, "#B4532A");
-            put(cx - cw / 2 + 0.35, c0 + cl * 0.32, cx + cw / 2 - 0.35, c0 + cl * 0.74, 2.9, 4.5, "#38424F");
-            for (const fz of [0.18, 0.78]) for (const sx of [-1, 1]) {
-                const wx = cx + sx * (cw / 2 - 0.35), wz = c0 + cl * fz;
-                put(wx - 0.35, wz - 0.9, wx + 0.35, wz + 0.9, 0, 1.4, "#1F2328");
-            }
-            break;
-        }
-        case "balcony": case "sitout":
-            if (w > 4 && d > 3) put(x + 0.8, y + d - 1.6, x + 1.8, y + d - 0.6, 0, 1.2, "#5E8C5A");
-            break;
-        default:
-    }
-    return out;
-}
-
 /* ─────────────────────────────── the scene ─────────────────────────────── */
 
 /**
@@ -392,22 +276,33 @@ function dollhouse(floors, opts = {}) {
     floors.forEach((fl, i) => {
         const g = { ...fl.geometry, cuts: [...(designs[i]?.cuts.below || []), ...(designs[i - 1]?.cuts.above || [])] };
         const base = baseOf(i);
-        const F = { index: i, label: fl.label, base, height: FLOOR_H, rooms: [], slab: [], floors: [], walls: { inside: [], front: [], back: [], left: [], right: [] }, detail: [], furniture: [], stairs: [], walk: null };
+        const F = { index: i, label: fl.label, base, height: FLOOR_H, rooms: [], slab: [], floors: [], walls: { inside: [], front: [], back: [], left: [], right: [] }, detail: [], furniture: [], items: [], stairs: [], walk: null };
         // the deck below: the plinth for the ground floor, else a slab with the stair well open
         if (i > 0) {
             const well = designs[i - 1] ? designs[i - 1].well : null;
             for (const rc of slabMinus({ x: 0, y: 0, w: W, d: D }, well)) F.slab.push(box(rc.x, base - SLAB, rc.y, rc.x + rc.w, base, rc.y + rc.d, "slab"));
         }
-        // a 3'-deep clear zone either side of every doorway: furniture keeps out
+        // a clear strip either side of every doorway (2'6": a person and the swinging leaf): furniture keeps out
         const zones = g.doors.map((d) => {
             const a = Math.min(d.a, d.b), b = Math.max(d.a, d.b);
-            return d.o === "h" ? { x0: a - 0.25, x1: b + 0.25, z0: d.at - 3, z1: d.at + 3 } : { x0: d.at - 3, x1: d.at + 3, z0: a - 0.25, z1: b + 0.25 };
+            return d.o === "h" ? { x0: a - 0.25, x1: b + 0.25, z0: d.at - 2.9, z1: d.at + 2.9 } : { x0: d.at - 2.9, x1: d.at + 2.9, z0: a - 0.25, z1: b + 0.25 };
         });
-        for (const r of g.rooms) {
+        // …and where you step on and off the stair
+        const steps = g.cuts.map((c) => ({ kind: "gap", o: c.o, at: c.at, a: Math.min(c.a, c.b), b: Math.max(c.a, c.b) }));
+        for (const c of steps) zones.push(c.o === "h" ? { x0: c.a, x1: c.b, z0: c.at - 2.6, z1: c.at + 2.6 } : { x0: c.at - 2.6, x1: c.at + 2.6, z0: c.a, z1: c.b });
+        // doors and windows as lines on the plan, for the Plan view's symbols and for dressing the rooms
+        F.openings = [
+            ...g.doors.map((d) => ({ kind: d.open ? "gap" : "door", o: d.o, at: r2(d.at), a: r2(Math.min(d.a, d.b)), b: r2(Math.max(d.a, d.b)), main: !!d.main })),
+            ...g.windows.map((w) => ({ kind: "window", o: w.o, at: r2(w.at), a: r2(Math.min(w.a, w.b)), b: r2(Math.max(w.a, w.b)) })),
+        ];
+        g.rooms.forEach((r, ri) => {
             F.rooms.push({ name: r.name, type: r.type, x: r2(r.x), z: r2(r.y), w: r2(r.w), d: r2(r.d), area: Math.round(r.w * r.d) });
             if (!(i > 0 && r.type === "stairs")) F.floors.push(box(r.x, base, r.y, r.x + r.w, base + 0.03, r.y + r.d, `floor:${FLOOR_FINISH[r.type] || "tile"}`));
-            F.furniture.push(...furnishClear(r, base, zones));
-        }
+            // real pieces for the viewer to model, and the same pieces as solids (walk grid, light, plan)
+            const pieces = furnishRoom(r, zones, [...F.openings, ...steps]);
+            F.items.push(...pieces.map((p) => ({ ...p, room: ri })));
+            F.furniture.push(...boxesOf(pieces, base));
+        });
         for (const piece of wallPieces(g)) {
             const ops = openingsOn(piece, g);
             const { solid, extra } = wallBoxes(piece, ops, base);
@@ -441,11 +336,6 @@ function dollhouse(floors, opts = {}) {
             free: [...(designs[i]?.footArea || []), ...(designs[i - 1]?.arrivalArea || [])],
         });
         F.stairRoom = sr ? { x: r2(sr.x), z: r2(sr.y), w: r2(sr.w), d: r2(sr.d) } : null;
-        // doors and windows as lines on the plan, for the Plan view's symbols (door swings, glass)
-        F.openings = [
-            ...g.doors.map((d) => ({ kind: d.open ? "gap" : "door", o: d.o, at: r2(d.at), a: r2(Math.min(d.a, d.b)), b: r2(Math.max(d.a, d.b)), main: !!d.main })),
-            ...g.windows.map((w) => ({ kind: "window", o: w.o, at: r2(w.at), a: r2(Math.min(w.a, w.b)), b: r2(Math.max(w.a, w.b)) })),
-        ];
         // the climb from this floor, for the walker (local frame + where to stand)
         F.stair = designs[i] ? { ...designs[i].walk, foot: designs[i].foot, head: designs[i].head, to: i + 1, report: stairsReport.find((x) => x.floor === fl.label) } : null;
         out.floors.push(F);
