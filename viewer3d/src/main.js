@@ -13,17 +13,16 @@
 // plus outside colour schemes and a day / evening switch.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { makeMaterials, applyPalette, PALETTES } from "./materials.js";
 import { buildScene, buildPlan, FACADE_NORMAL } from "./build.js";
 import { Walker } from "./walk.js";
+import { Lens } from "./lens.js";
+import { Pace, look, aim, straight } from "./nav.mjs";
 import { LIGHT, ALL, twin, RoomPoints, layout, bake, airOf } from "./light.js";
 import { trimBoxes, lampList } from "./dress.js";
 import { repaint } from "./surfaces.js";
 import { SKY, skyMaterial, garden, farLight, ASIDE } from "./outdoors.js";
+import { earth, streetNight } from "./street.js";
 
 const $ = (id) => document.getElementById(id);
 const post = (msg) => {
@@ -44,8 +43,9 @@ const ease = {
   inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
   back: (t) => { const c = 1.45; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
 };
-function tween(dur, fn, { e = ease.inOut, delay = 0, done } = {}) {
-  const tw = { t: -delay, dur: reduceMotion ? 0.001 : dur, fn, e, done };
+// `cast`: something that throws a shadow is moving, so shadows are drawn again as it goes
+function tween(dur, fn, { e = ease.inOut, delay = 0, done, cast = false } = {}) {
+  const tw = { t: -delay, dur: reduceMotion ? 0.001 : dur, fn, e, done, cast };
   tweens.add(tw);
   return tw;
 }
@@ -53,6 +53,7 @@ function stepTweens(dt) {
   for (const tw of [...tweens]) {
     tw.t += dt;
     if (tw.t < 0) continue;
+    if (tw.cast) renderer.shadowMap.needsUpdate = true;
     const k = Math.min(1, tw.t / tw.dur);
     tw.fn(tw.e(k));
     if (k >= 1) { tweens.delete(tw); tw.done?.(); }
@@ -62,18 +63,20 @@ const lerp = (a, b, k) => a + (b - a) * k;
 
 /* ───────────────────────────── renderer ───────────────────────────── */
 const stage = $("stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 // A phone's 3× screen at full resolution, with soft shadows, is what made walking crawl:
 // start at a sensible density for the device, then let the frame rate decide (see quality()).
 const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
-// Sharpness: a phone's screen is 2–3× dense. 1× (where a slow frame used to push it, for good)
-// smears every edge; 2× is crisp on any phone. Never below 1.5× on a dense screen.
+// The canvas is 2× dense at most (crisp on any phone); how much of that the house is drawn at
+// follows the frame rate, in small steps the lens sharpens back up (nav.mjs Pace, lens.js).
 const DEVICE_DPR = window.devicePixelRatio || 1;
 const DPR_MAX = Math.min(DEVICE_DPR, 2);
-const DPR_MIN = Math.min(DEVICE_DPR, 1.5);
-let dpr = DPR_MAX;
-renderer.setPixelRatio(dpr);
+const LEVELS = [{ scale: 1 }, { scale: 0.86 }, { scale: 0.74 }, { scale: 0.64, shade: false }, { scale: 0.52, shade: false, glow: false }];
+const pace = new Pace(LEVELS.length, PHONE ? 1 : 0);
+renderer.setPixelRatio(DPR_MAX);
+renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;            // the sun stands still: shadows are drawn again only when something moves
 renderer.shadowMap.type = THREE.PCFShadowMap;
 // Colour the way a camera sees it: bright windows roll off to white without turning lurid
 // (AgX), then a print's contrast and a little of the colour back.
@@ -106,48 +109,30 @@ const PLAN_CUT = 4;                                       // feet above the floo
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 let view = camera;                                        // the camera drawing the frame
 
-/*
- * Ambient occlusion: the soft contact shade where a wall meets the floor, under a sunshade,
- * round a sofa's feet, in a room's corners — what makes a model read as a real place.
- * It costs a second look at the scene each frame, so the frame rate decides: a phone that
- * can't keep up loses it first (before any sharpness), and keeps it off for the visit.
- * Drawn through a 4× multisampled target so edges stay as clean as without it.
- */
-const fx = { composer: null, ao: null, on: false, blocked: /[?&]noao(&|$)/.test(location.search) };
-function makeFx() {
-  if (fx.blocked || fx.composer) return;
-  try {
-    const size = renderer.getSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-    const c = new EffectComposer(renderer, rt);
-    c.addPass(new RenderPass(scene, camera));
-    const ao = new GTAOPass(scene, camera, Math.max(1, size.x), Math.max(1, size.y));
-    // in feet: shade reaches about two feet from a corner, fades with distance, never blackens
-    ao.updateGtaoMaterial({ radius: 1.3, distanceExponent: 1.6, thickness: 2.5, scale: 1.0, samples: PHONE ? 10 : 16, distanceFallOff: 1, screenSpaceRadius: false });
-    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: PHONE ? 5 : 8, radiusExponent: 1, rings: 2, samples: PHONE ? 10 : 16 });
-    ao.blendIntensity = 0.6;                   // the baked light already shades the corners
-    c.addPass(ao);
-    c.addPass(new OutputPass());
-    fx.composer = c; fx.ao = ao; fx.on = true;
-    sizeFx();
-  } catch (e) {
-    fx.composer = null; fx.ao = null; fx.on = false; fx.blocked = true;
+/* The lens (lens.js) draws every view, on every phone: contact shade, the glow of a bright window, the
+ * print. Slowing down only makes it draw a little less; nothing is ever rebuilt half way through a walk. */
+let lens = null;
+if (!/[?&]plain(&|$)/.test(location.search)) try { lens = new Lens(renderer, { phone: PHONE }); } catch (_) { lens = null; }
+function sizeLens() {
+  if (!lens) return;
+  const L = LEVELS[pace.level];
+  lens.shade = L.shade !== false && !/[?&]noao(&|$)/.test(location.search); lens.glow = L.glow !== false;
+  lens.size(stage.clientWidth * renderer.getPixelRatio(), stage.clientHeight * renderer.getPixelRatio(), L.scale);
+}
+/** One frame. */
+function draw(cam = view) {
+  // shadows fall from the whole house, whatever part of it is being drawn
+  renderer.info.reset();
+  const recast = renderer.shadowMap.needsUpdate && seen;
+  if (recast) showRooms(null);
+  if (lens) {
+    try {
+      const walking = mode === "walk";
+      lens.render(scene, cam, { exposure: renderer.toneMappingExposure, shade: walking ? 0.75 : 0.6, glow: walking ? 0.055 : 0.035, vig: walking ? 0.2 : 0.06 });
+    } catch (_) { lens = null; renderer.setRenderTarget(null); }
   }
-}
-function sizeFx() {
-  if (!fx.composer) return;
-  fx.composer.setPixelRatio(renderer.getPixelRatio());
-  fx.composer.setSize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight));
-}
-function dropFx() {
-  fx.on = false; fx.blocked = true;
-  if (fx.composer) { try { fx.composer.dispose(); fx.ao.dispose(); } catch (_) { /* gone anyway */ } }
-  fx.composer = null; fx.ao = null;
-}
-/** One frame: through the ambient-occlusion passes when they are on and the house is seen in perspective. */
-function draw() {
-  if (fx.on && fx.composer && view === camera) fx.composer.render();
-  else renderer.render(scene, view);
+  if (!lens) renderer.render(scene, cam);
+  if (recast) showRooms(seen);
 }
 
 // the sky: clouds and sun drawn by the graphics chip (no image downloads)
@@ -187,11 +172,11 @@ scene.add(sun, sun.target);
 
 const M = makeMaterials(renderer, { quick: PHONE });
 const landPlain = land.material, landGrass = M.grass.clone();
-landPlain.color.set("#c3bda6"); landGrass.color.set("#c9c79f"); landGrass.normalScale.setScalar(0.35); land.material = landGrass;
+landPlain.color.set("#c3bda6"); landGrass.color.set("#b9b493"); landGrass.normalScale.setScalar(0.35); earth(landGrass); land.material = landGrass;
 // where a tap-to-walk is taking you: a ring on the floor
 const marker = new THREE.Mesh(
-  new THREE.RingGeometry(0.55, 0.85, 40),
-  new THREE.MeshBasicMaterial({ color: "#C8643B", transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
+  new THREE.RingGeometry(0.42, 0.56, 48),
+  new THREE.MeshBasicMaterial({ color: "#ffd48a", transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
 marker.rotation.x = -Math.PI / 2;
 marker.renderOrder = 10;
 marker.visible = false;
@@ -212,7 +197,8 @@ function resize() {
   if (mode === "walk" && walker.active) camera.fov = walkFov();   // turning the phone re-opens the lens
   camera.updateProjectionMatrix();
   if (mode === "plan" && S) fitPlan(true);
-  sizeFx();
+  sizeLens();
+  wake();
 }
 window.addEventListener("resize", resize);
 
@@ -222,6 +208,7 @@ function load(scn, opts = {}) {
     if (!scn || !Array.isArray(scn.floors) || !scn.floors.length) throw new Error("no floors");
     // a new style for the same house: no intro, same view, same floor
     const keep = !!(opts.keep && built && S);
+    stopFlight(); stopMoves(); seen = null; seenAt = "";
     if (built) { scene.remove(built.root); dispose(built.root); }
     for (const g of plan.groups.values()) { scene.remove(g); dispose(g); }
     plan.groups.clear();
@@ -248,19 +235,32 @@ function load(scn, opts = {}) {
     buildPalettes();
     showStyle();
     resize();
-    // build every shader now, not in the first frames (they were 1.7 s, and read as "slow phone")
-    makeFx();
-    try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
+    // Build every shader before anything moves: the first frames used to wait for them, and read as a slow
+    // phone. They are built for the lens (light values, not screen colours), the only way the house is drawn.
+    renderer.shadowMap.needsUpdate = true;
     settleUntil = performance.now() + 2500;
     $("restyle").hidden = true;
     clearTimeout(restyleTimer);
-    if (keep) {
-      $("loading").classList.add("gone");
-      hideUI(false);
-      setMode(mode === "walk" ? "outside" : mode, { fly: false });
-      if (S.elevation) showHint(`${S.elevation.name}${S.elevation.note ? " — " + S.elevation.note : ""}`);
-      setTimeout(() => post({ type: "settled" }), 900);
-    } else playIntro();
+    let begun = false;
+    const begin = () => {
+      if (begun || S !== scn) return;
+      begun = true;
+      settleUntil = performance.now() + 1500; wake(3000);
+      if (keep) {
+        $("loading").classList.add("gone");
+        hideUI(false);
+        setMode(mode === "walk" ? "outside" : mode, { fly: false });
+        if (S.elevation) showHint(`${S.elevation.name}${S.elevation.note ? " — " + S.elevation.note : ""}`);
+        setTimeout(() => post({ type: "settled" }), 900);
+      } else playIntro();
+    };
+    if (keep) begin();
+    else {
+      let built1 = null;
+      try { renderer.setRenderTarget(lens ? lens.main : null); built1 = renderer.compileAsync(scene, camera); } catch (_) { /* on first draw instead */ }
+      renderer.setRenderTarget(null);
+      if (built1) { built1.then(begin, begin); setTimeout(begin, 5000); } else begin();
+    }
     post({ type: "ready", floors: S.floors.length });
     return { ok: true };
   } catch (e) {
@@ -289,30 +289,82 @@ function startBake(map, points) {
  * its granite and its mirror to reflect: the window where the window is, not a patch of open sky.
  */
 const probes = new Map();
-let probeAt = null;
-function dropProbes() { for (const p of probes.values()) p.rt.dispose(); probes.clear(); probeAt = null; LIGHT.uniforms.uProbe.value = 0; for (const m of ALL) m.envMap = null; }
-function probeRoom(f, i) {
+let probeAt = null, shot = null, pmrem = null, cube = null;
+function dropProbes() { for (const p of probes.values()) p.rt.dispose(); probes.clear(); probeAt = shot = null; LIGHT.uniforms.uProbe.value = 0; for (const m of ALL) m.envMap = null; }
+/**
+ * Taken one side at a time, a side a frame, and faded in: all six at once, the moment you came
+ * through a door, was a stumble at every threshold.
+ */
+function probeRoom(f, i, dt) {
   const r = f.F.rooms[i], key = `${f.F.index}:${i}:${dusk}`, U = LIGHT.uniforms;
-  if (probeAt === key) return;
-  let p = probes.get(key);
-  if (!p) {
-    const cam = new THREE.CubeCamera(0.2, 2000, new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }));
-    cam.position.set(r.x + r.w / 2, f.F.base + 4.6, -(r.z + r.d / 2));
-    U.uProbe.value = 0; for (const m of ALL) m.envMap = null;
-    marker.visible = false;
-    cam.update(renderer, scene);
-    const pm = new THREE.PMREMGenerator(renderer);
-    const m = built.points.meter(built.points.room(f.F, i));
-    p = { rt: pm.fromCubemap(cam.renderTarget.texture), at: cam.position.clone(), E: m ? m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value) : 1 };
-    cam.renderTarget.dispose(); pm.dispose();
-    probes.set(key, p);
-    // a few rooms are remembered; walking back to an older one takes its picture again
-    if (probes.size > 4) { const [k, q] = probes.entries().next().value; q.rt.dispose(); probes.delete(k); }
+  if (probeAt === key) { U.uProbe.value = Math.min(1, U.uProbe.value + dt * 3); return; }
+  const p = probes.get(key);
+  if (p) {
+    // the last room's picture goes as this one comes
+    U.uProbe.value -= dt * 7;
+    if (probeAt && U.uProbe.value > 0) return;
+    U.uProbe.value = 0; probeAt = key; shot = null;
+    probes.delete(key); probes.set(key, p);
+    for (const m of ALL) { m.envMap = p.rt.texture; m.envMapIntensity = 1; }
+    U.uRoomE.value = p.E; U.pAt.value.copy(p.at);
+    U.pMin.value.set(r.x + 0.37, f.F.base, -(r.z + r.d) + 0.37); U.pMax.value.set(r.x + r.w - 0.37, f.F.base + 9.5, -r.z - 0.37);
+    return;
   }
-  probeAt = key;
-  for (const m of ALL) { m.envMap = p.rt.texture; m.envMapIntensity = 1; }
-  U.uProbe.value = 1; U.uRoomE.value = p.E; U.pAt.value.copy(p.at);
-  U.pMin.value.set(r.x + 0.37, f.F.base, -(r.z + r.d) + 0.37); U.pMax.value.set(r.x + r.w - 0.37, f.F.base + 9.5, -r.z - 0.37);
+  if (!cube) cube = new THREE.CubeCamera(0.2, 2000, new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }));
+  if (!shot || shot.key !== key) {
+    shot = { key, side: 0, rooms: seeFrom(f.F, r.x + r.w / 2, r.z + r.d / 2) };
+    cube.position.set(r.x + r.w / 2, f.F.base + 4.6, -(r.z + r.d / 2));
+    if (cube.coordinateSystem !== renderer.coordinateSystem) { cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem(); }
+    cube.updateMatrixWorld(true);
+  }
+  if (shot.side < 6) {
+    const was = U.uProbe.value, ring = marker.visible;
+    U.uProbe.value = 0; marker.visible = false; showRooms(shot.rooms);
+    renderer.setRenderTarget(cube.renderTarget, shot.side++); renderer.render(scene, cube.children[shot.side - 1]); renderer.setRenderTarget(null);
+    U.uProbe.value = was; marker.visible = ring; showRooms(seen);
+    return;
+  }
+  if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
+  const m = built.points.meter(built.points.room(f.F, i));
+  probes.set(key, { rt: pmrem.fromCubemap(cube.renderTarget.texture), at: cube.position.clone(), E: m ? m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value) : 1 });
+  // a few rooms are remembered; walking back to an older one takes its picture again
+  if (probes.size > 5) for (const [k, q] of probes) if (k !== probeAt && k !== key) { q.rt.dispose(); probes.delete(k); break; }
+}
+
+/* ── what can be seen from where you stand is all that is drawn ── */
+let seen = null, seenAt = "";
+/** Which rooms show their furniture from a spot: a Map of floor → room indexes, through doorways, windows and the stairwell. */
+function seeFrom(F, x, z) {
+  const out = new Map(), here = look(F, x, z), st = F.rooms.findIndex((r) => r.type === "stairs");
+  out.set(F.index, here);
+  if ((st >= 0 && here.has(st)) || walker.onStair || walker.guiding || F.index >= S.floors.length) for (const g of [F.index - 1, F.index + 1]) {
+    const G = built.floors[g] && built.floors[g].F, r = G && G.rooms.find((q) => q.type === "stairs");
+    if (r) out.set(g, look(G, r.x + r.w / 2, r.z + r.d / 2));
+  }
+  return out;
+}
+const UNSEEN = new Set(["rug", "metal", "matt", "gloss"]);
+function showRooms(map) {
+  const up = mode === "walk" || mode === "outside";
+  for (const f of built.floors) {
+    const set = map && map.get(f.F.index), split = f.F.items && built.points;
+    for (const m of f.furniture.children) {
+      const u = m.userData;
+      if (!split) m.visible = !map || !!set;
+      else if (map) m.visible = u.room != null && !!set && set.has(u.room);
+      // from the street a window shows the bed and the curtains, not the rug's fringe or a handle
+      else m.visible = u.fan ? up : u.room == null && (up || !u.hang) && !(mode === "outside" && UNSEEN.has(m.name));
+    }
+    f.interior.visible = !map || !!set;
+    if (f.ceil) f.ceil.visible = up && (!map || !!set);
+  }
+}
+function sight() {
+  if (mode === "walk" && walker.active && walker.floor) {
+    const p = camera.position, F = walker.floor.F, at = `${F.index}:${Math.floor(p.x * 2)}:${Math.floor(p.z * 2)}:${walker.onStair || walker.guiding ? 1 : 0}`;
+    if (at === seenAt) return;
+    seenAt = at; seen = seeFrom(F, p.x, -p.z); showRooms(seen);
+  } else if (seen) { seen = null; seenAt = ""; showRooms(null); }
 }
 /** How far the eye has opened: wide in a dim room, closed down in the sun. */
 let eye = 1;
@@ -325,7 +377,7 @@ function adapt(dt) {
   // haze is for looking across the land, not down on the plan
   const R = S.camera.radius, away = Math.hypot(camera.position.x - S.footprint.width / 2, camera.position.z + S.footprint.depth / 2);
   scene.fog.near = mode === "plan" ? 1e6 : away + R * 0.9; scene.fog.far = mode === "plan" ? 2e6 : away + R * 10.5;
-  scene.fog.color.copy(SKY.horizon.value).multiplyScalar(SKY.gain.value * 0.82);
+  scene.fog.color.copy(SKY.horizon.value).multiplyScalar(SKY.gain.value * 0.96);
   ASIDE.uHouse.value.set(S.footprint.width / 2, 0, -S.footprint.depth / 2); ASIDE.uClear.value = mode === "walk" && walker.active ? -1 : R * 0.45;
   let want = (dusk ? DUSK.exp : DAY.exp) * (mode === "dollhouse" ? 1.2 : 1);
   if (mode === "walk" && bakedIn) {
@@ -334,12 +386,13 @@ function adapt(dt) {
     // the eye starts to open at the doorstep
     if (!inside && i < 0 && fl === built.floors[0]) want *= 1 + 1.4 * Math.max(0, Math.min(1, (7 - p.z) / 6));
     const m = i >= 0 ? built.points.meter(built.points.room(fl.F, i)) : null;
-    if (m && inside && !tweens.size && !walker.guiding) probeRoom(fl, i);
+    if (m && inside && !tweens.size && !walker.guiding && !built.points.job) probeRoom(fl, i, dt);
     if (m) want = Math.max(want * 0.9, Math.min(want * 7, KEY / Math.max(0.05, m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value))));
   }
-  if (!inside && probeAt) { probeAt = null; U.uProbe.value = 0; for (const m of ALL) { m.envMap = null; } }
+  if (!inside && (probeAt || shot)) { probeAt = shot = null; U.uProbe.value = 0; for (const m of ALL) { m.envMap = null; } }
   eye += (want - eye) * Math.min(1, dt * (want < eye ? 2.6 : 1.7));
   renderer.toneMappingExposure = eye;
+  ASIDE.uOut.value = Math.min(1, Math.pow((dusk ? DUSK.exp : DAY.exp) / eye, 0.7));
 }
 
 function dispose(obj) {
@@ -417,10 +470,35 @@ function fitView(dir, { lift = 0, open = false } = {}) {
 // from the road, a little to the right, a little above: how you'd first see it
 const homeView = () => fitView(new THREE.Vector3(0.42, 0.36, 0.86));
 
-function flyTo(pos, target, dur = 1.1, done) {
-  const p0 = camera.position.clone(), t0 = controls.target.clone();
-  tween(dur, (k) => { camera.position.lerpVectors(p0, pos, k); controls.target.lerpVectors(t0, target, k); }, { done });
+/**
+ * The camera makes one journey at a time. Asking for another (or taking hold of the house)
+ * ends the one under way cleanly; two at once pulled the picture both ways, and leaving a
+ * walk while still being led in put you back inside a few seconds later.
+ */
+let flight = null;
+function stopFlight() { if (!flight) return; const f = flight; flight = null; tweens.delete(f.tw); if (f.undo) f.undo(); }
+function journey(dur, fn, { e, done, undo } = {}) {
+  stopFlight();
+  const end = () => { flight = null; if (done) done(); };
+  const f = flight = { tw: tween(dur, fn, { e, done: end }), undo, skip: () => { if (flight !== f) return; tweens.delete(f.tw); fn(1); end(); } };
 }
+function flyTo(pos, target, dur = 1.1, done) {
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), f0 = camera.fov;
+  journey(dur, (k) => {
+    camera.position.lerpVectors(p0, pos, k); controls.target.lerpVectors(t0, target, k); camera.lookAt(controls.target);
+    if (camera.fov !== 40) { camera.fov = lerp(f0, 40, k); camera.updateProjectionMatrix(); }
+  }, { done });
+}
+controls.addEventListener("start", () => { if (!intro && mode !== "walk") stopFlight(); });
+/** Floors and the roof likewise: one move each. */
+const moves = new Map();
+function moveY(o, y1, done) {
+  const old = moves.get(o), y0 = o.position.y;
+  if (old) tweens.delete(old);
+  o.visible = true;
+  moves.set(o, tween(0.7, (k) => { o.position.y = lerp(y0, y1, k); }, { cast: true, done: () => { moves.delete(o); if (done) done(); } }));
+}
+function stopMoves() { for (const tw of moves.values()) tweens.delete(tw); moves.clear(); }
 
 /* ───────────────────────────── intro: the house builds itself ───────────────────────────── */
 function playIntro() {
@@ -440,13 +518,13 @@ function playIntro() {
   let d = 0.35;
   built.floors.forEach((f, i) => {
     const y0 = f.group.position.y;
-    tween(0.75, (k) => { f.group.position.y = lerp(y0, 0, k); }, { e: ease.back, delay: d + i * 0.32 });
+    tween(0.75, (k) => { f.group.position.y = lerp(y0, 0, k); }, { cast: true, e: ease.back, delay: d + i * 0.32 });
     // furniture settles a beat later
     f.furniture.scale.set(1, 0.001, 1);
-    tween(0.45, (k) => f.furniture.scale.set(1, Math.max(0.001, k), 1), { e: ease.back, delay: d + i * 0.32 + 0.6 });
+    tween(0.45, (k) => f.furniture.scale.set(1, Math.max(0.001, k), 1), { cast: true, e: ease.back, delay: d + i * 0.32 + 0.6 });
   });
   d += built.floors.length * 0.32 + 0.25;
-  tween(0.8, (k) => { built.roof.position.y = lerp(90, 0, k); }, { e: ease.back, delay: d });
+  tween(0.8, (k) => { built.roof.position.y = lerp(90, 0, k); }, { cast: true, e: ease.back, delay: d });
   flyTo(home.pos, home.target, 2.6 + built.floors.length * 0.3);
   tween(0.001, () => {}, {
     delay: d + 0.9,
@@ -475,15 +553,17 @@ function markMode(m) {
 }
 function setMode(m, { fly = true } = {}) {
   const was = mode;
+  if (m === "walk" && was === "walk" && (walker.active || flight)) return;      // you are already on your way in
+  stopFlight(); wake(1500);
   mode = m;
   markMode(m);
   $("palettes").hidden = true;
   $("styles").hidden = true;
   setCaps(m === "dollhouse");
   if (was === "plan" && m !== "plan") leavePlan();
-  dressRooms();
   if (m === "walk") return enterWalk();
-  exitWalkUI();
+  exitWalkUI(m === "plan" || !fly);
+  sight(); dressRooms();
   if (m === "plan") return enterPlan();
   controls.enabled = true;
   layoutFloors();
@@ -504,7 +584,7 @@ function setMode(m, { fly = true } = {}) {
 /** Ceilings and what hangs from them are for people in the room: seen from above they are in the way. */
 function dressRooms() {
   const up = mode === "walk" || mode === "outside";
-  for (const f of built.floors) { if (f.ceil) f.ceil.visible = up; for (const m of f.furniture.children) if (m.userData.hang) m.visible = up; }
+  showRooms(seen);
   // from above the house is a model on a table: no countryside round it
   land.material = up ? landGrass : landPlain;
   for (const m of built.garden.children) if (m.userData.far) m.visible = up;
@@ -516,15 +596,10 @@ function layoutFloors() {
   const gap = mode === "dollhouse" && n > 1 && (explodeOn || focus < 0) ? 12 : explodeOn && mode === "outside" ? 9 : 0;
   built.floors.forEach((f, i) => {
     const away = focus >= 0 && i > focus && mode !== "walk";
-    const y1 = away ? 70 + i * 10 : i * gap;
-    const y0 = f.group.position.y;
-    f.group.visible = true;
-    tween(0.7, (k) => { f.group.position.y = lerp(y0, y1, k); }, { done: () => { f.group.visible = !away; } });
+    moveY(f.group, away ? 70 + i * 10 : i * gap, () => { f.group.visible = !away; });
   });
   const roofAway = mode === "dollhouse" || focus >= 0;
-  const r0 = built.roof.position.y, r1 = roofAway ? 80 : n * gap;
-  built.roof.visible = true;
-  tween(0.7, (k) => { built.roof.position.y = lerp(r0, r1, k); }, { done: () => { built.roof.visible = !roofAway; } });
+  moveY(built.roof, roofAway ? 80 : n * gap, () => { built.roof.visible = !roofAway; });
   $("explode").classList.toggle("on", explodeOn);
   $("explode").querySelector("span").textContent = explodeOn ? "Floors together" : "Lift floors";
 }
@@ -594,6 +669,7 @@ function focusFloor(i) {
  * glass lines in the window gaps, door swings and every room's size.
  */
 function enterPlan() {
+  stopMoves();
   controls.enabled = false;
   const fi = Math.max(0, Math.min(built.floors.length - 1, focus));
   plan.floor = fi;
@@ -712,7 +788,7 @@ function walkFov() {
   // furniture balloon at the edges and the room stops reading as a room
   const a = Math.max(0.3, camera.aspect);
   const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(60) / 2) / a));
-  return Math.max(55, Math.min(74, v));
+  return Math.max(56, Math.min(77, v));
 }
 /** The front door on the road side: where it is, and its leaf on a hinge (0 shut … 1 open). */
 function frontDoor(f) {
@@ -721,8 +797,9 @@ function frontDoor(f) {
   const leaf = f.facades.front.children.find((m) => m.userData.material === "teak"), hz = -q.at;
   return { x: (q.a + q.b) / 2, swing: (k, right) => { if (!leaf) return; const a = k * (right ? -1.65 : 1.65), hx = right ? q.b : q.a; leaf.rotation.y = a; leaf.position.set(hx - (hx * Math.cos(a) + hz * Math.sin(a)), leaf.position.y, hz - (-hx * Math.sin(a) + hz * Math.cos(a))); } };
 }
-function enterWalk(room = null, floorIndex = null, through = false) {
+function enterWalk(room = null, floorIndex = null, through = false, then = null) {
   if (mode === "plan") leavePlan();
+  stopFlight(); stopMoves();
   setCaps(false);
   mode = "walk";
   dressRooms();
@@ -738,10 +815,13 @@ function enterWalk(room = null, floorIndex = null, through = false) {
   const f = built.floors[fi];
   const r = room || pickStartRoom(f.F);
   const eyeY = f.F.base + S.heights.eye, spot = walker.bestSpot(f.F, r) || { x: r.x + r.w / 2, pz: r.z + r.d / 2, yaw: 0 };
-  const inside = () => { walker.enter(f, r, S.heights.eye); showWalkUI(); };
+  const inside = () => { walker.enter(f, r, S.heights.eye); renderer.shadowMap.needsUpdate = true; showWalkUI(); if (then) then(); };
+  const f0 = camera.fov;
   const way = fi === 0 && (through || !room) && frontDoor(f);
+  renderer.shadowMap.needsUpdate = true;
   const route = way && walker.route(f.F, walker.nearestFree(f.F, way.x, 2.2), [spot.x, spot.pz]);
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), ahead = V(spot.x - Math.sin(spot.yaw) * 6, eyeY - 0.5, -spot.pz - Math.cos(spot.yaw) * 6);
+  let leaf = -1; const swing = (k) => { if (Math.abs(k - leaf) < 0.02 && k !== 0) return; leaf = k; way.swing(k, spot.x < way.x); renderer.shadowMap.needsUpdate = true; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), ahead = V(spot.x - Math.sin(spot.yaw) * 6, eyeY + 6 * Math.tan(walker.tiltFor(r)), -spot.pz - Math.cos(spot.yaw) * 6);
   if (route) {
     // the way a visitor comes: along to the gate, up the steps, the door swings open, in
     const pts = [orbitSaved.pos, V(way.x + 1, eyeY + 3, 19), V(way.x, eyeY + 0.4, 7), V(way.x, eyeY, 1.4), ...route.map(([x, z]) => V(x, eyeY, -z)), V(spot.x, eyeY, -spot.pz)].filter((p, i, a) => !i || p.distanceTo(a[i - 1]) > 0.6);
@@ -749,20 +829,21 @@ function enterWalk(room = null, floorIndex = null, through = false) {
     // slower as the house comes close
     const total = path.getLength(), near = (total - orbitSaved.pos.distanceTo(pts[1])) / total;
     const pace = (k) => (k < 0.32 ? (1 - near) * sm(0, 0.36, k) / sm(0, 0.36, 0.32) : 1 - near + near * (1 - Math.pow(1 - (k - 0.32) / 0.68, 1.5)));
-    tween(5.2, (k) => {
+    journey(5.2, (k) => {
       const u = pace(k); path.getPointAt(Math.min(1, u), camera.position);
       const z = camera.position.z, close = sm(16, 3, z);
       at.lerpVectors(look0, door, sm(0, 0.3, k)); at.lerp(hall, sm(8, -1, z)); at.lerp(ahead, sm(0.72, 1, k));
       if (at.distanceTo(camera.position) < 1.5) at.copy(ahead);
       camera.lookAt(at);
-      way.swing(z > -3.5 ? close : 1 - sm(0.8, 0.98, k), spot.x < way.x);
-      camera.fov = lerp(40, walkFov(), sm(0, 0.6, k)); camera.updateProjectionMatrix();
-    }, { e: (t) => t, done: () => { way.swing(0, spot.x < way.x); inside(); } });
+      swing(z > -3.5 ? close : 1 - sm(0.8, 0.98, k));
+      camera.fov = lerp(f0, walkFov(), sm(0, 0.6, k)); camera.updateProjectionMatrix();
+    }, { e: (t) => t, done: () => { swing(0); inside(); }, undo: () => swing(0) });
+    showHint("Tap to step straight in");
   } else {
     const p1 = V(spot.x, eyeY, -spot.pz), q0 = camera.quaternion.clone(), m = new THREE.Matrix4().lookAt(p1, ahead, UPV), q1 = new THREE.Quaternion().setFromRotationMatrix(m);
-    tween(1.1, (k) => {
+    journey(1.1, (k) => {
       camera.position.lerpVectors(orbitSaved.pos, p1, k); camera.quaternion.slerpQuaternions(q0, q1, k);
-      camera.fov = lerp(40, walkFov(), k); camera.updateProjectionMatrix();
+      camera.fov = lerp(f0, walkFov(), k); camera.updateProjectionMatrix();
     }, { done: inside });
   }
   $("labels").innerHTML = "";
@@ -799,7 +880,7 @@ function goRoom(r) {
   const to = spot ? [spot.x, spot.pz] : walker.nearestFree(F, r.x + r.w / 2, r.z + r.d / 2);
   const route = walker.route(F, [p.x, -p.z], to);
   if (!route) return showHint(`No way through to the ${r.name.toLowerCase()} from here`);
-  const face = () => { if (spot) walker.turn = spot.yaw; };
+  const face = () => { if (spot) { walker.turn = spot.yaw; walker.look.toPitch = walker.tiltFor(r); } };
   if (walker.goTo(route, face)) showHint(`Walking to the ${r.name.toLowerCase()}`);
   else face();
 }
@@ -811,38 +892,44 @@ function goStair(up) {
   const end = up ? S0.foot : S0.head;
   const route = walker.route(F, [p.x, -p.z], end);
   const climb = () => { if (walker.climb(up)) showHint(up ? `Climbing — ${S0.report ? S0.report.risers : ""} steps, turning on the landing` : "Going down"); };
-  if (!route || Math.hypot(end[0] - p.x, end[1] + p.z) < 1.5) return climb();
+  // straight on to it if it is right in front of you; otherwise over to it, round whatever stands between
+  if (!route || (Math.hypot(end[0] - p.x, end[1] + p.z) < 5 && straight(F.walk, [p.x, -p.z], end))) return climb();
   walker.goTo(route, climb);
   showHint("Walking to the stair");
 }
-function exitWalkUI() {
-  if (!walker.active) return;
-  walker.active = false;
+/** Leave the walk. `jump`: back to where you were looking from at once; otherwise you rise out of the house from where you stand. */
+function exitWalkUI(jump = true) {
+  const away = () => { if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); } if (orbitSaved) { camera.position.copy(orbitSaved.pos); controls.target.copy(orbitSaved.target); orbitSaved = null; } controls.update(); };
+  if (!walker.active) {
+    // still being led in: turn back from here
+    if (orbitSaved) { if (jump) away(); else { controls.target.copy(camera.getWorldDirection(new THREE.Vector3())).multiplyScalar(10).add(camera.position); orbitSaved = null; } }
+    return;
+  }
+  walker.active = false; walker.stopAuto(); walker.guide = null; walker.move = { x: 0, y: 0 };
   if (gyro.on) setGyro(false);
   document.body.classList.remove("walking");
   $("walkui").hidden = true;
-  camera.fov = 40; camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
   marker.visible = false;
-  if (orbitSaved) { camera.position.copy(orbitSaved.pos); controls.target.copy(orbitSaved.target); }
-  controls.update();
+  if (jump) away();
+  else { controls.target.copy(camera.getWorldDirection(new THREE.Vector3())).multiplyScalar(10).add(camera.position); orbitSaved = null; }
 }
 $("exit").onclick = () => setMode("dollhouse");
 // Up / Down walk you up (or down) the real stair: to the foot, both flights, round the landing
-$("up").onclick = () => {
-  const S0 = walker.stairUp();
-  if (walker.climb(true)) showHint(S0 && S0.report ? `Climbing — ${S0.report.risers} steps, turning on the landing` : "Climbing");
-};
-$("down").onclick = () => { if (walker.climb(false)) showHint("Going down"); };
+$("up").onclick = () => goStair(true);
+$("down").onclick = () => goStair(false);
 
 /* ───────────────────────────── taps: step into a room ───────────────────────────── */
 const ray = new THREE.Raycaster();
 let downAt = null;
-renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
+// one finger only: the second finger of a pinch is not a tap
+renderer.domElement.addEventListener("pointerdown", (e) => { downAt = !e.isPrimary ? null : [e.clientX, e.clientY, performance.now()]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
   if (!downAt || intro || mode === "plan") return;
-  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
-  if (moved > 8 || performance.now() - downAt[2] > 450) return;
+  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]), at0 = downAt[2];
+  downAt = null;
+  if (moved > 8 || performance.now() - at0 > 450) return;
+  if (mode === "walk" && flight && !walker.active) return flight.skip();      // don't make anyone wait at the door
   const r = renderer.domElement.getBoundingClientRect();
   if (mode === "walk") return walkTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
@@ -860,17 +947,11 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 function walkTap(u, v) {
   if (!walker.active || walker.guiding || !walker.floor) return;
   ray.setFromCamera(new THREE.Vector2(u * 2 - 1, -v * 2 + 1), camera);
-  const lv = walker.floor;
-  const hits = ray.intersectObject(lv.group, true).filter((h) => h.object.visible !== false);
-  const hit = hits[0];
+  const F = walker.floor.F, p = camera.position, d = ray.ray.direction;
+  // worked out on the plan, not against every triangle of the house: a tap answers at once
+  const hit = aim(F, p.x, p.y, -p.z, d.x, d.y, -d.z);
   if (!hit) return;
-  const F = lv.F, p = camera.position;
-  let x = hit.point.x, pz = -hit.point.z;
-  if (hit.point.y > F.base + 0.6) {
-    // a wall or furniture: stop a step short of it, on your side
-    const back = ray.ray.direction.clone().multiplyScalar(-1.4);
-    x += back.x; pz -= back.z;
-  }
+  const x = hit.x, pz = hit.z;
   // stop where there is room to stand and look, never nose to a wall; and if the way you
   // arrive faces a wall, turn to the most open view
   const to = walker.roomySpot(F, x, pz);
@@ -933,19 +1014,18 @@ function updateLabels() {
       el.onclick = it.tap;
       box.appendChild(el);
       labelEls.set(it.key, el);
+      el._w = el.offsetWidth || 90; el._h = el.offsetHeight || 26;
     }
     tmp.set(it.at[0], it.at[1], it.at[2]).project(view);
     const x = ((tmp.x + 1) / 2) * W, y = ((1 - tmp.y) / 2) * H;
-    const w = el.offsetWidth || 90, h = el.offsetHeight || 26;
+    const w = el._w, h = el._h;
     const rect = [x - w / 2 - 4, y - h / 2 - 3, x + w / 2 + 4, y + h / 2 + 3];
     const onScreen = tmp.z < 1 && x > 0 && x < W && y > 70 && y < H - 80;
     const clash = placed.some((p) => rect[0] < p[2] && rect[2] > p[0] && rect[1] < p[3] && rect[3] > p[1]);
     const show = onScreen && !clash;
     if (show) placed.push(rect);
-    el.style.opacity = show ? "1" : "0";
-    el.style.pointerEvents = show ? "auto" : "none";
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    if (el._on !== show) { el._on = show; el.style.opacity = show ? "1" : "0"; el.style.pointerEvents = show ? "auto" : "none"; }
+    if (show) el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
   }
   for (const [k, el] of labelEls) if (!want.has(k)) { el.remove(); labelEls.delete(k); }
 }
@@ -975,8 +1055,7 @@ function openStairSheet(i) {
     el.hidden = true;
     const f = built.floors[i];
     const [x, pz] = f.F.stair.foot;
-    enterWalk({ name: "Staircase", type: "stairs", x: x - 0.5, z: pz - 0.5, w: 1, d: 1 }, i);
-    setTimeout(() => walker.climb(true), 1300);
+    enterWalk({ name: "Staircase", type: "stairs", x: x - 0.5, z: pz - 0.5, w: 1, d: 1 }, i, false, () => walker.climb(true));
   };
   post({ type: "stair", floor: i, ok: R.ok });
 }
@@ -992,7 +1071,7 @@ function updateCutaway(dt) {
       const cur = facadeCut.get(g) ?? 1;
       const next = cur + (want - cur) * Math.min(1, dt * 7);
       if (Math.abs(next - cur) > 1e-3) renderer.shadowMap.needsUpdate = true;
-      facadeCut.set(g, next);
+      facadeCut.set(g, next); if (Math.abs(next - cur) > 0.002) { renderer.shadowMap.needsUpdate = true; wake(200); }
       g.scale.y = next;
       // sunshades, glass and frames belong to a standing wall: hide them while it is lowered
       const standing = next > 0.92;
@@ -1029,9 +1108,9 @@ function setPalette(id, tell = true) {
   if (tell) post({ type: "palette", id: p.id });
 }
 // evening is blue hour, not brown: cool sky light on the walls, every room's own lamps in its windows
-const DAY = { top: "#3f78b8", horizon: "#d5e2ea", bottom: "#8f917c", cloudLit: "#ffffff", cloudShade: "#9fb0c2", env: 1, sun: 7.4, sunC: "#FFE7C4", exp: 0.74, sunH: 0.92, uDay: "#ffffff", dayK: 1, lampC: "#c9dfff", lampK: 0.5, glassOp: 0.2, glow: 0.35, shade: 0.35 };
-const DUSK = { top: "#1c356f", horizon: "#b7958c", bottom: "#33353c", cloudLit: "#d99a8c", cloudShade: "#465482", env: 0.3, sun: 0.16, sunC: "#ffb48a", exp: 1.8, sunH: 0.24, uDay: "#e6c9a8", dayK: 0.24, lampC: "#dfe9ff", lampK: 2.4, glassOp: 0.24, glow: 7, shade: 2.6 };
-const KEY = 2.1;             // how bright a room should land on the screen, whatever its light
+const DAY = { top: "#3f78b8", horizon: "#d5e2ea", bottom: "#a7aa98", cloudLit: "#ffffff", cloudShade: "#bccad8", env: 1, sun: 7.4, sunC: "#FFE7C4", exp: 0.74, sunH: 0.92, uDay: "#ffffff", dayK: 1, lampC: "#c9dfff", lampK: 0.5, glassOp: 0.2, glow: 0.35, shade: 0.35, cove: 1.1 };
+const DUSK = { top: "#1c356f", horizon: "#b7958c", bottom: "#33353c", cloudLit: "#d99a8c", cloudShade: "#465482", env: 0.3, sun: 0.16, sunC: "#ffb48a", exp: 1.8, sunH: 0.24, uDay: "#e6c9a8", dayK: 0.24, lampC: "#dfe9ff", lampK: 2.4, glassOp: 0.24, glow: 7, shade: 2.6, cove: 1.5 };
+const KEY = 2.5;             // how bright a room should land on the screen, whatever its light
 {
   const skies = () => { envs.day = makeEnv(DAY); envs.dusk = makeEnv({ ...DUSK, top: "#4a4b5c", horizon: "#7d8094", cloudLit: "#8d8fae" }); };
   skies();
@@ -1041,6 +1120,7 @@ const KEY = 2.1;             // how bright a room should land on the screen, wha
   }, 0));
   scene.environment = envs.day; scene.environmentIntensity = DAY.env;
   for (const k of ["top", "horizon", "bottom", "cloudLit", "cloudShade"]) SKY[k].value.set(DAY[k]);
+  M.f.cove.color.setScalar(DAY.cove);
   LIGHT.uniforms.uLamp.value.set(DAY.lampC).multiplyScalar(DAY.lampK); SKY.sunC.value.set(DAY.sunC); sun.color.set(DAY.sunC); sun.intensity = DAY.sun; eye = DAY.exp;
 }
 function setTime(toDusk) {
@@ -1057,16 +1137,16 @@ function setTime(toDusk) {
     if (k > 0.5) scene.environment = dusk ? envs.dusk : envs.day;
     scene.environmentIntensity = lerp(a.env, b.env, k);
     sun.intensity = lerp(a.sun, b.sun, k); sun.color.lerpColors(A.sunC, B.sunC, k);
-    sun.position.y = lerp(y0, y1, k);
+    sun.position.y = lerp(y0, y1, k); M.f.cove.color.setScalar(lerp(a.cove, b.cove, k));
     SKY.sunDir.value.copy(sun.position).sub(sun.target.position).normalize();
     U.uDay.value.lerpColors(A.uDay, B.uDay, k).multiplyScalar(lerp(a.dayK, b.dayK, k));
     U.uLamp.value.lerpColors(A.lampC, B.lampC, k).multiplyScalar(lerp(a.lampK, b.lampK, k));
     M.glass.opacity = lerp(a.glassOp, b.glassOp, k);
     M.f.glow.emissiveIntensity = lerp(a.glow, b.glow, k); M.f.shade.emissiveIntensity = lerp(a.shade, b.shade, k);
     for (const m of [M.f.glow, M.f.shade]) { const t = twin(m, "point"); if (t) t.emissiveIntensity = m.emissiveIntensity; }
+    streetNight(dusk ? k : 1 - k);
     farLight(new THREE.Color("#ffffff").lerp(new THREE.Color("#2e3350"), dusk ? k : 1 - k));
-    renderer.shadowMap.needsUpdate = true;
-  });
+  }, { cast: true });
   post({ type: "time", dusk });
 }
 
@@ -1210,6 +1290,7 @@ function stopTour(quiet = false) {
   T.stop = true;
   tour = null;
   for (const tw of T.tw) tweens.delete(tw);
+  if (!walker.active) stopFlight();
   if (walker.active && !walker.guide) { walker.stopAuto(); walker.move = { x: 0, y: 0 }; }
   document.body.classList.remove("touring");
   $("tourcap").hidden = true;
@@ -1341,11 +1422,11 @@ function savePicture() {
   const k = Math.max(1, Math.min(3, 3840 / Math.max(w, h), Math.max(2, DEVICE_DPR * 1.5)));
   let url = "";
   try {
-    renderer.setPixelRatio(k); renderer.setSize(w, h, false); sizeFx();
+    renderer.setPixelRatio(k); renderer.setSize(w, h, false); if (lens) { sizeLens(); lens.shade = lens.glow = true; lens.size(w * k, h * k, 1); }
     draw();
     url = renderer.domElement.toDataURL("image/jpeg", 0.92);
   } finally {
-    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); sizeFx();
+    renderer.setPixelRatio(DPR_MAX); renderer.setSize(w, h, false); sizeLens(); wake();
   }
   const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
   const a = document.createElement("a");
@@ -1385,7 +1466,7 @@ function keyWalk(dt) {
   const fwd = (has("w", "arrowup") ? 1 : 0) - (has("s", "arrowdown") ? 1 : 0);
   const side = (has("d") ? 1 : 0) - (has("a") ? 1 : 0);
   const turn = (has("e", "arrowright") ? 1 : 0) - (has("q", "arrowleft") ? 1 : 0);
-  if (turn) { walker.yaw -= turn * 1.8 * dt; walker.turn = null; }
+  if (turn) { walker.look.toYaw -= turn * 2 * dt; walker.turn = null; if (walker.auto) walker.auto.look = true; }
   if (fwd || side) {
     if (!keyMoving) walker.stopAuto();
     const run = keys.has("shift") ? 1.7 : 1;
@@ -1409,11 +1490,12 @@ function onOrient(ev) {
   gyro.e.set(rad(ev.beta), rad(ev.alpha), -rad(ev.gamma || 0), "YXZ");
   gyro.q.setFromEuler(gyro.e).multiply(gyro.q1).multiply(gyro.q0.setFromAxisAngle(gyro.z, -orient));
   gyro.e.setFromQuaternion(gyro.q, "YXZ");
-  if (gyro.last == null) gyro.off = walker.yaw - gyro.e.y;
-  else gyro.off += walker.yaw - gyro.last;     // a drag or an arrival turn since: kept
-  walker.yaw = gyro.off + gyro.e.y;
-  walker.pitch = Math.max(-0.85, Math.min(0.85, gyro.e.x));
-  gyro.last = walker.yaw;
+  if (gyro.last == null) gyro.off = walker.look.toYaw - gyro.e.y;
+  else gyro.off += walker.look.toYaw - gyro.last;     // a drag or an arrival turn since: kept
+  // eased the last little way, so the shake of a hand is not the shake of the house
+  walker.look.toYaw = gyro.off + gyro.e.y;
+  walker.look.toPitch = Math.max(-0.9, Math.min(0.9, gyro.e.x));
+  gyro.last = walker.look.toYaw;
 }
 async function setGyro(onIt) {
   if (onIt && typeof DeviceOrientationEvent.requestPermission === "function") {
@@ -1430,31 +1512,24 @@ async function setGyro(onIt) {
 $("gyro").onclick = () => setGyro(!gyro.on);
 
 /* ───────────────────────────── loop ───────────────────────────── */
-// Frame rate decides the screen density: under ~28 fps for a couple of seconds, step down
-// (to 1×); indoors the sun and the house stand still, so the shadow map is drawn once, not every frame.
-// Only steady play is measured — never the intro, a fly-in or the seconds after loading, when
-// shaders and geometry are being made (that once pushed phones to a blurry 1× for good).
-// Two slow windows in a row step down a little, never below DPR_MIN; smooth again steps back up.
-const fpsWin = { t: 0, n: 0, slow: 0, fast: 0 };
-let settleUntil = 0;
-function quality(dt) {
-  // the sun stands still: its shadows are drawn again only when something moves
-  renderer.shadowMap.autoUpdate = intro || tweens.size > 0 || performance.now() < settleUntil;
-  if (intro || tweens.size || performance.now() < settleUntil || document.hidden) { fpsWin.t = 0; fpsWin.n = 0; return; }
-  fpsWin.t += dt; fpsWin.n++;
-  if (fpsWin.t < 2) return;
-  const fps = fpsWin.n / fpsWin.t;
-  fpsWin.t = 0; fpsWin.n = 0;
-  fpsWin.slow = fps < 26 ? fpsWin.slow + 1 : 0;
-  fpsWin.fast = fps > 52 ? fpsWin.fast + 1 : 0;
-  if (fpsWin.slow >= 2 && fx.on) { dropFx(); fpsWin.slow = 0; post({ type: "quality", ao: false }); }
-  else if (fpsWin.slow >= 2 && dpr > DPR_MIN) { dpr = Math.max(DPR_MIN, dpr - 0.25); fpsWin.slow = 0; renderer.setPixelRatio(dpr); resize(); }
-  else if (fpsWin.fast >= 3 && dpr < DPR_MAX) { dpr = Math.min(DPR_MAX, dpr + 0.25); fpsWin.fast = 0; renderer.setPixelRatio(dpr); resize(); }
+// A frame is drawn when there is something new in it. Standing in a room, the fan turns and the
+// curtains stir at an easy half pace; looking at a house that isn't moving costs nothing at all.
+// A phone that isn't kept busy doesn't get hot, and a hot phone is a slow one.
+let settleUntil = 0, live = 0;
+function wake(ms = 600) { live = Math.max(live, performance.now() + ms); }
+for (const n of ["pointerdown", "pointerup", "wheel", "keydown", "input"]) window.addEventListener(n, () => wake(), { capture: true, passive: true });
+const last = { p: new THREE.Vector3(), q: new THREE.Quaternion(), v: null, zoom: 0, eye: 0, baked: 0, t: 0 };
+function moved() {
+  const U = LIGHT.uniforms, w = view, z = w === camera ? camera.fov : plan.scale;
+  const same = last.v === w && last.p.distanceToSquared(w.position) < 1e-7 && 1 - Math.abs(last.q.dot(w.quaternion)) < 1e-9 && last.zoom === z && Math.abs(last.eye - eye) < 0.0015 * eye && Math.abs(last.baked - U.uBaked.value) < 0.002;
+  if (!same) { last.v = w; last.p.copy(w.position); last.q.copy(w.quaternion); last.zoom = z; last.eye = eye; last.baked = U.uBaked.value; }
+  return !same;
 }
 const clock = new THREE.Clock();
 const perf = { frames: 0, cpuMs: 0, worstMs: 0 };
+let castAt = NaN;
 function tick(dt) {
-  quality(dt);
+  if (performance.now() < settleUntil && intro) renderer.shadowMap.needsUpdate = true;
   stepTweens(dt);
   keyWalk(dt);
   if (built) {
@@ -1465,7 +1540,7 @@ function tick(dt) {
       marker.visible = !!dest;
       if (dest) {
         marker.position.set(dest[0], walker.floor.F.base + 0.06, -dest[1]);
-        marker.scale.setScalar(1 + 0.12 * Math.sin(performance.now() / 180));
+        marker.scale.setScalar(1 + 0.1 * Math.sin(performance.now() / 260));
       }
       const here = walker.roomHere();
       setHere(walker.guiding ? "Staircase" : here ? here.name : "");
@@ -1481,21 +1556,40 @@ function tick(dt) {
       const hereName = here ? here.name : "";
       for (const b of $("goto").children) b.classList.toggle("on", b.textContent === hereName);
     } else {
-      if (mode !== "walk") controls.update();        // on the way in, the path has the camera
+      if (mode !== "walk" && !flight) controls.update();        // on a journey, the path has the camera
       updateCutaway(dt);
     }
+    sight();
+    // a floor lifted away, hidden or put back casts a different shadow
+    let cast = built.roof.visible ? Math.round(built.roof.position.y * 8) : -1;
+    for (const f of built.floors) cast = cast * 31 + (f.group.visible ? Math.round(f.group.position.y * 8) + 7 : 0);
+    if (cast !== castAt) { castAt = cast; renderer.shadowMap.needsUpdate = true; wake(200); }
+    if (built.points && built.points.job) built.points.job(PHONE ? 3 : 5);
+    if (mode === "walk") { LIGHT.uniforms.uTime.value = (LIGHT.uniforms.uTime.value + dt) % 3600; if (!reduceMotion) for (const f of built.floors) for (const m of f.furniture.children) if (m.userData.fan && m.visible) m.rotation.y = (m.rotation.y + dt * 2.6) % 6.28318; }
     updateLabels();
     adapt(dt);
   }
   sky.position.copy(view.position);
 }
+let beat = 0, ran = 0;
 function frame() {
-  const t0 = performance.now();
-  tick(Math.min(clock.getDelta(), 0.12));
+  requestAnimationFrame(frame);
+  const t0 = performance.now(), dt = clock.getDelta();
+  tick(Math.min(dt, 0.12));
+  const walking = mode === "walk" && walker.active;
+  const busy = intro || tweens.size > 0 || t0 < live || !!shot || (walking ? walker.busy : false) || !!(built && built.points && built.points.job);
+  const changed = moved();
+  if (!busy && !changed) {
+    ran = 0;
+    if (walking ? ++beat % 2 : t0 - last.t < 1500) return;
+  } else if (++ran > 2 && !intro && t0 > settleUntil && LIGHT.report && LIGHT.report.done && !(built && built.points && built.points.job)) {
+    // only frames drawn one after another say how fast this phone is
+    if (pace.frame(dt) != null) { sizeLens(); post({ type: "quality", level: pace.level }); }
+  }
+  last.t = t0;
   draw();
   const ms = performance.now() - t0;
   perf.frames++; perf.cpuMs += ms; perf.worstMs = Math.max(perf.worstMs, ms);
-  requestAnimationFrame(frame);
 }
 resize();
 requestAnimationFrame(frame);
@@ -1515,7 +1609,7 @@ window.bricks3d = {
    */
   snapshot: (w = 1200, h = 630) => {
     if (!built) return null;
-    const size = renderer.getSize(new THREE.Vector2()), dpr = renderer.getPixelRatio();
+    const size = renderer.getSize(new THREE.Vector2()), was = renderer.getPixelRatio();
     const cam = camera.clone();
     cam.aspect = w / h; cam.fov = 40; cam.updateProjectionMatrix();
     const dir = mode === "outside" || mode === "dollhouse" ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(0.42, 0.36, 0.86).normalize();
@@ -1534,26 +1628,27 @@ window.bricks3d = {
     renderer.clippingPlanes = [];
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
-    renderer.render(scene, cam);
+    if (lens) { lens.shade = lens.glow = true; lens.size(w, h, 1); }
+    draw(cam);
     const url = renderer.domElement.toDataURL("image/jpeg", 0.86);
     renderer.clippingPlanes = clip;
-    renderer.setPixelRatio(dpr);
+    renderer.setPixelRatio(was);
     renderer.setSize(size.x, size.y, false);
-    renderer.render(scene, view);
+    sizeLens(); draw(); wake();
     return url;
   },
   // the app could not restyle (no network, a photo it couldn't read): stop waiting and say why
   styleFailed: (msg) => { $("restyle").hidden = true; if (msg) showHint(String(msg)); },
   palettes: PALETTES.map(({ id, name }) => ({ id, name })),
   // how hard the phone is working: draw calls, triangles, average and worst frame (CPU side)
-  quality: () => ({ dpr, min: DPR_MIN, max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1), ao: fx.on }),
+  quality: () => ({ level: pace.level, scale: LEVELS[pace.level].scale, dpr: +(DPR_MAX * LEVELS[pace.level].scale).toFixed(2), max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1), ao: !!(lens && lens.shade), capped: pace.capped }),
   stats: () => ({
     calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     frames: perf.frames, avgMs: perf.frames ? +(perf.cpuMs / perf.frames).toFixed(2) : 0, worstMs: +perf.worstMs.toFixed(2),
   }),
 };
 // developer hook (only with ?dev in the URL): look inside while tuning performance
-if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { renderer, scene, camera, perf, M, sun, controls, walker, LIGHT, scene3: scene, get built() { return built; }, get eye() { return eye; },
+if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { pace, get lens() { return lens; }, get seen() { return seen; }, get flight() { return flight; }, draw, tick, sizeLens, renderer, scene, camera, perf, M, sun, controls, walker, LIGHT, scene3: scene, get built() { return built; }, get eye() { return eye; },
   /** Run the clock on without waiting for the screen, then draw: for checking pictures in a hidden tab. */
   step(sec) { for (let t = 0; t < sec; t += 0.05) tick(0.05); renderer.shadowMap.needsUpdate = true; draw(); return renderer.domElement.toDataURL("image/jpeg", 0.92); }, get levels() { return levels; } };
 post({ type: "boot" });

@@ -278,6 +278,8 @@ function furnishRoom(r, zones, openings = []) {
         if (!has("sofa")) void (fit("sofa", 6, 2.9, 2.7) || fit("sofa", 4.6, 2.8, 2.7, { front: 1.2 }));
         if (!has("sofa") && fit("armchair", 2.3, 2.4, 2.6, { front: 1.2 })) fit("armchair", 2.3, 2.4, 2.6, { front: 1.2 });
         if (!has("plant")) fit("plant", 1.5, 1.5, 4.4, { front: 0 });
+        // a lounge that is all doorways stays open floor, with a rug to make a room of it
+        if (!has("sofa") && !has("armchair") && !has("rug") && Math.min(r.w, r.d) > 6.5) set.push({ k: "rug", x: r2(r.x + r.w / 2), z: r2(r.y + r.d / 2), w: r2(Math.min(8, r.w - 2.6)), d: r2(Math.min(6, r.d - 2.6)), h: 0.05, r: 0, keep: 1 });
     }
     if (r.type === "bathroom" || r.type === "toilet") {
         if (!has("wc")) void (fit("wc", 1.25, 2, 2.6, { front: 1.2 }) || fit("wc", 1.2, 1.8, 2.6, { front: 0.6 }));

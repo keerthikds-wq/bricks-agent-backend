@@ -120,7 +120,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* ── room labels over the model ── */
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-labels); }
-.label { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; padding: 6px 11px; border-radius: 11px; background: var(--glass-strong); box-shadow: 0 4px 14px rgba(74, 45, 28, .16), inset 0 0 0 1px rgba(31, 42, 55, .06); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity .25s, transform .2s; animation: labelIn .35s var(--spring) backwards; }
+.label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: auto; padding: 6px 11px; border-radius: 11px; background: var(--glass-strong); box-shadow: 0 4px 14px rgba(74, 45, 28, .16), inset 0 0 0 1px rgba(31, 42, 55, .06); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity .25s, transform .2s; animation: labelIn .35s var(--spring) backwards; }
 @keyframes labelIn { from { opacity: 0; transform: translate(-50%, -30%) scale(.9); } }
 .label small { font-weight: 500; color: var(--soft); margin-left: 5px; font-variant-numeric: tabular-nums; }
 .label:active { background: var(--accent); color: #fff; transform: translate(-50%, -50%) scale(.95); }

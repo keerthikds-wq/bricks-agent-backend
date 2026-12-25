@@ -27,7 +27,7 @@ export const LIGHT = {
   uniforms: {
     lmDay: { value: null }, lmLamp: { value: null }, lmSize: { value: new THREE.Vector2(1, 1) },
     uDay: { value: new THREE.Color(1, 1, 1) }, uLamp: { value: new THREE.Color(0, 0, 0) },
-    uBaked: { value: 0 }, uSkyE: { value: 1 },
+    uBaked: { value: 0 }, uSkyE: { value: 1 }, uTime: { value: 0 },
     // the room you are in, as its own polished floor sees it (main.js probeRoom)
     uProbe: { value: 0 }, uRoomE: { value: 1 }, pMin: { value: new THREE.Vector3() }, pMax: { value: new THREE.Vector3() }, pAt: { value: new THREE.Vector3() },
   },
@@ -37,8 +37,8 @@ blank.needsUpdate = true;
 LIGHT.uniforms.lmDay.value = LIGHT.uniforms.lmLamp.value = blank;
 
 const LOOKUP = {
-  map: { v: "attribute vec2 aLm; varying vec2 vLm;", vs: "vLm = aLm;", f: "varying vec2 vLm; uniform sampler2D lmDay, lmLamp; uniform vec2 lmSize;", fs: "vec3 bakedDay = texture2D(lmDay, vLm / lmSize).rgb, bakedLamp = texture2D(lmLamp, vLm / lmSize).rgb;" },
-  point: { v: "attribute vec3 aDay, aLamp; varying vec3 vDay, vLamp;", vs: "vDay = aDay; vLamp = aLamp;", f: "varying vec3 vDay, vLamp;", fs: "vec3 bakedDay = vDay, bakedLamp = vLamp;" },
+  map: { v: "attribute vec2 aLm; centroid varying vec2 vLm;", vs: "vLm = aLm;", f: "centroid varying vec2 vLm; uniform sampler2D lmDay, lmLamp; uniform vec2 lmSize;", fs: "vec3 bakedDay = texture2D(lmDay, vLm / lmSize).rgb, bakedLamp = texture2D(lmLamp, vLm / lmSize).rgb;" },
+  point: { v: "attribute vec3 aDay, aLamp; centroid varying vec3 vDay, vLamp;", vs: "vDay = aDay; vLamp = aLamp;", f: "centroid varying vec3 vDay, vLamp;", fs: "vec3 bakedDay = max(vDay, vec3(0.0)), bakedLamp = max(vLamp, vec3(0.0));" },
 };
 // a reflection of the room belongs to a place, not to the sky: bend it to where the wall really is
 const ROOM_REFLECTION = THREE.ShaderChunk.envmap_physical_pars_fragment.replace("reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );", `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
@@ -65,11 +65,13 @@ export function baked(mat, kind) {
   const m = mat.clone();
   m.color = mat.color;                      // one colour object, so a new paint scheme reaches both
   if (mat.emissive) m.emissive = mat.emissive;
-  const L = LOOKUP[kind];
+  const L = LOOKUP[kind], sway = mat.userData.sway || 0;
   ALL.push(m);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LIGHT.uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${L.v}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${L.vs}`);
+    // cloth at a window is never quite still
+    if (sway) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(L.vs, `${L.vs}\n float sw = sin(uTime * 0.9 + position.x * 0.7 + position.z * 0.9) * 0.6 + sin(uTime * 1.7 + position.y * 0.8 + position.x * 2.1 + position.z * 1.7) * 0.4; transformed += vec3(normal.x, 0.0, normal.z) * sw * ${sway.toFixed(3)};`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${L.f}\nuniform vec3 uDay, uLamp; uniform float uBaked, uSkyE, uProbe, uRoomE; uniform vec3 pMin, pMax, pAt;`)
       .replace("#include <envmap_physical_pars_fragment>", ROOM_REFLECTION)
@@ -82,7 +84,7 @@ export function baked(mat, kind) {
         vec3 openTo = min(bakedE / max(uSkyE, 0.02), vec3(1.15)), lit = 0.35 + 0.65 * min(bakedE / max(uRoomE, 0.02), vec3(1.2));
         radiance *= mix(vec3(1.0), mix(openTo, lit, uProbe), uBaked);`);
   };
-  m.customProgramCacheKey = () => slot;
+  m.customProgramCacheKey = () => slot + sway;
   had[slot] = m; MADE.set(mat, had);
   return m;
 }
@@ -179,16 +181,26 @@ export class RoomPoints {
     for (let i = g.at * 3; i < (g.at + g.n) * 3; i += 3) { a += 0.21 * this.day[i] + 0.72 * this.day[i + 1] + 0.07 * this.day[i + 2]; b += 0.21 * this.lamp[i] + 0.72 * this.lamp[i + 1] + 0.07 * this.lamp[i + 2]; }
     return [a / g.n, b / g.n];
   }
-  spread() {
+  /** Pour the light over every piece, now. */
+  spread() { for (const _ of this.pouring()) void _; }
+  /** …or a little at a time, so nobody walking about feels it: call the returned step each frame with a few ms to spend. */
+  spreadSlowly(done) {
+    const it = this.pouring();
+    this.job = (ms) => { const t = performance.now(); do { if (it.next().done) { this.job = null; if (done) done(); return; } } while (performance.now() - t < ms); };
+  }
+  * pouring() {
     if (!this.day) return;
+    const fresh = [];
+    let n9 = 0;
     for (const { mesh, ranges } of this.meshes) {
       const p = mesh.geometry.attributes.position, n = mesh.geometry.attributes.normal, aD = mesh.geometry.attributes.aDay, aL = mesh.geometry.attributes.aLamp;
-      const M4 = mesh.matrixWorld.elements, still = mesh.userData.world !== false;
-      void M4; void still;
+      // worked out to one side, shown all at once: no patchwork while it lands
+      const outD = new Float32Array(aD.array.length), outL = new Float32Array(aL.array.length); fresh.push([aD, outD], [aL, outL]);
       for (const q of ranges) {
-        const g = q.room;
+        const g = q.room, [ox, oy, oz] = q.off || [0, 0, 0];
         for (let v = q.start; v < q.start + q.count; v++) {
-          const x = p.getX(v), y = p.getY(v) - g.base, z = -p.getZ(v);
+          if (!(++n9 & 511)) yield;
+          const x = p.getX(v) + ox, y = p.getY(v) + oy - g.base, z = -(p.getZ(v) + oz);
           let fx = ((x - g.x0) / g.w) * (g.nx - 1), fz = ((z - g.z0) / g.d) * (g.nz - 1);
           fx = Math.max(0, Math.min(g.nx - 1.001, fx)); fz = Math.max(0, Math.min(g.nz - 1.001, fz));
           let j = 0; while (j < LV.length - 2 && y > LV[j + 1]) j++;
@@ -202,19 +214,17 @@ export class RoomPoints {
             const o = g.at + (((k + (c >> 2)) * LV.length + j + ((c >> 1) & 1)) * g.nx + i + (c & 1)) * 6;
             for (let a = 0; a < 3; a++) { const s = w * wx[a], e = (o + ax[a]) * 3; if (s < 1e-4) continue; d0 += s * this.day[e]; d1 += s * this.day[e + 1]; d2 += s * this.day[e + 2]; l0 += s * this.lamp[e]; l1 += s * this.lamp[e + 1]; l2 += s * this.lamp[e + 2]; }
           }
-          aD.setXYZ(v, d0, d1, d2); aL.setXYZ(v, l0, l1, l2);
+          outD[v * 3] = d0; outD[v * 3 + 1] = d1; outD[v * 3 + 2] = d2; outL[v * 3] = l0; outL[v * 3 + 1] = l1; outL[v * 3 + 2] = l2;
         }
       }
-      aD.needsUpdate = aL.needsUpdate = true;
     }
+    for (const [at, a] of fresh) { at.array.set(a); at.needsUpdate = true; yield; }
   }
 }
 
 let crew = [], seq = 0;
 const tex = (d, w, h) => {
-  const half = new Uint16Array(d.length);
-  for (let i = 0; i < d.length; i++) half[i] = THREE.DataUtils.toHalfFloat(Math.min(d[i], 60000));
-  const t = new THREE.DataTexture(half, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  const t = new THREE.DataTexture(d instanceof Uint16Array ? d : half(d), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 };
@@ -224,10 +234,12 @@ const tex = (d, w, h) => {
  * one's leftover error is smoothed by the rest. `onLight` is called as better answers land.
  */
 export function bake(plan, points, extra, onLight) {
+  LIGHT.report = null;
   const id = ++seq, n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), have = [];
   const t0 = performance.now();
   for (const w of crew) w.terminate();
   crew = [];
+  let landed = 0;
   const land = (last) => {
     const parts = have.filter(Boolean), mean = (k) => { const o = new Float32Array(parts[0][k].length); let W = 0; for (const p of parts) { const w = p.pass * p.pass; W += w; const d = p[k]; for (let i = 0; i < o.length; i++) o[i] += d[i] * w; } for (let i = 0; i < o.length; i++) o[i] /= W; return o; };
     const U = LIGHT.uniforms;
@@ -240,11 +252,16 @@ export function bake(plan, points, extra, onLight) {
     for (const [u, k] of [[U.lmDay, "day"], [U.lmLamp, "lamps"]]) { const old = u.value; u.value = tex(join(mean(k)), plan.W, plan.H); if (old !== blank) old.dispose(); }
     U.lmSize.value.set(plan.W, plan.H);
     points.day = mean("probeDay"); points.lamp = mean("probeLamps");
-    points.spread();
-    LIGHT.report = { ms: Math.round(performance.now() - t0), workers: n, patches: plan.patches, done: last };
-    onLight(last);
+    if (last) keep(name, plan, U, points);
+    settle(last);
   };
-  try {
+  const settle = (last, kept = false) => {
+    const it = ++landed;
+    points.spreadSlowly(() => { if (id === seq && it === landed) onLight(last); });
+    LIGHT.report = { ms: Math.round(performance.now() - t0), workers: n, patches: plan.patches, done: last, kept };
+  };
+  const name = nameOf(plan, points, extra);
+  const solve = () => { try {
     for (let k = 0; k < n; k++) {
       const w = new Worker(`baker.js${VERSION ? `?v=${VERSION}` : ""}`);
       crew.push(w);
@@ -258,8 +275,51 @@ export function bake(plan, points, extra, onLight) {
       };
       w.postMessage({ id, part: k, boxes: plan.boxes, charts: plan.charts, atlasW: plan.W, atlasH: plan.H, probes: points.data, ...extra, rays: Math.round(extra.rays / n) });
     }
-  } catch (_) { return false; }                     // no workers here: the house keeps its simple light
-  return true;
+  } catch (_) { /* no workers here: the house keeps its simple light */ } };
+  // this very house was lit on this phone before: hang the same light, at once
+  recall(name).then((had) => {
+    if (id !== seq) return;
+    if (!had || had.W !== plan.W || had.H !== plan.H || had.probeDay.length !== points.data.length / 2) return solve();
+    const U = LIGHT.uniforms, hang = (u, a) => { const old = u.value; u.value = tex(a, plan.W, plan.H); if (old !== blank) old.dispose(); };
+    hang(U.lmDay, had.day); hang(U.lmLamp, had.lamp); U.lmSize.value.set(plan.W, plan.H);
+    points.day = had.probeDay; points.lamp = had.probeLamp;
+    settle(true, true);
+  });
+}
+
+/* ── the light of houses already seen, kept on this phone (the last few) ── */
+const KEEP = 6;
+function nameOf(plan, points, extra) {
+  let a = 2166136261, b = 5381;
+  const eat = (arr) => { const u = new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >> 2); for (let i = 0; i < u.length; i++) { a = Math.imul(a ^ u[i], 16777619); b = (Math.imul(b, 33) + u[i]) | 0; } };
+  eat(plan.boxes); eat(plan.charts); eat(points.data); eat(extra.lamps); eat(new Float32Array([...extra.sun.dir, extra.sun.e, ...extra.sky.top, ...extra.sky.horizon, extra.rays, extra.passes]));
+  return `${VERSION || "dev"}:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+const shelf = () => new Promise((ok, no) => {
+  try {
+    const q = indexedDB.open("bricks3d-light", 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("light", { keyPath: "name" });
+    q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(new Error("shut"));
+  } catch (e) { no(e); }
+});
+const half = (d) => { const o = new Uint16Array(d.length); for (let i = 0; i < d.length; i++) o[i] = THREE.DataUtils.toHalfFloat(Math.min(d[i], 60000)); return o; };
+const full = (d) => { const o = new Float32Array(d.length); for (let i = 0; i < d.length; i++) o[i] = THREE.DataUtils.fromHalfFloat(d[i]); return o; };
+async function recall(name) {
+  try {
+    const db = await Promise.race([shelf(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 1200))]);
+    const r = await new Promise((ok, no) => { const t = db.transaction("light").objectStore("light").get(name); t.onsuccess = () => ok(t.result); t.onerror = () => no(t.error); });
+    db.close();
+    return r ? { W: r.W, H: r.H, day: r.day, lamp: r.lamp, probeDay: full(r.probeDay), probeLamp: full(r.probeLamp) } : null;
+  } catch (_) { return null; }
+}
+async function keep(name, plan, U, points) {
+  try {
+    const row = { name, at: Date.now(), W: plan.W, H: plan.H, day: U.lmDay.value.image.data.slice(), lamp: U.lmLamp.value.image.data.slice(), probeDay: half(points.day), probeLamp: half(points.lamp) };
+    const db = await shelf(), st = db.transaction("light", "readwrite").objectStore("light");
+    st.put(row);
+    st.getAll().onsuccess = (e) => { for (const old of e.target.result.sort((p, q) => q.at - p.at).slice(KEEP)) st.delete(old.name); };
+    st.transaction.oncomplete = () => db.close();
+  } catch (_) { /* private window, or no room: it is worked out again next time */ }
 }
 /** The air of every room with a ceiling, for the baker. */
-export const airOf = (S) => new Float32Array(S.floors.flatMap((F) => (F.ceil || []).filter((b) => b[7] !== "open").flatMap((b) => [b[0], F.base - 0.1, -b[5], b[3], b[4] + 0.05, -b[2]])));
+export const airOf = (S) => new Float32Array(S.floors.flatMap((F) => (F.ceil || []).filter((b) => !b[7]).flatMap((b) => [b[0], F.base - 0.1, -b[5], b[3], b[4] + 0.05, -b[2]])));

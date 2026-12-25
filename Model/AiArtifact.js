@@ -15,6 +15,8 @@ const { model, Schema } = require("mongoose");
 const aiArtifactSchema = new Schema(
     {
         project_id: { type: Schema.Types.ObjectId, ref: "project", index: true },
+        // a drawing kept for later, on no site yet (Model/SavedPlan): this instead of project_id
+        saved_plan_id: { type: Schema.Types.ObjectId, ref: "saved_plan", index: true, default: undefined },
         user_id:    { type: Schema.Types.ObjectId, ref: "user", required: true, index: true },
 
         kind: {

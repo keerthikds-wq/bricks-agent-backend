@@ -28,6 +28,7 @@ const money = require("../Utils/money");
 const { canChange, applyEdit, record, softRemove, restore, needsConfirm, refuse } = require("../Utils/entryEdit");
 const { t: tr, langOf } = require("../Utils/i18n");
 const { emitToProject } = require("../Utils/realtime");
+const { planHome } = require("../Utils/planHome");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
 const fail = (res, s, message, extra = {}) => res.status(s).json({ success: false, message, ...extra });
@@ -37,7 +38,7 @@ const ledger = () => require("./ledger");
 /** The entry on this project, or null. `deleted` finds a soft-deleted one (for Undo). */
 async function find(Model, req, id, { deleted = false } = {}) {
     if (!mongoose.isValidObjectId(id)) return null;
-    return Model.findOne({ _id: id, project_id: req.project._id, is_delete: deleted ? 1 : 0 });
+    return Model.findOne({ _id: id, ...planHome(req.project), is_delete: deleted ? 1 : 0 });
 }
 const dateOf = (v) => (v == null || v === "" ? undefined : !isNaN(Date.parse(v)) ? new Date(v) : undefined);
 const str = (n) => (v) => (v == null ? undefined : String(v).trim().slice(0, n));

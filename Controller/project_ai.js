@@ -432,6 +432,7 @@ const { dollhouse } = require("../Utils/dollhouse");
 const planRender = require("../Utils/planRender");
 const planIso = require("../Utils/planIso");
 const mongoose = require("mongoose");
+const { planHome } = require("../Utils/planHome");
 
 async function _uploadSvgAsPng(svg, folder) {
     try {
@@ -458,7 +459,7 @@ const sane = (v) => (Number.isFinite(Number(v)) && Number(v) >= 10 && Number(v) 
 async function plotOf(body, project) {
     let width = sane(body.plot_width), depth = sane(body.plot_length);
     if (width && depth) return { width, depth, from: "request" };
-    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 })
+    const last = await AiArtifact.findOne({ ...planHome(project), kind: "site_plan", is_delete: 0 })
         .sort({ createdAt: -1 }).select("input").lean();
     width = sane(last?.input?.plot_width); depth = sane(last?.input?.plot_length);
     if (width && depth) return { width, depth, from: "site_plan" };
@@ -473,7 +474,7 @@ async function plotOf(body, project) {
 async function setbacksOf(body, project) {
     const keys = ["front_setback", "rear_setback", "side_setback", "left_setback", "right_setback"];
     if (keys.some((k) => body[k] != null && body[k] !== "")) return body;
-    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 }).sort({ createdAt: -1 }).select("result.setbacks_ft").lean().catch(() => null);
+    const last = await AiArtifact.findOne({ ...planHome(project), kind: "site_plan", is_delete: 0 }).sort({ createdAt: -1 }).select("result.setbacks_ft").lean().catch(() => null);
     const s = last && last.result && last.result.setbacks_ft;
     if (!s || s.assumed || s.front == null) return body;
     return { ...body, front_setback: s.front, rear_setback: s.rear, side_setback: s.side, ...(s.left != null ? { left_setback: s.left } : {}), ...(s.right != null ? { right_setback: s.right } : {}) };
@@ -503,7 +504,7 @@ exports.sitePlan = async (req, res) => {
 
         const img = await _uploadSvgAsPng(drawn.svg, `bricksagent/projects/${project._id}/site-plans`);
         const artifact = await saveArtifact({
-            project_id: project._id, user_id: userId, kind: "site_plan",
+            ...planHome(project), user_id: userId, kind: "site_plan",
             input: { plot_length: depth, plot_width: width, facing },
             text: notes,
             result: { svg: drawn.svg, ...drawn.summary },
@@ -621,14 +622,14 @@ exports.floorPlan = async (req, res) => {
             checks,
         };
         const artifact = await saveArtifact({
-            project_id: project._id, user_id: userId, kind: "floor_plan",
+            ...planHome(project), user_id: userId, kind: "floor_plan",
             input: { prompt: brief, type: kind, floors, plot_width: plot.width, plot_length: plot.depth, facing },
             text: notes, result,
             image_url: img.url, image_public_id: img.public_id,
             is_preliminary: true,
         });
 
-        await notifyProject(project._id, {
+        if (!project.is_saved_plan) await notifyProject(project._id, {
             title: "Floor plan ready",
             body:  `A new ${planned.label.toLowerCase()} plan is available for ${project.name}`,
             kind:  "ai",
@@ -657,7 +658,7 @@ exports.floorPlan = async (req, res) => {
 // geometry — every style draws the same walls, so switching style never moves one. Nothing stored.
 exports.planSheet = async (req, res) => {
     try {
-        const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+        const q = { ...planHome(req.project), kind: "floor_plan", is_delete: 0 };
         if (req.query.id) {
             if (!mongoose.isValidObjectId(req.query.id)) return fail(res, 400, "Unknown plan");
             q._id = req.query.id;
@@ -706,7 +707,7 @@ exports.planSheet = async (req, res) => {
 // plan's geometry (milliseconds, nothing stored).
 exports.plan3d = async (req, res) => {
     try {
-        const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+        const q = { ...planHome(req.project), kind: "floor_plan", is_delete: 0 };
         if (req.query.id) q._id = req.query.id;
         const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
         const floorsGeo = (a?.result?.floors || []).map((f) => f.geometry).filter(Boolean);
@@ -737,7 +738,7 @@ exports.plan3d = async (req, res) => {
 // app hands this JSON to the viewer itself, so no token ever reaches the page.
 /** The saved plan's floors and site (latest, or ?id=); { status, message } when there isn't one. */
 async function savedPlan(req) {
-    const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+    const q = { ...planHome(req.project), kind: "floor_plan", is_delete: 0 };
     if (req.query.id) {
         if (!mongoose.isValidObjectId(req.query.id)) return { status: 400, message: "Unknown plan" };
         q._id = req.query.id;
@@ -770,7 +771,7 @@ exports.planDollhouse = async (req, res) => {
 
 /** The saved plan (latest, or ?id=) as a Wadi design; { status, message } when there isn't one. */
 async function savedPlanAsWadi(req) {
-    const q = { project_id: req.project._id, kind: "floor_plan", is_delete: 0 };
+    const q = { ...planHome(req.project), kind: "floor_plan", is_delete: 0 };
     if (req.query.id) {
         if (!mongoose.isValidObjectId(req.query.id)) return { status: 400, message: "Unknown plan" };
         q._id = req.query.id;
@@ -815,7 +816,7 @@ exports.planQuantities = async (req, res) => {
 
 /** The facing chosen on this project's last site plan, if any. */
 async function lastFacing(project) {
-    const last = await AiArtifact.findOne({ project_id: project._id, kind: "site_plan", is_delete: 0 })
+    const last = await AiArtifact.findOne({ ...planHome(project), kind: "site_plan", is_delete: 0 })
         .sort({ createdAt: -1 }).select("input").lean();
     return last?.input?.facing || null;
 }
@@ -825,7 +826,7 @@ async function lastFacing(project) {
 // GET /api/projects/:pid/ai/artifacts?kind=floor_plan
 exports.listArtifacts = async (req, res) => {
     try {
-        const q = { project_id: req.project._id, is_delete: 0 };
+        const q = { ...planHome(req.project), is_delete: 0 };
         if (req.query.kind) q.kind = req.query.kind;
         // an estimate carries the builder's own rates and margin — theirs alone; the owner sees the quotation
         if (!["builder", "admin"].includes(req.projectRole)) q.kind = req.query.kind && req.query.kind !== "cost_estimate" ? req.query.kind : { $ne: "cost_estimate" };
@@ -847,7 +848,7 @@ exports.listArtifacts = async (req, res) => {
  * the site has no plan yet — the estimate then works from the site details.
  */
 async function planBasis(req) {
-    const a = await AiArtifact.findOne({ project_id: req.project._id, kind: "floor_plan", is_delete: 0 })
+    const a = await AiArtifact.findOne({ ...planHome(req.project), kind: "floor_plan", is_delete: 0 })
         .sort({ createdAt: -1 }).select("result").lean().catch(() => null);
     const r = a && a.result;
     if (!r || !r.footprint || !Array.isArray(r.floors) || !r.floors.length) return null;
@@ -890,7 +891,7 @@ exports.setElevation = async (req, res) => {
             return fail(res, 400, "Send a style, a description or a photo.");
         }
         const st = E.resolve(choice);
-        await Project.updateOne({ _id: req.project._id }, { $set: { elevation: { style: st.id, overrides: choice.overrides || undefined, source, note } } });
+        await req.project.constructor.updateOne({ _id: req.project._id }, { $set: { elevation: { style: st.id, overrides: choice.overrides || undefined, source, note } } });
         return ok(res, { style: st.id, name: st.name, note, overrides: choice.overrides || null });
     } catch (err) {
         console.error("setElevation error:", err);

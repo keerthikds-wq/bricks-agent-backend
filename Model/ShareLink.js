@@ -19,7 +19,8 @@ const shareLinkSchema = new Schema(
         to_phone:   { type: String, default: "" },
         last_sent_at: { type: Date, default: null },        // a day link: the last report sent from it
         stage_key:  { type: String, default: "" },
-        project_id: { type: Schema.Types.ObjectId, ref: "project", required: true, index: true },
+        project_id: { type: Schema.Types.ObjectId, ref: "project", index: true, required: function () { return !this.saved_plan_id; } },
+        saved_plan_id: { type: Schema.Types.ObjectId, ref: "saved_plan", index: true, default: undefined },   // a plan kept for later, on no site
         created_by: { type: Schema.Types.ObjectId, ref: "user", required: true },
         include: {
             house3d:    { type: Boolean, default: true },

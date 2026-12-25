@@ -22,6 +22,8 @@ const ShareLink = require("../Model/ShareLink");
 const Project = require("../Model/Project");
 const AiArtifact = require("../Model/AiArtifact");
 const User = require("../Model/User");
+const SavedPlan = require("../Model/SavedPlan");
+const { planHome } = require("../Utils/planHome");
 const { t: tr, LANGS } = require("../Utils/i18n");
 
 const ok = (res, data, s = 200) => res.status(s).json({ success: true, data });
@@ -34,11 +36,11 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const ftIn = (n) => { let f = Math.floor(n + 1e-6), i = Math.round((n - f) * 12); if (i === 12) { f++; i = 0; } return `${f}'${i ? i + '"' : ""}`; };
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const baseUrl = (req) => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `${req.headers["x-forwarded-proto"] || req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-const latest = (pid, kind, id) => AiArtifact.findOne({ project_id: pid, kind, is_delete: 0, ...(id ? { _id: id } : {}) }).sort({ createdAt: -1 }).lean();
+const latest = (p, kind, id) => AiArtifact.findOne({ ...planHome(p), kind, is_delete: 0, ...(id ? { _id: id } : {}) }).sort({ createdAt: -1 }).lean();
 
 /** What this project can share right now. */
-async function available(pid) {
-    const [fp, sp, qt] = await Promise.all([latest(pid, "floor_plan"), latest(pid, "site_plan"), latest(pid, "quotation")]);
+async function available(p) {
+    const [fp, sp, qt] = await Promise.all([latest(p, "floor_plan"), latest(p, "site_plan"), latest(p, "quotation")]);
     return { fp, sp, qt };
 }
 
@@ -48,7 +50,7 @@ exports.create = async (req, res) => {
     try {
         const b = req.body || {};
         const want = b.include || {};
-        const { fp, sp, qt } = await available(req.project._id);
+        const { fp, sp, qt } = await available(req.project);
         const include = {
             house3d: want.house3d !== false && !!fp,
             floorPlans: want.floorPlans !== false && !!fp,
@@ -74,7 +76,7 @@ exports.create = async (req, res) => {
         if (!cover) cover = (include.house3d || include.floorPlans ? fp?.result?.preview3d || fp?.image_url : "") || sp?.image_url || "";
         const link = await ShareLink.create({
             token: crypto.randomBytes(16).toString("base64url"),
-            project_id: req.project._id,
+            ...planHome(req.project),
             created_by: req.user.id || req.user._id,
             include,
             floor_plan_id: fp?._id || null, site_plan_id: sp?._id || null, quotation_id: include.price ? qt._id : null,
@@ -117,8 +119,8 @@ function view(l, req) {
 
 exports.list = async (req, res) => {
     try {
-        const links = await ShareLink.find({ project_id: req.project._id, self: { $ne: true }, kind: { $ne: "film" } }).sort({ createdAt: -1 }).limit(30).lean();
-        const { fp, sp, qt } = await available(req.project._id);
+        const links = await ShareLink.find({ ...planHome(req.project), self: { $ne: true }, kind: { $ne: "film" } }).sort({ createdAt: -1 }).limit(30).lean();
+        const { fp, sp, qt } = await available(req.project);
         return ok(res, {
             links: links.map((l) => ({ ...view(l, req), whatsapp_text: whatsappText(l, { ...req, project: req.project }) })),
             can: { house3d: !!fp, floorPlans: !!fp, sitePlan: !!sp, price: !!qt, price_total: qt?.result?.total_inr || null },
@@ -131,7 +133,7 @@ exports.list = async (req, res) => {
 
 exports.revoke = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.sid)) return fail(res, 404, "Not found");
-    const r = await ShareLink.updateOne({ _id: req.params.sid, project_id: req.project._id }, { $set: { revoked: true } });
+    const r = await ShareLink.updateOne({ _id: req.params.sid, ...planHome(req.project) }, { $set: { revoked: true } });
     if (!r.matchedCount) return fail(res, 404, "Not found");
     return ok(res, { revoked: true });
 };
@@ -144,8 +146,9 @@ async function live(token, kind = "design") {
     const l = await ShareLink.findOne({ token }).lean();
     if (!l || l.revoked || (l.kind || "design") !== kind) return { why: "gone" };
     if (l.expires_at && l.expires_at.getTime() < Date.now()) return { why: "expired", l };
-    const p = await Project.findById(l.project_id).lean();
+    const p = l.saved_plan_id ? await SavedPlan.findById(l.saved_plan_id).lean() : await Project.findById(l.project_id).lean();
     if (!p || p.is_delete) return { why: "gone" };
+    if (l.saved_plan_id) p.is_saved_plan = true;
     return { l, p };
 }
 
@@ -159,7 +162,7 @@ async function counted(req, l, p) {
     try {
         const { notifyUsers } = require("../Utils/projectNotify");
         const who = l.to_name ? `${l.to_name} opened` : "Someone opened";
-        await notifyUsers([l.created_by], { projectId: p._id, title: `${who} the ${p.name} design`, body: "Your shared link was just viewed.", kind: "share_opened", route: `/project/${p._id}` });
+        await notifyUsers([l.created_by], { projectId: p.is_saved_plan ? null : p._id, title: `${who} the ${p.name} design`, body: "Your shared link was just viewed.", kind: "share_opened", route: p.is_saved_plan ? "/plans" : `/project/${p._id}` });
     } catch (e) { console.error("share notify (non-fatal):", e.message); }
 }
 
@@ -206,9 +209,9 @@ exports.page = async (req, res) => {
         const T = (x, v) => tr(lang, x, v);
         const [builder, fp, sp, qt] = await Promise.all([
             User.findById(l.created_by).select("name phone").lean(),
-            l.floor_plan_id ? latest(p._id, "floor_plan", l.floor_plan_id) : null,
-            l.include.sitePlan && l.site_plan_id ? latest(p._id, "site_plan", l.site_plan_id) : null,
-            l.include.price && l.quotation_id ? latest(p._id, "quotation", l.quotation_id) : null,
+            l.floor_plan_id ? latest(p, "floor_plan", l.floor_plan_id) : null,
+            l.include.sitePlan && l.site_plan_id ? latest(p, "site_plan", l.site_plan_id) : null,
+            l.include.price && l.quotation_id ? latest(p, "quotation", l.quotation_id) : null,
         ]);
         await counted(req, l, p);
         const base = baseUrl(req), url = `${base}/d/${l.token}`;
@@ -308,7 +311,7 @@ function svg(res, s) {
 exports.floorSvg = async (req, res) => {
     const { l, p } = await live(req.params.token);
     if (!l || !l.include.floorPlans || !l.floor_plan_id) return res.status(404).end();
-    const fp = await latest(p._id, "floor_plan", l.floor_plan_id);
+    const fp = await latest(p, "floor_plan", l.floor_plan_id);
     const f = (fp?.result?.floors || [])[Number(req.params.i)];
     return f?.svg ? svg(res, f.svg) : res.status(404).end();
 };
@@ -316,7 +319,7 @@ exports.floorSvg = async (req, res) => {
 exports.siteSvg = async (req, res) => {
     const { l, p } = await live(req.params.token);
     if (!l || !l.include.sitePlan || !l.site_plan_id) return res.status(404).end();
-    const sp = await latest(p._id, "site_plan", l.site_plan_id);
+    const sp = await latest(p, "site_plan", l.site_plan_id);
     return sp?.result?.svg ? svg(res, sp.result.svg) : res.status(404).end();
 };
 
@@ -324,7 +327,7 @@ exports.scene = async (req, res) => {
     try {
         const { l, p } = await live(req.params.token);
         if (!l || !l.include.house3d || !l.floor_plan_id) return res.status(404).json({ success: false });
-        const fp = await latest(p._id, "floor_plan", l.floor_plan_id);
+        const fp = await latest(p, "floor_plan", l.floor_plan_id);
         const r = fp?.result;
         const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
         if (!floors.length) return res.status(404).json({ success: false });
@@ -348,17 +351,17 @@ exports.scene = async (req, res) => {
 // the plan hasn't changed, the same link comes back.
 exports.selfLink = async (req, res) => {
     try {
-        const fp = await latest(req.project._id, "floor_plan");
+        const fp = await latest(req.project, "floor_plan");
         if (!fp || !(fp.result?.floors || []).some((f) => f.geometry)) return fail(res, 400, "Draw a floor plan first — the 3D house is built from it.");
         const me = req.user.id || req.user._id;
         let link = await ShareLink.findOne({
-            project_id: req.project._id, created_by: me, self: true, revoked: false,
+            ...planHome(req.project), created_by: me, self: true, revoked: false,
             floor_plan_id: fp._id, expires_at: { $gt: new Date(Date.now() + 864e5) },
         }).sort({ createdAt: -1 });
         if (!link) {
             link = await ShareLink.create({
                 token: crypto.randomBytes(16).toString("base64url"),
-                project_id: req.project._id, created_by: me, self: true,
+                ...planHome(req.project), created_by: me, self: true,
                 include: { house3d: true, floorPlans: false, sitePlan: false, price: false, contact: false },
                 floor_plan_id: fp._id, cover_url: fp.result?.preview3d || "",
                 expires_at: new Date(Date.now() + 7 * 864e5),
@@ -379,7 +382,7 @@ exports.house3d = async (req, res) => {
         if (!l || why) return closed(res, why, l?.lang);
         if (!l.include.house3d || !l.floor_plan_id) return closed(res, "gone", l.lang);
         await counted(req, l, p);
-        const fp = await latest(p._id, "floor_plan", l.floor_plan_id);
+        const fp = await latest(p, "floor_plan", l.floor_plan_id);
         const image = l.cover_url || fp?.result?.preview3d || "";
         const title = `${p.name} · 3D`;
         res.set("Cache-Control", "no-store");
@@ -418,7 +421,7 @@ exports.savePreview = async (req, res) => {
         if (typeof img !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(img) || img.length > 3 * 1024 * 1024) {
             return fail(res, 400, "Send the picture as a JPEG, PNG or WebP under 2 MB.");
         }
-        const fp = await latest(req.project._id, "floor_plan");
+        const fp = await latest(req.project, "floor_plan");
         if (!fp) return fail(res, 400, "Draw a floor plan first — the 3D house is built from it.");
         const { cloudinary } = require("../config");
         const up = await cloudinary.uploader.upload(img, {

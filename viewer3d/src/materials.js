@@ -156,7 +156,7 @@ export function makeMaterials(renderer, { quick = false } = {}) {
   const P = (name, o) => paint(renderer, name, { size: sm, ...o });
   const n2 = (k) => new THREE.Vector2(k, k);
   const wall = P("wall", { base: "#ffffff", ft: 5, bump: 1.6, maps: 3 }), render = P("render", { base: "#ffffff", ft: 6, bump: 3, maps: 3 });
-  const plain = { map: wall.map, normalMap: wall.normalMap, normalScale: n2(0.5) }, sand = { map: render.map, normalMap: render.normalMap, normalScale: n2(0.32) };
+  const plain = { map: wall.map, normalMap: wall.normalMap, normalScale: n2(0.5) }, sand = { map: render.map, normalMap: render.normalMap, normalScale: n2(0.14) };
   const drawn = (t, bump, o = {}) => std({ map: t, normalMap: relief(renderer, t, sm, bump), ...o });
   const floor = (name, o, m = {}) => std({ ...P(name, { size: big, ...o }), roughness: 1, normalScale: n2(0.6), ...m });
   const grain = P("timber", { base: "#ffffff", base2: "#a8917c", ft: 2.2, bump: 0.7, size: big }), linen = P("weave", { base: "#ffffff", base2: "#cfc6ba", ft: 0.8, bump: 1.3, opt: [quick ? 40 : 56, 1, 0], maps: 3 });
@@ -190,7 +190,7 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     "floor:paver": floor("paving", { base: "#a39c90", base2: "#8a8378", ft: 6, bump: 3, opt: [8, 1, 0.85], size: sm }),
     "floor:granite": floor("granite", { base: "#6e655c", base2: "#a79c8f", ft: 3, size: sm, maps: 5 }),
     "floor:marble": floor("marble", { base: "#f2ece2", base2: "#b9b0a4", ft: 8, bump: 1.2, opt: [4, 1, 0.1] }),
-    grass: std({ ...P("lawn", { base: "#7f9a48", base2: "#3c4f22", ft: 7, bump: 3.4, size: big, maps: 3 }), roughness: 1 }),
+    grass: std({ ...P("lawn", { base: "#8d9c60", base2: "#4d5a38", ft: 7, bump: 3.4, size: big, maps: 3 }), roughness: 1 }),
     road: std({ ...P("asphalt", { base: "#6a696a", ft: 5, bump: 2.2, maps: 3 }), roughness: 0.95, normalScale: n2(0.35) }),
     paver: std({ ...P("paving", { base: "#c9beac", base2: "#a99d8a", ft: 6, bump: 2.6, opt: [4, 0, 0.8] }), roughness: 1 }),
     compound: std({ color: "#E8E1D4", ...sand }),
@@ -240,7 +240,9 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     leaf: v({ roughness: 0.5, ...both }), screen: v({ roughness: 0.08 }), mirror: v({ roughness: 0.03, metalness: 1 }),
     glass: new THREE.MeshStandardMaterial({ color: "#eef6f6", roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false, ...both }), pane: new THREE.MeshStandardMaterial({ color: "#dff0ee", roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, ...both }),
     art: v({ map: artTex(), roughness: 0.8 }),
-    drape: v({ ...linen, roughness: 0.96, normalScale: n2(0.6), ...both }), sheer: new THREE.MeshStandardMaterial({ color: "#fffaf0", map: linen.map, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false, ...both }),
+    drape: Object.assign(v({ ...linen, roughness: 0.96, normalScale: n2(0.6), ...both }), { userData: { sway: 0.022 } }), sheer: Object.assign(new THREE.MeshStandardMaterial({ color: "#fffaf0", map: linen.map, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false, ...both }), { userData: { sway: 0.05 } }),
+    // the wash of a hidden light strip over a ceiling or a wall: light added, nothing drawn
+    cove: new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, ...both }),
     // lit things: a shade glows softly by day where it catches the light, and warmly at night
     shade: v({ roughness: 0.9, emissive: "#ffc98a", emissiveIntensity: 0.25, ...both }), glow: v({ roughness: 0.6, emissive: "#ffd7a0", emissiveIntensity: 1.2, ...both }),
   };
@@ -249,10 +251,12 @@ export function makeMaterials(renderer, { quick = false } = {}) {
 
 export function applyPalette(M, p) {
   M.ext.color.set(p.wall);
-  M.coping.color.set(p.trim);
+  // paint that has stood in the sun: the picked colour, a little quieter than the card in the shop
+  const aged = (c) => { const l = 0.3 * c.r + 0.6 * c.g + 0.1 * c.b; return c.lerp(new THREE.Color(l, l, l), 0.2).multiplyScalar(0.92); };
+  aged(M.coping.color.set(p.trim));
   M.plinth.color.set(p.plinth);
-  M.trim.color.set(p.trim);
-  M.accent.color.set(p.accent || p.trim);
+  aged(M.trim.color.set(p.trim));
+  aged(M.accent.color.set(p.accent || p.trim));
   M.acp.color.set(p.accent || "#3A3F46");
   M.accentSoft.color.set(p.wall).offsetHSL(0, 0, -0.06);
   if (p.roofColor) { M.roofTile.color.set(p.roofColor); M.roofRidge.color.set(p.roofColor).offsetHSL(0, 0, -0.12); }

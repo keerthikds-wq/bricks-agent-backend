@@ -127,17 +127,36 @@ export class Pour {
     if (last && last.room === this.room) last.count += n; else s.ranges.push({ start: base, count: n, room: this.room });
     return this;
   }
-  /** → [{ slot, geometry, ranges }] */
-  meshes(lit = true) {
+  /**
+   * → [{ slot, geometry, ranges, rooms }]. With `byRoom`, `rooms` holds one more geometry for each room:
+   * the same buffers on the graphics chip, drawing only that room's share of them.
+   */
+  meshes(lit = true, byRoom = false) {
     const out = [];
     for (const [slot, s] of this.slots) {
+      let shares = null;
+      if (byRoom) {
+        // each room's triangles together, one after another
+        const of = new Map(), at = (v) => { let lo = 0, hi = s.ranges.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s.ranges[m].start <= v) lo = m; else hi = m - 1; } return s.ranges[lo].room; };
+        for (let t = 0; t < s.idx.length; t += 3) { const r = at(s.idx[t]); let l = of.get(r); if (!l) of.set(r, l = []); l.push(s.idx[t], s.idx[t + 1], s.idx[t + 2]); }
+        s.idx = []; shares = [];
+        for (const [room, l] of of) { shares.push({ room, start: s.idx.length, count: l.length }); for (const i of l) s.idx.push(i); }
+      }
       const g = new THREE.BufferGeometry(), n = s.pos.length / 3;
       g.setAttribute("position", new THREE.Float32BufferAttribute(s.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(s.nor, 3));
       g.setAttribute("uv", new THREE.Float32BufferAttribute(s.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(s.col, 3));
       if (lit) { g.setAttribute("aDay", new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.5), 3)); g.setAttribute("aLamp", new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); }
       g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(s.idx, 1) : new THREE.Uint16BufferAttribute(s.idx, 1));
       g.computeBoundingSphere();
-      out.push({ slot, geometry: g, ranges: s.ranges });
+      const rooms = shares && shares.map(({ room, start, count }) => {
+        const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3();
+        for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+        q.setIndex(g.index); q.setDrawRange(start, count);
+        for (let i = start; i < start + count; i++) b.expandByPoint(v.fromArray(s.pos, s.idx[i] * 3));
+        q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+        return { room, geometry: q };
+      });
+      out.push({ slot, geometry: g, ranges: s.ranges, rooms });
     }
     return out;
   }

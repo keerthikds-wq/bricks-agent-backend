@@ -19,11 +19,11 @@ export function foliage(K, h, spread, n, seed = 1, y0 = 0) {
   }
 }
 /** A slender indoor tree: a forked stem and sprays of small leaves. */
-function sprigs(K, y, h, n, seed, spread = 0.5) {
+function sprigs(K, y, h, n, seed, spread = 0.5, cx = 0, cz = 0) {
   for (let i = 0; i < n; i++) {
     const a = i * 2.4 + seed, t = 0.4 + 0.6 * ((i * 5 + seed) % 7) / 7, x = Math.cos(a) * spread * t, z = Math.sin(a) * spread * t;
-    K.add("wood", "#6b5436", bar([0, y, 0], [x, y + h * (0.7 + 0.3 * t), z], 0.016, 0.008, 4));
-    for (let k = 0; k < 5; k++) { const q = 0.45 + k * 0.13; K.add("leaf", ["#7f8f55", "#94a062", "#6c7f47"][k % 3], leaf(0.24, 0.1, 0.08, 0.1), x * q, y + h * (0.7 + 0.3 * t) * q, z * q, -20, a * 57 + k * 97, 0); }
+    K.add("wood", "#6b5436", bar([cx, y, cz], [cx + x, y + h * (0.7 + 0.3 * t), cz + z], 0.016, 0.008, 4));
+    for (let k = 0; k < 5; k++) { const q = 0.45 + k * 0.13; K.add("leaf", ["#7f8f55", "#94a062", "#6c7f47"][k % 3], leaf(0.24, 0.1, 0.08, 0.1), cx + x * q, y + h * (0.7 + 0.3 * t) * q, cz + z * q, -20, a * 57 + k * 97, 0); }
   }
 }
 const pot = (r, h) => turned([[0, 0], [r * 0.72, 0], [r * 0.9, h * 0.3], [r, h * 0.82], [r * 0.98, h], [r * 0.86, h], [r * 0.82, h * 0.88], [0, h * 0.88]], 24);
@@ -111,7 +111,7 @@ export const PIECES = {
     const { w, d, h } = p;
     K.add("wood", WALNUT, turned([[0, h - 0.17], [0.92, h - 0.17], [0.99, h - 0.12], [1, h - 0.05], [0.97, h], [0, h]], 40, w / 2, d / 2));
     for (const s of [-1, 1]) K.add("wood", DARK, turned([[0, 0], [0.5, 0], [0.5, h - 0.16]], 24, 1, 0.9), s * w * 0.24, 0, s * 0.05);
-    K.add("clay", "#d8c4aa", vase(0.3, 0.72), w * 0.14, h, -0.1); sprigs(K, h + 0.6, 0.95, 8, 4, 0.55);
+    K.add("clay", "#d8c4aa", vase(0.3, 0.72), w * 0.14, h, -0.1); sprigs(K, h + 0.6, 0.95, 8, 4, 0.55, w * 0.14, -0.1);
     books(K, -w * 0.2, h, 0.1, 3); K.add("clay", OAK, turned([[0, 0], [0.12, 0], [0.26, 0.14], [0.24, 0.15], [0.1, 0.03], [0, 0.03]], 18), -w * 0.2, h + 0.34, 0.1);
   },
   side(K, p) {

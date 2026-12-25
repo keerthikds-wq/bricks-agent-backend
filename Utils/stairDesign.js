@@ -182,7 +182,9 @@ function designStair(sr, base, below, above, opts) {
     // flight 1 — lane 1, rising away from the step-on end
     for (let k = 0; k < t1; k++) {
         const v0 = arr0 + k * t, top = base + (k + 1) * r;
-        boxes.push(box(lane1[0], lane1[1], v0, v0 + t, top - r - 0.05, top - TREAD_SLAB, "riser"));
+        // the solid under a tread, stepped once so its back corner stays inside the sloping slab
+        boxes.push(box(lane1[0], lane1[1], v0, v0 + t / 2, top - r - 0.05, top - TREAD_SLAB, "riser"));
+        boxes.push(box(lane1[0], lane1[1], v0 + t / 2, v0 + t, top - r / 2 - 0.05, top - TREAD_SLAB, "riser"));
         boxes.push(box(lane1[0], lane1[1], v0 - NOSING, v0 + t, top - TREAD_SLAB, top, "tread"));
     }
     shapes.push(hex(lane1[0], lane1[1], [arr0, base, base], [arr0 + t1 * t, yL - r, yL - r - WAIST / cosA], "waist"));
@@ -192,7 +194,8 @@ function designStair(sr, base, below, above, opts) {
     // flight 2 — lane 2, rising back towards the step-off end
     for (let k = 0; k < t2; k++) {
         const v1 = L - Ld - k * t, top = yL + (k + 1) * r;
-        boxes.push(box(lane2[0], lane2[1], v1 - t, v1, top - r - 0.05, top - TREAD_SLAB, "riser"));
+        boxes.push(box(lane2[0], lane2[1], v1 - t / 2, v1, top - r - 0.05, top - TREAD_SLAB, "riser"));
+        boxes.push(box(lane2[0], lane2[1], v1 - t, v1 - t / 2, top - r / 2 - 0.05, top - TREAD_SLAB, "riser"));
         boxes.push(box(lane2[0], lane2[1], v1 - t, v1 + NOSING, top - TREAD_SLAB, top, "tread"));
     }
     shapes.push(hex(lane2[0], lane2[1], [L - Ld, yL - TREAD_SLAB, yL - WAIST], [va, base + H - r, base + H - r - WAIST / cosA], "waist"));

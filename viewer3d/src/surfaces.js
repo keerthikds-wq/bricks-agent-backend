@@ -61,28 +61,28 @@ export const SURF = {
   timber: `void surf(vec2 p, out vec3 c, out float h, out float r){
     vec2 q = vec2(p.x * 10.0, p.y * 2.0), P = vec2(10.0, 2.0); float w = fbm(q, P);
     float fig = fbm(q + vec2(1.1 * w, 0.0), P); float ring = 0.5 + 0.5 * sin(fig * 44.0); float pore = fbm(vec2(p.x * 150.0, p.y * 7.0), vec2(150.0, 7.0));
-    c = mix(base, base2, 0.5 * ring * (0.4 + w) + 0.5 * smoothstep(0.5, 0.8, pore)); c *= 0.9 + 0.22 * w;
+    c = mix(base, base2, 0.3 * ring * (0.4 + w) + 0.36 * smoothstep(0.5, 0.8, pore)); c *= 0.92 + 0.17 * w;
     h = 0.12 * ring - 0.3 * pore; r = 0.38 + 0.24 * pore; }`,
   // linen: warp over weft, slubs in the yarn
   weave: `uniform vec3 opt; void surf(vec2 p, out vec3 c, out float h, out float r){
     float n = opt.x; vec2 g = p * n; vec2 id = floor(g), f = fract(g) - 0.5; float over = mod(id.x + id.y, 2.0);
     float a = cos(f.x * 3.1416), b = cos(f.y * 3.1416); float slub = fbm(vec2(p.x * n * 0.25, p.y * 9.0), vec2(n * 0.25, 9.0)), slub2 = fbm(vec2(p.x * 9.0, p.y * n * 0.25) + 5.0, vec2(9.0, n * 0.25));
     float t = over > 0.5 ? a * (0.7 + 0.3 * b) : b * (0.7 + 0.3 * a); float tone = over > 0.5 ? slub : slub2;
-    h = t * opt.y; c = mix(base2, base, 0.35 + 0.65 * t) * (0.86 + 0.28 * tone); r = 0.95; }`,
+    h = t * opt.y; c = mix(base2, base, 0.35 + 0.65 * t) * (0.93 + 0.13 * tone); r = 0.95; }`,
   leather: `void surf(vec2 p, out vec3 c, out float h, out float r){
     float m = 9.0; vec2 g = p * 46.0, i = floor(g), f = fract(g); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 q = o + h2(mod(i + o, 46.0)) - f; m = min(m, dot(q, q)); }
     float w = fbm(p * 5.0, vec2(5.0)); h = sqrt(m); c = mix(base2, base, 0.35 + 0.9 * w) * (0.86 + 0.2 * h); r = 0.36 + 0.24 * w + 0.1 * (1.0 - h); }`,
   // mown lawn seen from standing height: blades in all directions, drier and greener drifts
   lawn: `void surf(vec2 p, out vec3 c, out float h, out float r){
     float d = fbm(p * 5.0, vec2(5.0)), a = fbm(vec2(p.x * 160.0, p.y * 46.0), vec2(160.0, 46.0)), b = fbm(vec2(p.x * 52.0, p.y * 150.0) + 9.0, vec2(52.0, 150.0));
-    h = max(a, b); float t = smoothstep(0.35, 0.72, h); c = mix(base2, base, t) * (0.72 + 0.5 * d); c = mix(c, vec3(0.52, 0.5, 0.26), 0.22 * smoothstep(0.55, 0.75, d)); r = 0.95; }`,
+    h = max(a, b); float t = smoothstep(0.35, 0.72, h); c = mix(base2, base, t) * (0.86 + 0.24 * d); c = mix(c, vec3(0.52, 0.5, 0.26), 0.12 * smoothstep(0.55, 0.75, d)); r = 0.95; }`,
   // granite: tight crystals, black with gold and grey flecks, polished
   granite: `void surf(vec2 p, out vec3 c, out float h, out float r){
     float a = fbm(p * 60.0, vec2(60.0)), b = vn(p * 150.0, vec2(150.0)), d = vn(p * 110.0 + 5.0, vec2(110.0));
     c = base * (0.7 + 0.6 * a); c = mix(c, base2, smoothstep(0.78, 0.92, b)); c = mix(c, vec3(0.72, 0.58, 0.34), smoothstep(0.9, 0.97, d)); h = 0.0; r = 0.16 + 0.12 * a; }`,
   asphalt: `void surf(vec2 p, out vec3 c, out float h, out float r){
     float g = vn(p * 170.0, vec2(170.0)), s = fbm(p * 90.0, vec2(90.0)), w = fbm(p * 4.0, vec2(4.0));
-    h = 0.6 * g + 0.4 * s; c = base * (0.75 + 0.35 * w + 0.35 * smoothstep(0.62, 0.95, g)); r = 0.93; }`,
+    h = 0.6 * g + 0.4 * s; c = base * (0.87 + 0.1 * w + 0.35 * smoothstep(0.62, 0.95, g)); r = 0.93; }`,
   // paving: sawn stone or clay, a pillowed edge, sand in the joints
   paving: `uniform vec3 opt; void surf(vec2 p, out vec3 c, out float h, out float r){
     float n = opt.x; vec2 g = p * n; float row = floor(g.y); g.x += opt.y * mod(row, 2.0) * 0.5; vec2 id = mod(floor(g), n), f = fract(g);
