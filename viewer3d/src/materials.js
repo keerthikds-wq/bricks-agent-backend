@@ -177,8 +177,6 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     glass: new THREE.MeshPhysicalMaterial({ color: "#c9dbe0", roughness: 0.03, metalness: 0, transparent: true, opacity: 0.2, emissive: "#FFC56E", emissiveIntensity: 0, specularIntensity: 1, envMapIntensity: 1.6, depthWrite: false }),
     // the staircase: polished granite treads, plastered risers and soffit, an enamelled MS railing
     tread: std({ ...P("granite", { base: "#262426", base2: "#77736f", ft: 2, maps: 5 }), roughness: 1 }),
-    riser: std({ color: "#e9dfcf", ...plain, roughness: 0.6 }),
-    waist: std({ color: "#ECE6DC", ...plain, roughness: 0.95 }),
     steel: std({ color: "#23211f", roughness: 0.42, metalness: 0.6 }),
     handrail: std({ color: "#7a4d2e", ...grain, roughness: 0.75 }),
     lining: std({ color: "#7a5236", ...grain, roughness: 0.85 }),
@@ -196,7 +194,11 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     compound: std({ color: "#E8E1D4", ...sand }),
     trunk: std({ color: "#6B4A2F" }),
     leaf: std({ color: "#5E8C4A", roughness: 0.9, flatShading: true }),
-    tank: std({ color: "#25282C", roughness: 0.6 }),
+    // the gate and the front wall: piers in the house's own plaster, powder-coated slats, a warm lamp
+    gatepier: std({ color: PALETTES[0].trim, ...sand, roughness: 0.75 }),
+    slat: std({ color: "#8a5a36", ...grain, roughness: 0.6 }),
+    lamp: std({ color: "#fff3dd", emissive: "#ffc98a", emissiveIntensity: 0.3, roughness: 0.5 }),
+    concrete: std({ ...P("render", { base: "#a9a49c", ft: 8, bump: 1.6, size: sm }), roughness: 0.88, normalScale: n2(0.2) }),
     furniture: std({ vertexColors: true, roughness: 0.75 }),
 
     // ── elevation parts (Utils/elevation) ──
@@ -220,10 +222,8 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     // wall tops: plaster outside, dark (poché) in the dollhouse so every room's outline reads
     capExt: std({ color: PALETTES[0].wall, roughness: 0.92 }),
     capInt: std({ color: "#F6F2EA", roughness: 0.95 }),
-    poche: new THREE.MeshBasicMaterial({ color: "#2A2623", side: THREE.DoubleSide }),
-    planGlass: new THREE.MeshBasicMaterial({ color: "#4FA3D1", side: THREE.DoubleSide }),
-    planLine: new THREE.MeshBasicMaterial({ color: "#5C544C", side: THREE.DoubleSide }),
   };
+  for (const m of [M.wood, M.stone]) { m.emissive.set("#ffb676"); m.emissiveMap = m.map; m.emissiveIntensity = 0; }
   // ── what the furniture is made of; each part brings its own colour ──
   const v = (o) => std({ vertexColors: true, ...o }), both = { side: THREE.DoubleSide };
   M.f = {
@@ -256,7 +256,7 @@ export function applyPalette(M, p) {
   aged(M.coping.color.set(p.trim));
   M.plinth.color.set(p.plinth);
   aged(M.trim.color.set(p.trim));
-  aged(M.accent.color.set(p.accent || p.trim));
+  aged(M.accent.color.set(p.accent || p.trim)); M.gatepier.color.copy(M.accent.color);
   M.acp.color.set(p.accent || "#3A3F46");
   M.accentSoft.color.set(p.wall).offsetHSL(0, 0, -0.06);
   if (p.roofColor) { M.roofTile.color.set(p.roofColor); M.roofRidge.color.set(p.roofColor).offsetHSL(0, 0, -0.12); }

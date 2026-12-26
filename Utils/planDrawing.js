@@ -14,6 +14,7 @@
  * the same in the app (flutter_svg) and in Cloudinary's PNG conversion.
  */
 
+const { windowsFor } = require("./planWindows");
 const INK    = "#1F2A37";
 const MUTED  = "#6B7280";
 const ACCENT = "#B4532A";   // Fired Earth terracotta
@@ -506,11 +507,11 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
 <path d="M ${edgeX} ${y0} A ${dw} ${dw} 0 0 ${dir > 0 ? 1 : 0} ${ex} ${y0 + dw}" fill="none" stroke="${MUTED}" stroke-width="1" stroke-dasharray="3 3"/>` };
     };
     const party = (plan && plan.party) || [];   // sides built against a neighbour
-    const wins = [];   // window openings, for the 3D views
-    const winH = (cx, y, len) => (wins.push({ o: "h", at: y, a: cx - len / 2, b: cx + len / 2 }), `<rect x="${cx - len / 2}" y="${y - WALL / 2 - 0.5}" width="${len}" height="${WALL + 1}" fill="#FFFFFF"/>
+    let openings = [];   // the windows, placed once the rooms and doors are
+    const winH = (cx, y, len) => (`<rect x="${cx - len / 2}" y="${y - WALL / 2 - 0.5}" width="${len}" height="${WALL + 1}" fill="#FFFFFF"/>
 <line x1="${cx - len / 2}" y1="${y - WALL / 4}" x2="${cx + len / 2}" y2="${y - WALL / 4}" stroke="${INK}" stroke-width="1"/>
 <line x1="${cx - len / 2}" y1="${y + WALL / 4}" x2="${cx + len / 2}" y2="${y + WALL / 4}" stroke="${INK}" stroke-width="1"/>`);
-    const winV = (x, cy, len) => (wins.push({ o: "v", at: x, a: cy - len / 2, b: cy + len / 2 }), `<rect x="${x - WALL / 2 - 0.5}" y="${cy - len / 2}" width="${WALL + 1}" height="${len}" fill="#FFFFFF"/>
+    const winV = (x, cy, len) => (`<rect x="${x - WALL / 2 - 0.5}" y="${cy - len / 2}" width="${WALL + 1}" height="${len}" fill="#FFFFFF"/>
 <line x1="${x - WALL / 4}" y1="${cy - len / 2}" x2="${x - WALL / 4}" y2="${cy + len / 2}" stroke="${INK}" stroke-width="1"/>
 <line x1="${x + WALL / 4}" y1="${cy - len / 2}" x2="${x + WALL / 4}" y2="${cy + len / 2}" stroke="${INK}" stroke-width="1"/>`);
 
@@ -622,8 +623,6 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
         parts.push(...doorSvgs);
     }
     for (const r of rooms) {
-        const top_ = r.stackIndex === r.stackCount - 1;
-        const wet = WET.has(r.type);
         if (r.type === "parking" && r.row === 0) {
             // a car needs an open front, not a window
             if (plan && plan.doors) continue;          // its opening is one of the plan's doors
@@ -632,14 +631,12 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             parts.push(`<rect x="${r.x + (r.w - gw) / 2}" y="${top + bl - WALL / 2 - 0.5}" width="${gw}" height="${WALL + 1}" fill="${fillOf(r)}"/>`);
             continue;
         }
-
-        if (r.type === "stairs" || r.type === "passage") continue;
-        const winLen = (avail) => Math.min((wet ? 2 : 4) * s, avail * 0.4);
-        // never a window in a wall shared with the neighbour
-        if (r.cell.first && r.firstPart && !party.includes("left")) parts.push(winV(left, r.y + r.h / 2, winLen(r.h)));
-        if (r.cell.last && r.lastPart && !party.includes("right"))  parts.push(winV(left + bw, r.y + r.h / 2, winLen(r.h)));
-        if (r.row === lastRow && top_) parts.push(winH(r.x + r.w / 2, top, winLen(r.w)));
-        if (r.row === 0 && r.stackIndex === 0 && r !== entry) parts.push(winH(r.x + r.w * 0.62, top + bl, Math.min(4 * s, r.w * 0.35)));
+    }
+    // the windows: one rule for the drawing, the sheets and the 3D (Utils/planWindows)
+    openings = windowsFor({ ...geometryOf(), party });
+    for (const w of openings) {
+        const mid = (w.a + w.b) / 2, len = (w.b - w.a) * s;
+        parts.push(w.o === "h" ? winH(X(mid), Y(w.at), len) : winV(X(w.at), Y(mid), len));
     }
 
     // labels
@@ -706,7 +703,7 @@ function floorPlanSvg({ rows, fpWidth, fpDepth, plotWidth, plotDepth, facing = "
             width: fpWidth, depth: fpDepth,
             rooms: rooms.map((r) => ({ name: r.name, type: r.type, x: fx(r.x), y: fy(r.y + r.h), w: r.w / s, d: r.h / s })),
             doors: plan && plan.doors ? planRecs : doorRecs.map(ft),
-            windows: wins.map(ft),
+            windows: openings,
             // the designed staircase, for drawing it in any style (Utils/planRender)
             stair: plan && plan.stair && plan.stair.walk ? { walk: plan.stair.walk, report: plan.stair.report || null, toTerrace: !!plan.toTerrace } : null,
             facing,
@@ -810,6 +807,8 @@ function readBrief(brief, floors) {
         parking: has(/parking|car\b|garage/, "(parking|car)"),
         study: has(/study|office|work from home|wfh/, "study"),
         rent: /\b(rent|rental|tenants?|let out|to let|units? per floor|portions?)\b/.test(t),
+        theatre: has(/theat(re|er)|movie room|cinema/, "theat(re|er)"),
+        gym: has(/\bgym\b|yoga|workout/, "gym"),
         utility: has(/utility|wash(ing)? area|washing/, "utility"),
         sitout: has(/sit\s*-?out|verandah|veranda|porch/, "sit"),
         stairs: floors > 1 || /stair|duplex|g\s*\+\s*[1-3]|first floor/.test(t),

@@ -84,11 +84,11 @@ const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0.15;
 
     console.log("\n--- choices are kept to the lists ---");
     const r = E.resolve({ style: "nonsense", overrides: { roof: "pyramid", palette: { wall: "red", trim: "#123456" }, clad: [{ material: "gold", where: "all" }, { material: "stone", where: "ground" }], parapet: "<script>" } });
-    eq("an unknown style falls back to simple", r.id, "simple");
+    eq("an unknown style falls back to the default front", r.id, E.DEFAULT_STYLE);
     eq("an unknown roof is ignored", r.roof, "flat");
-    eq("only a #rrggbb colour is taken", [r.palette.wall, r.palette.trim], [E.STYLES[0].palette.wall, "#123456"]);
+    eq("only a #rrggbb colour is taken", [r.palette.wall, r.palette.trim], [E.STYLES.find((q) => q.id === E.DEFAULT_STYLE).palette.wall, "#123456"]);
     eq("only known claddings", r.clad, [{ material: "stone", where: "ground" }]);
-    eq("an unknown parapet is ignored", r.parapet, "plain");
+    eq("an unknown parapet is ignored", r.parapet, E.STYLES.find((q) => q.id === E.DEFAULT_STYLE).parapet);
     eq("a sloped roof takes no parapet", E.resolve({ style: "simple", overrides: { roof: "hip" } }).parapet, "none");
 
     console.log("\n--- from words ---");
@@ -127,7 +127,7 @@ const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0.15;
     await AiArtifact.create({ project_id: project._id, kind: "floor_plan", user_id: builder._id, created_by: builder._id, input: {}, result: { type: b.kind, floors: b.floors.map((f) => ({ label: f.label, geometry: f.geometry })), plot: b.plot ? { width_ft: b.plot.width, depth_ft: b.plot.depth } : null, setbacks_ft: b.setbacks || null } });
 
     const g0 = await api.get(`/api/projects/${project._id}/ai/plan-dollhouse`).set(tok(builder));
-    eq("the dollhouse comes in the simple style until one is chosen", [g0.status, g0.body.data && g0.body.data.scene.elevation.id], [200, "simple"]);
+    eq("the dollhouse comes in the default front until one is chosen", [g0.status, g0.body.data && g0.body.data.scene.elevation.id], [200, E.DEFAULT_STYLE]);
     check("…with the styles to pick from", (g0.body.data.scene.elevation.styles || []).length === 16);
     const pick = await api.put(`/api/projects/${project._id}/elevation`).set(tok(builder)).send({ style: "kerala" });
     eq("a builder picks Kerala", [pick.status, pick.body.data && pick.body.data.style], [200, "kerala"]);

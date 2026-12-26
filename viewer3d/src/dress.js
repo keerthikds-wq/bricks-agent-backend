@@ -90,6 +90,11 @@ export function lampList(S) {
     const E = (Math.max(35, Math.min(170, r.w * r.d)) * (open ? 0.2 : wet ? 0.5 : 0.42)) / pts.length;
     for (const [u, v] of pts) out.push(r.x + r.w * u, F.base + (r.type === "stairs" ? 7.4 : 9.0), -(r.z + r.d * v), E * 1.0, E * 0.74, E * 0.46, 20);
   }
+  // outside: one under the canopy at the front door, one under the porch
+  const F = S.floors[0], d = (F.openings || []).find((o) => o.main && o.o === "h"), car = F.rooms.find((r) => r.type === "parking");
+  const hang = (x, y, z, E) => out.push(x, y, z, E, E * 0.7, E * 0.38, 20);
+  if (d) hang((d.a + d.b) / 2, S.heights.plinth + 7.7, 1.5 - d.at, 26);
+  if (car) hang(car.x + car.w / 2, 7.9, -(car.z + car.d * 0.4), 34);
   return new Float32Array(out);
 }
 
@@ -119,7 +124,7 @@ export function dress(K, S, F, rooms) {
       if (q.kind === "window") {
         if (!INDOOR.has(r.type)) continue;
         put();
-        K.add("stone", "#e6ddcf", block(w + 0.5, 0.1, 0.42, 0.025), 0, F.base + 3 + (r.type === "bathroom" || r.type === "toilet" ? 2 : 0) + 0.02, 0.05);
+        K.add("stone", "#e6ddcf", block(w + 0.5, 0.1, 0.42, 0.025), 0, F.base + (q.sill ?? 3) + 0.02, 0.05);
         if (!SOFT.has(r.type)) continue;
         // a sofa or bed under the window keeps the curtain to the sill
         const strip = q.o === "h" ? [q.a, Math.min(q.at, q.at + s * 1.7), q.b, Math.max(q.at, q.at + s * 1.7)] : [Math.min(q.at, q.at + s * 1.7), q.a, Math.max(q.at, q.at + s * 1.7), q.b];

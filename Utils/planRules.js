@@ -184,7 +184,8 @@ function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = nul
     }
 
     // 4. every other room: one door from the best room it may be reached through
-    const order = rooms.filter((r) => !isCirc(r) && r.type !== "stairs" && r.type !== "parking")
+    // (a sit-out too: you step out to it from the hall, through a door)
+    const order = rooms.filter((r) => (!isCirc(r) || r.type === "sitout") && r.type !== "stairs" && r.type !== "parking")
         // the rooms with fewest choices first, so they get the walls they need
         .map((u) => ({ u, n: rooms.filter((h) => h !== u && sharedWall(h, u)).length }))
         .sort((p, q) => p.n - q.n).map((p) => p.u);
@@ -387,6 +388,25 @@ function validateStacking(floorsRooms) {
     return out;
 }
 
+/**
+ * A bath or toilet standing over a kitchen, a pooja or a dining table: a leak through the sunken
+ * slab lands on the food or the lamp. No builder draws it if another layout will do.
+ */
+function wetOver(floorsRooms) {
+    const out = [];
+    for (let i = 1; i < floorsRooms.length; i++) {
+        for (const r of floorsRooms[i]) {
+            if (!WET.has(r.type)) continue;
+            for (const b of floorsRooms[i - 1]) {
+                if (!["kitchen", "pooja", "dining"].includes(b.type)) continue;
+                const area = overlap({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.d }, { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.d });
+                if (area > 4) out.push({ floor: i, room: r.name, over: b.name, type: b.type, area });
+            }
+        }
+    }
+    return out;
+}
+
 const fi = (f) => { const i = Math.round(f * 12); return `${Math.floor(i / 12)}'-${i % 12}"`; };
 
-module.exports = { isCommon, roleOf, roomsOf, sharedWall, planDoors, validateAccess, validateDoors, validateSizes, validateVentilation, validateStacking, swingBox, touchesOutside, isCirc, MIN, CIRC };
+module.exports = { isCommon, roleOf, roomsOf, sharedWall, planDoors, validateAccess, validateDoors, validateSizes, validateVentilation, validateStacking, wetOver, swingBox, touchesOutside, isCirc, MIN, CIRC };

@@ -120,12 +120,13 @@ export class Lens {
   }
   _go(mat, to) { tri.material = mat; this.r.setRenderTarget(to); this.r.render(flat, eyeCam); }
   render(scene, camera, { exposure = 1, shade = 0.7, glow = 0.05, vig = 0.16 } = {}) {
-    const R = this.r, P = this.p, m = this.main, flatView = !camera.isPerspectiveCamera, was = R.shadowMap.enabled, clip = R.clippingPlanes;
+    const R = this.r, P = this.p, m = this.main, redraw = R.shadowMap.needsUpdate;
     R.setRenderTarget(m); R.render(scene, camera);
-    // the passes are pictures, not the house: no shadows, no cut
-    const redraw = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false; R.clippingPlanes = [];
-    const u = P.shade.uniforms, dep = m.depthTexture, aoOn = this.shade && !flatView && shade > 0, glowOn = this.glow && !flatView && glow > 0;
-    if (!flatView) { u.clip.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom; u.tanHalf.value.set(t * camera.aspect, t); }
+    // the passes are pictures, not the house: no shadows
+    R.shadowMap.needsUpdate = false;
+    const u = P.shade.uniforms, dep = m.depthTexture, aoOn = this.shade && shade > 0, glowOn = this.glow && glow > 0;
+    u.clip.value.set(camera.near, camera.far);
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom; u.tanHalf.value.set(t * camera.aspect, t);
     if (aoOn) {
       const [a, b] = this.ao; u.tDepth.value = dep; u.px.value.set(1 / m.width, 1 / m.height); this._go(P.shade, a);
       const s = P.soften.uniforms; s.tDepth.value = dep; s.tMap.value = a.texture; s.dir.value.set(1 / a.width, 0); this._go(P.soften, b); s.tMap.value = b.texture; s.dir.value.set(0, 1 / a.height); this._go(P.soften, a);
@@ -139,10 +140,10 @@ export class Lens {
     const f = P.print.uniforms;
     f.tMap.value = m.texture; f.tDepth.value = dep; f.tShade.value = this.ao[0].texture; f.tGlow.value = glowOn ? this.up[0].texture : this.black;
     f.px.value.set(1 / m.width, 1 / m.height); f.spx.value.set(1 / this.ao[0].width, 1 / this.ao[0].height);
-    f.exposure.value = exposure; f.shade.value = aoOn ? shade : 0; f.glow.value = glowOn ? glow : 0; f.vig.value = flatView ? 0 : vig;
-    f.sharp.value = flatView ? 0 : 0.35 + 0.9 * Math.max(0, 1 - this.scale); f.seed.value = (f.seed.value + 5.588238) % 64;
+    f.exposure.value = exposure; f.shade.value = aoOn ? shade : 0; f.glow.value = glowOn ? glow : 0; f.vig.value = vig;
+    f.sharp.value = 0.35 + 0.9 * Math.max(0, 1 - this.scale); f.seed.value = (f.seed.value + 5.588238) % 64;
     this._go(P.print, null);
-    R.shadowMap.needsUpdate = redraw; R.clippingPlanes = clip; void was;
+    R.shadowMap.needsUpdate = redraw;
   }
   dispose() { for (const t of [this.main, ...this.ao, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.p)) m.dispose(); }
 }

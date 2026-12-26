@@ -39,6 +39,7 @@ const V = require("./vastu");
 const { makeVastuGround } = require("./planVastu");
 const { makeNarrow, NARROW } = require("./planNarrow");
 const { refine } = require("./planRefine");
+const { withTopFloor } = require("./planTopFloor");
 let _nr = null;
 /** Homes for narrow plots (Utils/planNarrow), made once with this file's helpers. */
 const narrow = () => (_nr = _nr || makeNarrow({ fitWidths, makeRow, rearRow, stairBay, cellOf, bathColumn, depthRange, TOILET_D }));
@@ -184,7 +185,8 @@ function bathColumn(depth, back) {
     const dress = depth - TOILET_D >= 4;
     const stack = dress
         ? (back ? [{ name: "Dress", type: "dress" }, { name: "Bath", type: "bathroom", depth: TOILET_D }]
-            : [{ name: "Bath", type: "bathroom", depth: TOILET_D }, { name: "Dress", type: "dress" }])
+            // the dress on the road, the bath behind it: no ventilator or down-pipe on the front of the house
+            : [{ name: "Dress", type: "dress" }, { name: "Bath", type: "bathroom", depth: TOILET_D }])
         : [{ name: "Bath", type: "bathroom" }];
     return { name: "Bath", type: "bathroom", stack, attached: true, min: 4.5, pref: 5, max: 6 };
 }
@@ -328,7 +330,7 @@ function best(gen, o, { budgetMs = 2500 } = {}) {
             const e = ck.findings.filter((f) => f.severity === "error").length, w = ck.findings.filter((f) => f.severity === "warning").length;
             if (!check || e * 1000 + w < errors * 1000 + warnings) { check = ck; errors = e; warnings = w; party = pt; }
         }
-        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + vastuPenalty(cand.floors, o) + (o.b.vastu ? 600 * vastuBreaches(cand.floors, o) : 0) + (cand.penalty || 0) + shortBay(cand.floors, o);
+        const score = errors * 1000 + warnings * 25 + shapePenalty(cand.floors) + wetPenalty(cand.floors) + vastuPenalty(cand.floors, o) + (o.b.vastu ? 600 * vastuBreaches(cand.floors, o) : 0) + (cand.penalty || 0) + shortBay(cand.floors, o);
         cand.score = score;
         if (o.onCandidate) o.onCandidate(cand, { errors, warnings, score, vastu: vastuPenalty(cand.floors, o), check });
         if (!top || score < top.score) top = { ...cand, check, score, errors, party, tried: n };
@@ -351,9 +353,19 @@ function uniqueNames(floors) {
     }
 }
 
+/** A bath over the kitchen or the pooja is close to a mistake; over the dining, a poor second. */
+function wetPenalty(floors) {
+    if (floors.length < 2) return 0;
+    return R.wetOver(floors.map((f) => R.roomsOf(f.rows))).reduce((a, w) => a + (w.type === "dining" ? 80 : 250), 0);
+}
+
 /** Long thin rooms and oversized rooms read as mistakes on a plan. */
 function shapePenalty(floors) {
     let p = 0;
+    // the living is the room the house is judged by: about a sixth of the floor, up to a proper hall
+    const g = R.roomsOf(floors[0].rows), hall = g.find((r) => r.type === "living" && !/lounge/i.test(r.name));
+    const want = Math.min(240, 0.17 * g.reduce((s, r) => s + r.w * r.d, 0));
+    if (hall && hall.w * hall.d < want) p += (want - hall.w * hall.d) * 1.2;
     for (const f of floors) {
         for (const r of R.roomsOf(f.rows)) {
             const a = Math.max(r.w, r.d) / Math.max(0.1, Math.min(r.w, r.d));
@@ -362,6 +374,8 @@ function shapePenalty(floors) {
             if (r.type === "dining" && r.w * r.d > 170) p += (r.w * r.d - 170) * 0.3;
             if ((r.type === "bathroom" || r.type === "toilet") && r.w * r.d > 50) p += (r.w * r.d - 50) * 0.6;
             if ((r.type === "bathroom" || r.type === "toilet") && a > 2) p += (a - 2) * 25;
+            if (r.type === "store" && r.w * r.d > 50) p += (r.w * r.d - 50) * 0.5;
+            if (r.type === "pooja" && a > 1.8) p += (a - 1.8) * 40;
             if (r.type === "passage" && !R.isCommon(r) && r.w * r.d > 100) p += (r.w * r.d - 100) * 0.4;
             if (r.type === "living" && /lounge/i.test(r.name) && r.w * r.d < 70) p += (70 - r.w * r.d) * 1.5;
             if (r.type === "living" && !/lounge/i.test(r.name) && r.w * r.d > 380) p += (r.w * r.d - 380) * 0.2;
@@ -729,18 +743,6 @@ function* upperFloors(o, { F, M, stair, spine, groups, needToilet }) {
 }
 
 /** One home on two floors: a duplex, or a house whose bedrooms don't fit below. */
-function* homeOverTwo(o, maxBeds) {
-    if (o.kind === "house") {
-        // bedrooms that don't fit below go up — try the most below first, then fewer
-        for (let gb = Math.min(maxBeds, o.b.bhk - 1); gb >= 1; gb--) {
-            if (o.b.bhk - gb > 4) break;
-            yield* homeOverTwoWith(o, gb);
-        }
-        return;
-    }
-    yield* homeOverTwoWith(o, 0);
-}
-
 function* homeOverTwoWith(o, houseGroundBeds) {
     const { b, W, kind } = o;
     const guest = kind === "duplex" ? (b.bhk >= 3 ? 1 : 0) : 0;
@@ -987,10 +989,20 @@ function finish(r, o) {
     const run = (floors) => { uniqueNames(floors); return checkBuilding(floors, { W: o.W, D: o.D, flat: o.kind === "flat", facing: o.b.vastu ? o.facing : null, party: r.party || [] }); };
     const count = (ck, sev) => ck.findings.filter((f) => f.severity === sev).length;
     try {
-        const out = refine(r.floors, (floors) => { const ck = run(floors); return { errors: count(ck, "error"), warnings: count(ck, "warning"), breaches: o.b.vastu ? vastuBreaches(floors, o) : 0 }; });
+        const out = refine(r.floors, (floors) => { const ck = run(floors); const drops = ck.findings.filter((f) => f.rule === "stacking").length;
+            return { errors: count(ck, "error"), warnings: count(ck, "warning") - drops, drops, breaches: o.b.vastu ? vastuBreaches(floors, o) : 0 }; });
         if (out.changed) { const check = run(out.floors); return { ...r, floors: out.floors, check, errors: count(check, "error") }; }
     } catch (e) { console.error("planRefine (kept the plan as it was):", e.message); }
     return r;
+}
+
+/** One home on three floors: the second floor goes over a finished two-floor plan (Utils/planTopFloor). */
+function top(r, o) {
+    if (!(o.kind === "duplex" || (o.kind === "house" && o.homeUp)) || o.nFloors < 3) return r;
+    return withTopFloor(r, o.b, o.nFloors, {
+        roomsOf: R.roomsOf,
+        check: (floors) => { uniqueNames(floors); const check = checkBuilding(floors, { W: o.W, D: o.D, flat: false, facing: o.b.vastu ? o.facing : null, party: r.party || [] }); return { check, errors: check.findings.filter((f) => f.severity === "error").length }; },
+    });
 }
 
 /** How long to keep looking for a plan without a key room in a wrong corner, once a sound one is found. */
@@ -1042,7 +1054,7 @@ function planLayout(o0, { maxMs = 30000, onStep = null } = {}) {
             const at = sound.r.notes.findIndex((n) => (k === "parking" ? /^Car parking: no room/ : k === "study" ? /separate study/ : /^Utility:/).test(n));
             if (at >= 0) sound.r.notes[at] = VASTU_LEFT_OUT[k];
         }
-        return finish(sound.r, sound.o);
+        return top(finish(sound.r, sound.o), sound.o);
     }
     return fallback;
 }

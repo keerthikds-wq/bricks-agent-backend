@@ -1,4 +1,5 @@
 const AiArtifact     = require("../Model/AiArtifact");
+const { withWindows } = require("../Utils/planWindows");   // a plan saved before the window rule changed gets today's windows
 const Project        = require("../Model/Project");
 const ProjectUpdate  = require("../Model/ProjectUpdate");
 const Milestone      = require("../Model/Milestone");
@@ -672,7 +673,7 @@ exports.planSheet = async (req, res) => {
         const units = req.query.units === "metric" ? "metric" : "imperial";
         const r = a.result;
         const builder = await User.findById(req.project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
-        const g = { ...floors[fi].geometry, facing: floors[fi].geometry.facing || (a.input && a.input.facing) || "" };
+        const g = { ...withWindows(floors[fi].geometry), facing: floors[fi].geometry.facing || (a.input && a.input.facing) || "" };
         const styles = [...planRender.STYLE_KEYS.map((k) => ({ key: k, label: planRender.STYLES[k].label })), { key: "isometric", label: "3D cutaway" }];
         if (iso) {
             // the same plan as a cutaway from one of four corners
@@ -710,7 +711,7 @@ exports.plan3d = async (req, res) => {
         const q = { ...planHome(req.project), kind: "floor_plan", is_delete: 0 };
         if (req.query.id) q._id = req.query.id;
         const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
-        const floorsGeo = (a?.result?.floors || []).map((f) => f.geometry).filter(Boolean);
+        const floorsGeo = (a?.result?.floors || []).map((f) => withWindows(f.geometry)).filter(Boolean);
         if (!floorsGeo.length) return fail(res, 404, "Draw a floor plan first.");
         const view = ((parseInt(req.query.view, 10) || 0) % 4 + 4) % 4;
         const name = req.project.name;
@@ -745,7 +746,7 @@ async function savedPlan(req) {
     }
     const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
     const r = a?.result;
-    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
+    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: withWindows(f.geometry) }));
     if (!floors.length) return { status: 404, message: "Draw a floor plan first." };
     return { floors, opts: { name: req.project.name, kind: r.type, plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null, setbacks: r.setbacks_ft || null } };
 }
@@ -778,7 +779,7 @@ async function savedPlanAsWadi(req) {
     }
     const a = await AiArtifact.findOne(q).sort({ createdAt: -1 }).select("result").lean().catch(() => null);
     const r = a?.result;
-    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
+    const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: withWindows(f.geometry) }));
     if (!floors.length) return { status: 404, message: "Draw a floor plan first." };
     return planToWadi(floors, {
         name: req.project.name,

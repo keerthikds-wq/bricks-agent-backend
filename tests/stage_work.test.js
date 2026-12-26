@@ -143,7 +143,7 @@ const DAY = 864e5;
 
     console.log("\n--- the morning page ---");
     const wk = await Worker.create({ builder_id: B._id, name: "Mason 1", trade: "mason", daily_rate: 1000 }).catch(() => null);
-    if (wk) await Attendance.create({ builder_id: B._id, project_id: pr._id, worker_id: wk._id, date: new Date(), status: "present", amount_paise: 100000 }).catch((e) => console.log("      (attendance seed:", e.message, ")"));
+    if (wk) await Attendance.create({ builder_id: B._id, project_id: pr._id, worker_id: wk._id, date: new Date(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)), status: "present", amount_paise: 100000 }).catch((e) => console.log("      (attendance seed:", e.message, ")"));
     await LedgerEntry.create({ builder_id: B._id, project_id: pr._id, direction: "out", category: "labour_wage", amount_paise: 14850000, status: "pending", occurred_on: new Date(now - DAY), description: "Wages" });
     await LedgerEntry.create({ builder_id: B._id, project_id: pr._id, direction: "out", category: "material_bill", amount_paise: 8700000, status: "pending", occurred_on: new Date(now - 3 * DAY), due_date: new Date(now + 2 * DAY), party_name: "Sri Cement" });
     await LedgerEntry.create({ builder_id: B._id, project_id: pr._id, direction: "out", category: "material_bill", amount_paise: 5000000, status: "pending", occurred_on: new Date(now - 3 * DAY), due_date: new Date(now + 30 * DAY), party_name: "Later" });

@@ -1,16 +1,14 @@
 /*
  * Bricks Agent · 3D — the controls as a camera rig over the model.
  *
- *   the lens dial   (bottom) Outside · Dollhouse · Walk in, a terracotta pill
- *                   that springs between them — always there, so leaving a walk
- *                   is one tap, never a hunt for a close button
+ *   the lens dial   (bottom) Outside · Rooms · Walk in, a terracotta pill that springs
+ *                   between them — always there, so leaving a walk is one tap
+ *   two buttons     (above the dial) change the front · day or evening. Nothing is
+ *                   folded away behind a menu
  *   the lift panel  (right edge) the floors as a lift: ground at the bottom,
  *                   a slider that rides to the storey you pick
- *   the tool fan    (above the dial, right) one button; lift floors, colour,
- *                   day/evening fan out of it — nothing crowds the dial
- *   walking         a "you're in" card that rolls to the next room's name,
- *                   rooms to walk to, a thumb pad and the stair buttons, all
- *                   above the dial and clear of the phone's gesture bar
+ *   walking         a "you're in" card that rolls to the next room's name, the rooms
+ *                   and floors to walk to, and a thumb pad
  *
  * One accent (Fired Earth terracotta) on warm glass; Figtree, as in the app.
  */
@@ -49,7 +47,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 [hidden] { display: none !important; }
 
 /* warm glass with a lit edge: a 1px inner highlight on top, a soft tinted shadow below */
-.card, .dial, .lift, .fab, .fan-item, .toast, .goto button, .stair-btn {
+.card, .dial, .lift, .tool, .toast, .goto button {
   background: var(--glass);
   backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
@@ -93,74 +91,52 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 /* ── the lens dial ── */
 .dial { position: fixed; left: 12px; right: 12px; bottom: var(--dial-b); height: var(--dial-h); border-radius: 22px; padding: 6px; z-index: var(--z-ui); max-width: 460px; margin: 0 auto; animation: rise .55s var(--spring) backwards; }
-.modes { position: relative; height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
-.modes button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 16px; font-size: 12.5px; font-weight: 600; letter-spacing: .005em; color: var(--soft); transition: color .35s var(--ease), transform .15s; }
+.modes { position: relative; height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+.modes button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 16px; font-size: 13px; font-weight: 600; letter-spacing: .005em; color: var(--soft); transition: color .35s var(--ease), transform .15s; }
 .modes button:active { transform: scale(.94); }
 .modes button.on { color: var(--accent-ink); }
 .modes button.on svg { animation: pop .5s var(--spring); }
 @keyframes pop { 0% { transform: scale(.7) rotate(-8deg); } 60% { transform: scale(1.12); } 100% { transform: none; } }
-.dial-pill { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / 4); border-radius: 16px; background: linear-gradient(160deg, var(--accent-2), var(--accent)); box-shadow: 0 6px 18px rgba(180, 83, 42, .38), inset 0 1px 0 rgba(255, 255, 255, .25); transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .55s var(--spring); }
+.dial-pill { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / 3); border-radius: 16px; background: linear-gradient(160deg, var(--accent-2), var(--accent)); box-shadow: 0 6px 18px rgba(180, 83, 42, .38), inset 0 1px 0 rgba(255, 255, 255, .25); transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .55s var(--spring); }
 
-/* ── the tool fan ── */
-.fan { position: fixed; right: 14px; bottom: var(--above-dial); z-index: var(--z-ui); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.fab { width: 52px; height: 52px; border-radius: 17px; display: grid; place-items: center; color: var(--ink); transition: transform .45s var(--spring), background .3s, color .3s; animation: rise .5s var(--spring) .25s backwards; }
-.fab:active { transform: scale(.92); }
-.fan.open .fab { background: var(--ink); color: #fff; transform: rotate(90deg); }
-.fan-item { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 16px 0 12px; border-radius: 15px; font-size: 14px; font-weight: 600; color: var(--ink);
-  opacity: 0; transform: translateY(18px) scale(.8); transform-origin: right center; pointer-events: none;
-  transition: opacity .25s var(--ease), transform .45s var(--spring), background .25s, color .25s;
-  transition-delay: calc((2 - var(--i)) * 30ms); }
-.fan.open .fan-item { opacity: 1; transform: none; pointer-events: auto; transition-delay: calc(var(--i) * 55ms); }
-.fan-item:active { transform: scale(.95); }
-.fan-item.on { background: var(--ink); color: #fff; }
-.swatch { width: 22px; height: 22px; border-radius: 7px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); display: block; }
+/* ── the two buttons: over the dial, one at each side ── */
+.tools { position: fixed; left: 12px; right: 12px; bottom: var(--above-dial); max-width: 460px; margin: 0 auto; z-index: var(--z-ui); display: flex; justify-content: space-between; gap: 10px; pointer-events: none; animation: rise .5s var(--spring) .15s backwards; }
+.tool { pointer-events: auto; display: flex; align-items: center; gap: 9px; height: 48px; padding: 0 17px 0 13px; border-radius: 16px; font-size: 14px; font-weight: 700; color: var(--ink); transition: transform .15s, background .25s, color .25s; }
+.tool:active { transform: scale(.95); }
+.tool.on { background: var(--ink); color: #fff; }
+#time { margin-left: auto; }
 #time .moon { display: none; }
 #time.on .moon { display: block; }
 #time.on .sun { display: none; }
 
 /* ── room labels over the model ── */
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: var(--z-labels); }
-.label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: auto; padding: 6px 11px; border-radius: 11px; background: var(--glass-strong); box-shadow: 0 4px 14px rgba(74, 45, 28, .16), inset 0 0 0 1px rgba(31, 42, 55, .06); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity .25s, transform .2s; animation: labelIn .35s var(--spring) backwards; }
+.label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: auto; padding: 5px 9px; border-radius: 10px; text-align: center; line-height: 1.2; background: var(--glass-strong); box-shadow: 0 4px 14px rgba(74, 45, 28, .16), inset 0 0 0 1px rgba(31, 42, 55, .06); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: opacity .25s, transform .2s; animation: labelIn .35s var(--spring) backwards; }
 @keyframes labelIn { from { opacity: 0; transform: translate(-50%, -30%) scale(.9); } }
-.label small { font-weight: 500; color: var(--soft); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.label small { display: block; font-size: 11px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
 .label:active { background: var(--accent); color: #fff; transform: translate(-50%, -50%) scale(.95); }
 .label.floor { background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: #fff; font-size: 13px; padding: 8px 13px; box-shadow: 0 6px 16px rgba(180, 83, 42, .35); }
 .label.floor small { color: rgba(255, 255, 255, .8); }
 .label.stair { background: var(--ink); color: #fff; }
 .label.stair small { color: rgba(255, 255, 255, .75); }
-.label.stair.warn { background: var(--accent); }
 
 /* ── the toast ── */
 .toast { position: fixed; left: 50%; top: calc(118px + var(--safe-t)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px; background: rgba(31, 42, 55, .88); box-shadow: 0 10px 26px rgba(20, 24, 31, .3); color: #fff; font-size: 13.5px; font-weight: 600; text-align: center; z-index: var(--z-toast); pointer-events: none; animation: toastIn .45s var(--spring) backwards; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -10px) scale(.95); } }
 body[data-mode="walk"] .toast { top: calc(136px + var(--safe-t)); }
 
-/* ── sheets (colour, the stair's checks): rise above the dial ── */
+/* ── the sheet: rises above the dial ── */
 .sheet { position: fixed; left: 12px; right: 12px; bottom: var(--above-dial); max-width: 460px; margin: 0 auto; border-radius: 20px; padding: 14px; z-index: var(--z-sheet); animation: rise .45s var(--spring) backwards; background: var(--glass-strong); }
 .sheet-title { margin: 0 4px 12px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
-.palette-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.palette-list button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 4px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--soft); transition: background .25s, transform .15s; }
+.sheet-body { scrollbar-width: thin; scrollbar-color: rgba(31, 42, 55, .18) transparent; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 0 2px 4px; }
+.sheet-part { margin: 14px 2px 8px; font-size: 12.5px; font-weight: 700; color: var(--soft); }
+.sheet-part:first-child { margin-top: 0; }
+.palette-list { display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x pan-y; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.palette-list::-webkit-scrollbar { display: none; }
+.palette-list button { flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 4px; border-radius: 14px; font-size: 11.5px; line-height: 1.2; font-weight: 600; color: var(--soft); transition: background .25s, transform .15s; }
 .palette-list button:active { transform: scale(.95); }
 .palette-list button.on { background: rgba(180, 83, 42, .12); color: var(--ink); }
-.palette-list i { width: 46px; height: 32px; border-radius: 9px; display: block; box-shadow: inset 0 -9px 0 var(--trim), 0 0 0 1px var(--line); transition: transform .3s var(--spring); }
-.palette-list button.on i { transform: scale(1.08); }
-.stairsheet { max-height: 64vh; overflow-y: auto; touch-action: pan-y; }
-.stair-sum { margin: 0 4px 10px; font-size: 13.5px; line-height: 1.45; }
-.checks { display: grid; gap: 6px; margin: 0 2px 10px; }
-.chk { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 2px 8px; padding: 9px 10px; border-radius: 12px; background: rgba(31, 42, 55, .05); font-size: 13px; }
-.chk i { font-style: normal; font-weight: 800; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: #2f7d4f; color: #fff; grid-row: span 2; }
-.chk.adv i { background: #c08a2b; }
-.chk.bad i { background: var(--accent); }
-.chk span { font-weight: 600; }
-.chk b { font-variant-numeric: tabular-nums; }
-.chk small { grid-column: 2 / 4; color: var(--soft); font-size: 11.5px; }
-.stair-note { margin: 0 4px 10px; padding: 9px 11px; border-radius: 12px; background: rgba(192, 138, 43, .14); font-size: 12.5px; line-height: 1.4; }
-.stair-note.bad { background: rgba(180, 83, 42, .14); }
-.stair-src { margin: 0 4px 12px; font-size: 11.5px; color: var(--soft); line-height: 1.4; }
-.sheet-actions { display: flex; gap: 8px; }
-.sheet-actions button { flex: 1; padding: 13px; border-radius: 14px; font-weight: 700; background: rgba(31, 42, 55, .07); transition: transform .15s; }
-.sheet-actions button:active { transform: scale(.97); }
-.sheet-actions .primary { background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: #fff; }
+.palette-list i { width: 50px; height: 34px; border-radius: 9px; display: block; box-shadow: inset 0 -9px 0 var(--trim), 0 0 0 1px var(--line); }
 
 /* ── walking ── */
 .here-card { position: fixed; left: 12px; top: calc(12px + var(--safe-t)); max-width: calc(100% - 24px); padding: 8px 14px 9px; border-radius: 16px; z-index: var(--z-ui); display: grid; animation: drop .45s var(--spring) backwards; overflow: hidden; }
@@ -178,23 +154,19 @@ body[data-mode="walk"] .toast { top: calc(136px + var(--safe-t)); }
 .goto button.floor { background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: #fff; }
 .goto:empty { display: none; }
 
-.stairs { position: fixed; right: 14px; bottom: var(--above-dial); display: flex; flex-direction: column; gap: 8px; z-index: var(--z-ui); }
-.stair-btn { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 12px; border-radius: 15px; font-size: 14px; font-weight: 700; background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: #fff; box-shadow: 0 8px 20px rgba(180, 83, 42, .38), inset 0 1px 0 rgba(255, 255, 255, .25); animation: slideIn .45s var(--spring) backwards, breathe 2.4s ease-in-out .5s infinite; transition: transform .15s; }
-.stair-btn:active { transform: scale(.95); }
-@keyframes breathe { 50% { box-shadow: 0 8px 26px rgba(180, 83, 42, .6), 0 0 0 6px rgba(207, 109, 63, .16), inset 0 1px 0 rgba(255, 255, 255, .25); } }
-
 .stick { position: fixed; left: 16px; bottom: var(--above-dial); width: 124px; height: 124px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, rgba(255, 250, 244, .5), rgba(255, 250, 244, .22)); border: 1.5px solid rgba(255, 255, 255, .85); box-shadow: 0 10px 26px rgba(74, 45, 28, .18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: var(--z-ui); touch-action: none; animation: rise .5s var(--spring) .1s backwards; transition: opacity .3s; }
 .stick::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 1px dashed rgba(31, 42, 55, .18); }
 .knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: linear-gradient(160deg, #fffaf4, #f1e6da); box-shadow: 0 6px 16px rgba(74, 45, 28, .3), inset 0 1px 0 #fff; transition: transform .08s; }
 .knob::after { content: ""; position: absolute; inset: 17px; border-radius: 50%; background: var(--accent); opacity: .85; }
 
-/* in walk mode the house card, the lift and the tools step aside */
-body[data-mode="walk"] #top, body[data-mode="walk"] #floors, body[data-mode="walk"] #fan { display: none !important; }
+/* the floors are picked in Rooms; in a walk the house card and the front's button step aside too, day / evening stays */
+body:not([data-mode="dollhouse"]) #floors, body[data-mode="walk"] #top, body[data-mode="walk"] #front { display: none !important; }
 
 /* small phones: tighter dial, smaller pad */
 @media (max-width: 360px) {
   :root { --dial-h: 62px; }
-  .modes button { font-size: 11.5px; }
+  .modes button { font-size: 12.5px; }
+  .tool { font-size: 13px; padding: 0 14px 0 11px; }
   .stick { width: 112px; height: 112px; }
 }
 /* landscape: dial narrower, lift lower */
@@ -202,46 +174,18 @@ body[data-mode="walk"] #top, body[data-mode="walk"] #floors, body[data-mode="wal
   .lift { top: auto; bottom: var(--above-dial); translate: none; flex-direction: row; }
   .lift-slider { transform: translateX(calc(var(--at, 0) * 50px)); }
   .lift-name { display: none; }
+  .tools { justify-content: flex-start; left: 12px; right: auto; margin: 0; }
+  body[data-mode="walk"] .tools { left: auto; right: 12px; }
   .goto { top: calc(68px + var(--safe-t)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
-/* the tool fan opens over the lift's corner: the lift steps out of its way */
-.lift { transition: opacity .3s var(--ease), transform .45s var(--spring); }
-body.fan-open .lift { opacity: 0; transform: translateX(26px); pointer-events: none; }
-
-/* ── minimise: the controls slide away, the house gets the whole screen ── */
-.dial { display: flex; gap: 6px; }
-.dial .modes { flex: 1; }
-.mini-btn { flex: none; width: 44px; border-radius: 16px; display: grid; place-items: center; color: var(--soft); background: rgba(31, 42, 55, .05); transition: background .25s, color .25s, transform .15s; }
-.mini-btn:active { transform: scale(.92); background: rgba(31, 42, 55, .1); }
-.title-card, .dial, .fan, .here-card, .goto, #labels, .stairs { transition: opacity .35s var(--ease), transform .55s var(--spring), bottom .45s var(--spring); }
-.stick { transition: opacity .3s, transform .5s var(--spring), bottom .45s var(--spring); }
-body.mini .title-card, body.mini .here-card { opacity: 0; transform: translateY(-28px) scale(.96); pointer-events: none; }
-body.mini .goto { opacity: 0; transform: translateY(-36px); pointer-events: none; }
-body.mini .lift { opacity: 0; transform: translateX(34px); pointer-events: none; }
-body.mini .fan { opacity: 0; transform: translateY(34px) scale(.9); pointer-events: none; }
-body.mini .dial { opacity: 0; transform: translateY(calc(100% + 40px)); pointer-events: none; }
-body.mini #labels { opacity: 0; }
-body.mini #labels .label { pointer-events: none; }
-body.mini .stick { bottom: var(--dial-b); transform: scale(.86); transform-origin: left bottom; opacity: .8; }
-body.mini .stairs { bottom: var(--dial-b); }
-body.mini .toast { top: calc(14px + var(--safe-t)); }
-.restore { position: fixed; right: 14px; bottom: var(--dial-b); width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); z-index: var(--z-ui);
-  background: var(--glass); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); box-shadow: inset 0 1px 0 var(--edge), var(--shadow);
-  opacity: 0; transform: scale(.5) rotate(-90deg); pointer-events: none; transition: opacity .3s var(--ease), transform .55s var(--spring); }
-body.mini .restore { opacity: 1; transform: none; pointer-events: auto; transition-delay: .12s; }
-body.mini .restore::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ring 1.6s var(--ease) .5s 2; }
-@keyframes ring { 0% { opacity: .7; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
-body.mini[data-mode="walk"] .restore { bottom: calc(var(--dial-b) + 58px); }
+.lift { transition: opacity .3s var(--ease); }
+.title-card, .dial, .tools, .here-card, .goto, #labels { transition: opacity .35s var(--ease); }
 
 /* ── the front elevation ── */
-.style-line { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 5px 8px 5px 6px; border-radius: 10px; background: rgba(180, 83, 42, .09); color: var(--accent); font-size: 12px; font-weight: 700; max-width: 100%; }
-.style-line i { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 6px; background: var(--accent); color: #fff; }
-.style-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.style-line svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.styles-sheet { max-height: min(72vh, 620px); display: flex; flex-direction: column; padding-bottom: 10px; }
+.styles-sheet { max-height: min(66vh, 600px); display: flex; flex-direction: column; padding-bottom: 10px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
 .sheet-head .sheet-title { margin-bottom: 10px; }
 .sheet-x { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--soft); margin: -6px -2px 4px 0; }
@@ -251,8 +195,8 @@ body.mini[data-mode="walk"] .restore { bottom: calc(var(--dial-b) + 58px); }
 .describe input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .describe button { width: 44px; height: 44px; border-radius: 13px; background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: #fff; display: grid; place-items: center; flex: none; }
 .describe button svg, .photo-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border-radius: 13px; border: 1px dashed rgba(180, 83, 42, .5); color: var(--accent); font-size: 13.5px; font-weight: 700; margin-bottom: 10px; }
-.style-list { overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 2px; -webkit-overflow-scrolling: touch; }
+.photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border-radius: 13px; border: 1px dashed rgba(180, 83, 42, .5); color: var(--accent); font-size: 13.5px; font-weight: 700; width: 100%; }
+.style-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .style-card { display: grid; gap: 3px; text-align: left; padding: 10px 11px; border-radius: 14px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(31, 42, 55, .08); transition: transform .15s, box-shadow .25s; }
 .style-card:active { transform: scale(.97); }
 .style-card.on { box-shadow: inset 0 0 0 2px var(--accent), 0 6px 16px rgba(180, 83, 42, .18); }
@@ -263,24 +207,11 @@ body.mini[data-mode="walk"] .restore { bottom: calc(var(--dial-b) + 58px); }
 .restyle { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 14px; padding: 22px 26px 18px; border-radius: 22px; z-index: var(--z-sheet); background: var(--glass-strong); animation: rise .4s var(--spring) backwards; }
 .restyle p { margin: 0; font-weight: 700; font-size: 14px; color: var(--ink); max-width: 240px; text-align: center; }
 
-/* ── the plan ── */
-.label.plan { padding: 5px 9px; border-radius: 10px; background: rgba(255, 255, 255, .92); font-size: 12px; display: grid; justify-items: center; line-height: 1.15; }
-.label.plan small { margin: 1px 0 0; font-size: 10.5px; }
-.scalebar { position: fixed; left: 16px; bottom: calc(var(--above-dial) + 6px); z-index: var(--z-ui); display: grid; gap: 3px; pointer-events: none; }
-.scalebar span { display: block; width: var(--w, 60px); height: 7px; border: 2px solid var(--ink); border-top: 0; transition: width .2s; }
-.scalebar b { font-size: 11px; font-weight: 700; color: var(--ink); }
-body.mini .scalebar { bottom: 16px; }
-
-/* opened from a shared link: look, don't change */
-body.shared #styles-btn { display: none; }
-body.shared .style-line { pointer-events: none; }
-body.shared .style-line svg { display: none; }
-
 /* ── the guided tour: a pill top right; while it plays, a caption card above the dial ── */
 .tour-btn { position: fixed; right: 12px; top: calc(12px + var(--safe-t)); z-index: var(--z-ui); display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 16px 0 12px; border-radius: 14px; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(160deg, var(--accent-2), var(--accent)); box-shadow: 0 8px 20px rgba(180, 83, 42, .38), inset 0 1px 0 rgba(255, 255, 255, .25); animation: drop .5s var(--spring) .3s backwards; transition: transform .15s, opacity .35s var(--ease); }
 .tour-btn svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 .tour-btn:active { transform: scale(.94); }
-body[data-mode="walk"] .tour-btn, body.mini .tour-btn, body.touring .tour-btn { opacity: 0; pointer-events: none; }
+body[data-mode="walk"] .tour-btn, body.touring .tour-btn { opacity: 0; pointer-events: none; }
 .title-card { max-width: calc(100% - 128px); }
 
 .tourcap { position: fixed; left: 50%; bottom: var(--above-dial); transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding: 12px 12px 15px 16px; border-radius: 18px; z-index: var(--z-sheet); display: flex; align-items: center; gap: 12px; overflow: hidden; background: rgba(31, 42, 55, .86); color: #fff; box-shadow: 0 14px 34px rgba(20, 24, 31, .35); animation: rise .45s var(--spring) backwards; }
@@ -294,23 +225,14 @@ body[data-mode="walk"] .tour-btn, body.mini .tour-btn, body.touring .tour-btn { 
 .tc-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .12); }
 .tc-bar i { display: block; height: 100%; width: var(--p, 0%); background: linear-gradient(90deg, var(--accent-2), #f0a477); transition: width .8s var(--ease); }
 /* while the tour plays, the chrome steps back: the house and the caption are the show */
-body.touring #fan, body.touring #stick, body.touring .stairs, body.touring .goto, body.touring #gyro, body.touring .lift { opacity: 0 !important; pointer-events: none !important; }
-
-/* ── save a picture: only in a browser (the app shares instead) ── */
-body:not(.browser) #photo { display: none; }
-.flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: var(--z-toast); }
-.flash.go { animation: flash .55s var(--ease); }
-@keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
-
-/* ── walking: look round by moving the phone ── */
-.gyro-btn { position: fixed; right: 12px; top: calc(12px + var(--safe-t)); z-index: var(--z-ui); display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px 0 11px; border-radius: 14px; font-size: 13.5px; font-weight: 700; color: var(--ink); background: var(--glass); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); box-shadow: inset 0 1px 0 var(--edge), var(--shadow); animation: drop .45s var(--spring) .2s backwards; transition: background .3s, color .3s, transform .15s; }
-.gyro-btn svg { width: 19px; height: 19px; }
-.gyro-btn:active { transform: scale(.94); }
-.gyro-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
-body.mini .gyro-btn { opacity: 0; pointer-events: none; }
-.here-card { max-width: calc(100% - 150px); }
+body.touring .tools, body.touring #stick, body.touring .goto, body.touring .lift { opacity: 0 !important; pointer-events: none !important; }
 
 /* a computer: a little more room, and the keys are there */
 @media (pointer: fine) and (min-width: 900px) {
-  .dial { max-width: 520px; }
+  .dial, .tools { max-width: 520px; }
+}
+/* on its side a phone has little height: during the tour its caption (with Stop) takes the dial's place */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.touring .dial { opacity: 0; pointer-events: none; }
+  body.touring .tourcap { bottom: 12px; }
 }

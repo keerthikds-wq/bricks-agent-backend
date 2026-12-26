@@ -17,6 +17,7 @@
  * builder's own costs, the ledger, or anyone else's phone number.
  */
 const crypto = require("crypto");
+const { withWindows } = require("../Utils/planWindows");
 const mongoose = require("mongoose");
 const ShareLink = require("../Model/ShareLink");
 const Project = require("../Model/Project");
@@ -329,7 +330,7 @@ exports.scene = async (req, res) => {
         if (!l || !l.include.house3d || !l.floor_plan_id) return res.status(404).json({ success: false });
         const fp = await latest(p, "floor_plan", l.floor_plan_id);
         const r = fp?.result;
-        const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: f.geometry }));
+        const floors = (r?.floors || []).filter((f) => f.geometry).map((f) => ({ label: f.label, geometry: withWindows(f.geometry) }));
         if (!floors.length) return res.status(404).json({ success: false });
         const { sceneFor } = require("../Utils/elevation");
         const opts = { name: p.name, kind: r.type, plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null, setbacks: r.setbacks_ft || null };

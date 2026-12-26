@@ -25,6 +25,8 @@
  * road (0) back to D, y up, feet. The front face of the outside wall is z = −T/2.
  */
 const { T, WALL_H, FLOOR_H } = require("./dollhouse");
+const { compose } = require("./facade");
+const { withWindows } = require("./planWindows");
 
 const SLAB = FLOOR_H - WALL_H, PARAPET = 3.5;
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -38,120 +40,127 @@ const STYLES = [
         blurb: "Plastered walls, a sunshade over every window, a plain parapet — the honest standard.",
         keywords: ["simple", "basic", "standard", "budget", "plain", "normal", "cheap", "low cost"],
         palette: { wall: "#EFE5D3", trim: "#B4532A", accent: "#B4532A", plinth: "#6F5F52" },
-        roof: "flat", parapet: "plain", windows: "chajja",
+        roof: "flat", parapet: "plain", windows: "chajja", rail: "ms",
+        front: { wall: "accent", canopy: "ext", slab: "ext" },
     },
     {
         id: "contemporary", name: "Contemporary box", region: "Bengaluru · Hyderabad · Pune",
-        blurb: "A bold box frame around the upper floors, wooden louvers, stone at the base, glass railings.",
+        blurb: "A deep framed bay, a stone wall climbing past the roof, one long canopy to the door, glass railings.",
         keywords: ["contemporary", "modern", "box", "frame", "acp", "louver", "louvre", "fins", "trendy", "latest", "stylish"],
         palette: { wall: "#F2F1EE", trim: "#3B3F44", accent: "#3B3F44", plinth: "#4A4C50" },
-        roof: "flat", parapet: "glass", windows: "box",
-        frame: { material: "accent" }, fins: { material: "wood" },
-        clad: [{ material: "stone", where: "ground" }],
+        roof: "flat", parapet: "front-glass", windows: "slim", rail: "glass",
+        front: { bay: { m: "accent", line: "wood" }, wall: "stone", canopy: "accent", soffit: "wood", screen: "wood", slab: "accent", pergola: "accent" },
     },
     {
         id: "minimal", name: "Modern minimal", region: "Metros",
-        blurb: "White planes, thin black window surrounds, a glass parapet — nothing extra.",
+        blurb: "White planes, one white bay, thin black windows, a glass parapet — nothing extra.",
         keywords: ["minimal", "minimalist", "white", "clean", "simple modern", "sleek"],
         palette: { wall: "#F7F6F3", trim: "#1F2226", accent: "#1F2226", plinth: "#8D8F92" },
-        roof: "flat", parapet: "glass", windows: "slim",
+        roof: "flat", parapet: "front-glass", windows: "slim", rail: "glass",
+        front: { bay: { m: "ext", line: null }, wall: "concrete", canopy: "ext", soffit: "wood", screen: "accent", slab: "ext", pergola: "ext" },
     },
     {
         id: "tropical", name: "Tropical modern", region: "Kerala · Goa · Karnataka coast",
         blurb: "A low sloped tiled roof with deep eaves, timber louvers, stone and plaster.",
         keywords: ["tropical", "sloped modern", "resort", "eaves", "goa", "villa"],
         palette: { wall: "#F1ECE2", trim: "#5B4636", accent: "#7A5A3E", plinth: "#6E6A64", roofColor: "#5E5B57" },
-        roof: "hip", pitch: 24, parapet: "none", windows: "slim",
-        fins: { material: "wood" }, clad: [{ material: "stone", where: "ground" }, { material: "wood", where: "strip-right" }],
+        roof: "hip", pitch: 22, parapet: "none", windows: "slim", rail: "slats",
+        front: { bay: { m: "ext", line: "wood" }, wall: "stone", canopy: "accent", soffit: "wood", screen: "wood", slab: "accent", pergola: "wood" },
     },
     {
         id: "kerala", name: "Kerala traditional", region: "Kerala",
         blurb: "A steep tiled roof with carved gablets, a tiled skirt at every floor, a pillared verandah.",
         keywords: ["kerala", "nalukettu", "traditional", "sloped", "tiled roof", "mangalore tiles", "temple", "malayali"],
         palette: { wall: "#F4ECDB", trim: "#8A3B1F", accent: "#6B4023", plinth: "#8A3B1F", roofColor: "#A4492A" },
-        roof: "kerala", pitch: 34, parapet: "none", windows: "tile", belt: "tile", verandah: "kerala",
+        roof: "kerala", pitch: 34, parapet: "none", windows: "tile", belt: "tile", verandah: "kerala", rail: "ms",
     },
     {
         id: "kerala-contemporary", name: "Kerala contemporary", region: "Kerala",
         blurb: "Grey tiled slopes over a white box, stone cladding, slim modern windows.",
         keywords: ["kerala contemporary", "kerala modern", "mixed roof", "grey roof", "slope"],
         palette: { wall: "#F3F3F1", trim: "#3F4246", accent: "#3F4246", plinth: "#4A4C50", roofColor: "#4F5257" },
-        roof: "hip", pitch: 28, parapet: "none", windows: "box", clad: [{ material: "stone", where: "strip-left" }],
+        roof: "hip", pitch: 28, parapet: "none", windows: "slim", rail: "slats",
+        front: { bay: { m: "accent", line: "wood" }, wall: "stone", canopy: "accent", soffit: "wood", screen: "accent", slab: "accent" },
     },
     {
         id: "chettinad", name: "Chettinad", region: "Karaikudi · Tamil Nadu",
         blurb: "A colonnade of columns, a balustraded terrace, arched windows, egg-yolk walls and red oxide.",
         keywords: ["chettinad", "karaikudi", "athangudi", "tamil", "pillars", "colonnade", "heritage"],
         palette: { wall: "#F1DFA9", trim: "#8C2F1E", accent: "#2F5D50", plinth: "#8C2F1E" },
-        roof: "flat", parapet: "balustrade", cornice: true, windows: "arch", verandah: "chettinad",
+        roof: "flat", parapet: "balustrade", cornice: true, windows: "arch", verandah: "chettinad", rail: "balustrade",
     },
     {
         id: "colonial", name: "Colonial bungalow", region: "Kolkata · Chennai · Bengaluru cantonment",
         blurb: "A pedimented portico on columns, louvered shutters, a cornice and balustrade.",
         keywords: ["colonial", "british", "bungalow", "victorian", "pediment", "portico", "shutters", "cantonment"],
         palette: { wall: "#F5F0E4", trim: "#2E4A3A", accent: "#2E4A3A", plinth: "#7B7266" },
-        roof: "flat", parapet: "balustrade", cornice: true, windows: "shutter", portico: "colonial",
+        roof: "flat", parapet: "balustrade", cornice: true, windows: "shutter", portico: "colonial", rail: "balustrade",
     },
     {
         id: "mediterranean", name: "Mediterranean", region: "Goa · Bengaluru villas",
         blurb: "Warm stucco, terracotta tiled hip roof, arched openings.",
         keywords: ["mediterranean", "spanish", "italian", "arch", "arches", "terracotta", "stucco", "villa"],
         palette: { wall: "#EBD8BD", trim: "#A4492A", accent: "#A4492A", plinth: "#7A5C47", roofColor: "#B4532A" },
-        roof: "hip", pitch: 22, parapet: "none", windows: "arch",
+        roof: "hip", pitch: 22, parapet: "none", windows: "arch", rail: "ms",
     },
     {
         id: "haveli", name: "Rajasthani haveli", region: "Jaipur · Jodhpur · Jaisalmer",
         blurb: "Sandstone walls, jharokha bay windows with domes, a crenellated parapet with chhatris.",
         keywords: ["rajasthani", "haveli", "jharokha", "jaipur", "jodhpur", "sandstone", "rajput", "royal", "chhatri"],
         palette: { wall: "#D9A86C", trim: "#8B4A2B", accent: "#8B4A2B", plinth: "#7E5233" },
-        roof: "flat", parapet: "merlon", cornice: true, windows: "jharokha",
+        roof: "flat", parapet: "merlon", cornice: true, windows: "jharokha", rail: "jaali",
     },
     {
         id: "jaali", name: "Jaali screen modern", region: "Ahmedabad · Delhi",
         blurb: "A perforated terracotta jaali skin over the upper floors — shade, air, privacy.",
         keywords: ["jaali", "jali", "screen", "perforated", "terracotta screen", "double skin", "privacy"],
         palette: { wall: "#F4F1EC", trim: "#A4492A", accent: "#A4492A", plinth: "#6F5F52" },
-        roof: "flat", parapet: "plain", windows: "slim", jaali: { zone: "upper" }, frame: { material: "accent" },
+        roof: "flat", parapet: "plain", windows: "slim", rail: "jaali",
+        front: { bay: { m: "ext", line: "jaali" }, wall: "accent", canopy: "ext", soffit: "wood", screen: "jaali", slab: "ext", pergola: "accent" },
     },
     {
         id: "mangalorean", name: "Mangalorean tiled", region: "Mangaluru · Udupi · Konkan",
         blurb: "A gable of Mangalore tiles facing the road, laterite stone, a tiled skirt.",
         keywords: ["mangalore", "mangalorean", "konkan", "udupi", "laterite", "gable", "coastal karnataka"],
         palette: { wall: "#F2E7D6", trim: "#7B3A22", accent: "#7B3A22", plinth: "#9C4A2C", roofColor: "#A84B2B" },
-        roof: "gable", pitch: 30, parapet: "none", windows: "tile", belt: "tile", clad: [{ material: "laterite", where: "ground" }],
+        roof: "gable", pitch: 30, parapet: "none", windows: "tile", belt: "tile", rail: "ms", clad: [{ material: "laterite", where: "ground" }],
     },
     {
         id: "brick", name: "Exposed brick", region: "Kerala · Auroville (Laurie Baker)",
         blurb: "Wire-cut brick on every pier, a brick jaali, a terracotta parapet.",
         keywords: ["brick", "exposed brick", "laurie baker", "baker", "eco", "auroville", "red brick"],
         palette: { wall: "#EFE4D4", trim: "#8E3F22", accent: "#8E3F22", plinth: "#6E3A24" },
-        roof: "flat", parapet: "jaali", windows: "slim", clad: [{ material: "brick", where: "all" }],
+        roof: "flat", parapet: "jaali", windows: "slim", rail: "jaali", clad: [{ material: "brick", where: "all" }],
+        front: { canopy: "concrete", soffit: null, slab: "concrete", pergola: "wood" },
     },
     {
         id: "stone-wood", name: "Stone & wood", region: "Bengaluru · Chennai",
         blurb: "A full-height stone strip, a wooden box frame, timber louvers.",
         keywords: ["stone", "wood", "wooden", "natural", "earthy", "timber", "cladding"],
         palette: { wall: "#F0EDE7", trim: "#5B4636", accent: "#5B4636", plinth: "#5C5A56" },
-        roof: "flat", parapet: "glass", windows: "box", frame: { material: "wood" }, fins: { material: "wood" },
-        clad: [{ material: "stone", where: "strip-left" }],
+        roof: "flat", parapet: "front-slats", windows: "slim", rail: "slats",
+        front: { bay: { m: "ext", line: "wood", all: true }, wall: "stone", canopy: "wood", soffit: "wood", screen: "wood", slab: "ext", pergola: "wood" },
     },
     {
         id: "glass", name: "Glass & steel", region: "Premium city villas",
         blurb: "Charcoal frames, aluminium fins, glass railings — sharp and premium.",
         keywords: ["glass", "steel", "premium", "luxury", "aluminium", "charcoal", "black", "dark"],
         palette: { wall: "#E9EAEB", trim: "#24272B", accent: "#2C3036", plinth: "#2C3036" },
-        roof: "flat", parapet: "glass", windows: "slim", frame: { material: "acp" }, fins: { material: "acp" },
-        clad: [{ material: "acp", where: "strip-right" }],
+        roof: "flat", parapet: "front-glass", windows: "slim", rail: "glass",
+        front: { bay: { m: "acp", line: "acp", all: true }, wall: "acp", canopy: "acp", soffit: "wood", screen: "acp", slab: "acp", pergola: "acp" },
     },
     {
         id: "thinnai", name: "Tamil agraharam", region: "Tamil Nadu",
         blurb: "A raised thinnai verandah on slim pillars under a tiled lean-to, whitewash and red oxide.",
         keywords: ["thinnai", "agraharam", "tamil traditional", "madras", "tiled verandah", "village"],
         palette: { wall: "#F6F2E9", trim: "#9B3A26", accent: "#9B3A26", plinth: "#9B3A26", roofColor: "#A84B2B" },
-        roof: "flat", parapet: "plain", cornice: true, windows: "shutter", verandah: "thinnai",
+        roof: "flat", parapet: "plain", cornice: true, windows: "shutter", verandah: "thinnai", rail: "ms",
     },
 ];
 const byId = new Map(STYLES.map((s) => [s.id, s]));
+
+/** The front a house gets until someone picks one. */
+const DEFAULT_STYLE = "contemporary";
 
 /** What the picker shows: names, regions, one line, three colours. */
 function catalogue() {
@@ -162,7 +171,7 @@ function catalogue() {
 
 const ENUM = {
     roof: ["flat", "hip", "gable", "kerala"],
-    parapet: ["plain", "glass", "ms", "jaali", "merlon", "balustrade", "none"],
+    parapet: ["plain", "glass", "ms", "jaali", "merlon", "balustrade", "none"],     // and "front-…": that railing on the road side, plain walls on the rest
     windows: ["chajja", "box", "slim", "tile", "arch", "shutter", "jharokha"],
     portico: ["colonial", "kerala", "modern"],
     verandah: ["kerala", "chettinad", "thinnai"],
@@ -179,7 +188,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
  * can put something unbuildable into the scene.
  */
 function resolve(input = {}) {
-    const base = byId.get(String(input.style || "")) || byId.get("simple");
+    const base = byId.get(String(input.style || "")) || byId.get(DEFAULT_STYLE);
     const o = input.overrides || {};
     const s = JSON.parse(JSON.stringify(base));
     if (o.palette && typeof o.palette === "object") for (const k of ["wall", "trim", "accent", "plinth", "roofColor"]) if (HEX.test(o.palette[k] || "")) s.palette[k] = o.palette[k];
@@ -269,11 +278,13 @@ function windowsPart(scene, st) {
                     add(f.box(a0 - e, a0 - 0.05, sill - 0.45, head + 0.5, 0, dd, m));
                     add(f.box(a1 + 0.05, a1 + e, sill - 0.45, head + 0.5, 0, dd, m));
                 } else if (st.windows === "slim") {
-                    const m = "frame", e = 0.22, dd = 0.55;
+                    // a slim powder-coated frame, and over it the thin RCC sunshade every window here needs
+                    const m = "frame", e = 0.14, dd = 0.12;
                     add(f.box(a0 - e, a1 + e, head, head + e, 0, dd, m));
                     add(f.box(a0 - e, a1 + e, sill - e, sill, 0, dd, m));
                     add(f.box(a0 - e, a0, sill - e, head + e, 0, dd, m));
                     add(f.box(a1, a1 + e, sill - e, head + e, 0, dd, m));
+                    add(f.box(a0 - 0.45, a1 + 0.45, head + 0.35, head + 0.63, 0, side === "front" ? 1.8 : 1.4, "shade"));
                 } else if (st.windows === "tile") {
                     // a sloped hood of Mangalore tiles on two timber brackets
                     const yTop = head + 1.25, yLow = head + 0.45, out = 2.1;
@@ -311,10 +322,10 @@ function windowsPart(scene, st) {
 }
 
 /** Solid stretches of a facade on one floor — between its openings — as [a0, a1]. */
-function solidRuns(list, side, len, pad = 0.35) {
+function solidRuns(list, side, len, pad = 0.35, open = []) {
     const ax = along(side);
     const holes = list.filter((b) => b[6] === "glass" || b[6] === "teak" || (b[6] === "frame" && b[4] - b[1] > 4))
-        .map((b) => (ax === "x" ? [b[0] - pad, b[3] + pad] : [b[2] - pad, b[5] + pad])).sort((p, q) => p[0] - q[0]);
+        .map((b) => (ax === "x" ? [b[0] - pad, b[3] + pad] : [b[2] - pad, b[5] + pad])).concat(open).sort((p, q) => p[0] - q[0]);
     const runs = [];
     let cur = -T / 2;
     for (const [h0, h1] of holes) {
@@ -323,6 +334,13 @@ function solidRuns(list, side, len, pad = 0.35) {
     }
     if (len + T / 2 > cur + 0.6) runs.push([cur, len + T / 2]);
     return runs;
+}
+
+/** Where a balcony, a terrace or the porch stands open on a facade: nothing to clad there. */
+function openSides(F, side, W, D) {
+    const x = side === "front" || side === "back", at = { front: 0, back: D, left: 0, right: W }[side];
+    return F.rooms.filter((r) => (r.type === "balcony" || r.type === "sitout" || r.type === "parking") && Math.abs((side === "front" ? r.z : side === "back" ? r.z + r.d : side === "left" ? r.x : r.x + r.w) - at) < 0.1)
+        .map((r) => (x ? [r.x - 0.05, r.x + r.w + 0.05] : [r.z - 0.05, r.z + r.d + 0.05]));
 }
 
 /** Stone, brick, wood, laterite or ACP — only where the wall is solid, never over a window. */
@@ -336,7 +354,7 @@ function cladPart(scene, st) {
             for (const F of floors) {
                 for (const side of c.where === "ground" ? ["front"] : SIDES) {
                     const f = facadeFrame(side, W, D);
-                    for (const [a0, a1] of solidRuns(F.walls[side], side, f.len)) F.walls[side].push(f.box(a0, a1, F.base, F.base + WALL_H, 0.02, 0.14, m));
+                    for (const [a0, a1] of solidRuns(F.walls[side], side, f.len, 0.35, openSides(F, side, W, D))) F.walls[side].push(f.box(a0, a1, F.base, F.base + 10, 0.02, 0.14, m));
                 }
             }
         } else {
@@ -345,7 +363,7 @@ function cladPart(scene, st) {
             const left = c.where === "strip-left";
             let width = 3.5;
             for (const F of scene.floors) {
-                const runs = solidRuns(F.walls.front, "front", f.len);
+                const runs = solidRuns(F.walls.front, "front", f.len, 0.35, openSides(F, "front", W, D));
                 const end = left ? runs.find((r) => r[0] <= -T / 2 + 0.01) : runs.find((r) => r[1] >= W + T / 2 - 0.01);
                 width = Math.min(width, end ? end[1] - end[0] : 0);
             }
@@ -409,55 +427,34 @@ function parapetPart(scene, st) {
     const R = scene.roof, top = R.base, { width: W, depth: D } = scene.footprint;
     if (st.roof !== "flat") return;
     if (st.parapet !== "plain") {
-        // the plain parapet and its coping come off; the style's goes on
-        R.boxes = R.boxes.filter((b) => !((b[6] === "ext" || b[6] === "coping") && b[1] >= top - 0.01 && b[4] <= top + PARAPET + 0.25 && (b[0] < -0.2 || b[3] > W + 0.2 || b[2] < -0.2 || b[5] > D + 0.2)));
-        const runs = [["h", 0], ["h", D], ["v", 0], ["v", W]];
-        const wall = (o, at, y0, y1, m, t0 = -T / 2, t1 = T / 2) => (o === "h" ? box(-T / 2, y0, at + t0, W + T / 2, y1, at + t1, m) : box(at + t0, y0, -T / 2, at + t1, y1, D + T / 2, m));
-        for (const [o, at] of runs) {
-            const len = o === "h" ? W : D;
-            const posts = (step, w, y0, y1, m) => {
-                for (let s = -T / 2 + step / 2; s < len + T / 2 - w; s += step) R.boxes.push(o === "h" ? box(s, y0, at - w / 2, s + w, y1, at + w / 2, m) : box(at - w / 2, y0, s, at + w / 2, y1, s + w, m));
-            };
-            if (st.parapet === "glass") {
-                R.boxes.push(wall(o, at, top, top + 1, "ext"), wall(o, at, top + 1, top + 1.12, "coping", -T / 2 - 0.05, T / 2 + 0.05));
-                R.boxes.push(wall(o, at, top + 1.12, top + 3.4, "glassrail", -0.04, 0.04), wall(o, at, top + 3.4, top + 3.55, "steel", -0.08, 0.08));
-            } else if (st.parapet === "ms") {
-                R.boxes.push(wall(o, at, top, top + 1, "ext"), wall(o, at, top + 1, top + 1.12, "coping", -T / 2 - 0.05, T / 2 + 0.05));
-                posts(0.45, 0.07, top + 1.12, top + 3.3, "steel");
-                R.boxes.push(wall(o, at, top + 3.3, top + 3.45, "steel", -0.07, 0.07), wall(o, at, top + 2.2, top + 2.28, "steel", -0.04, 0.04));
-            } else if (st.parapet === "jaali") {
-                R.boxes.push(wall(o, at, top, top + 0.6, "ext"), wall(o, at, top + 0.6, top + 3.0, "jaali", -0.12, 0.12), wall(o, at, top + 3.0, top + 3.25, "coping", -T / 2 - 0.05, T / 2 + 0.05));
-            } else if (st.parapet === "balustrade") {
-                R.boxes.push(wall(o, at, top, top + 0.7, "ext"), wall(o, at, top + 0.7, top + 0.85, "trim", -T / 2 - 0.05, T / 2 + 0.05));
-                posts(0.55, 0.26, top + 0.85, top + 2.9, "column");
-                R.boxes.push(wall(o, at, top + 2.9, top + 3.25, "trim", -T / 2 - 0.08, T / 2 + 0.08));
-            } else if (st.parapet === "merlon") {
-                R.boxes.push(wall(o, at, top, top + 2.6, "ext"), wall(o, at, top + 2.6, top + 2.8, "trim", -T / 2 - 0.08, T / 2 + 0.08));
-                posts(1.7, 0.85, top + 2.8, top + 3.9, "ext");
-            }
-        }
         if (st.parapet === "merlon") {
             // chhatris at the two front corners: four posts, a slab, a dome
+            const z0 = R.main ? R.main.y : 0;
             for (const cx of [0.6, W - 0.6]) {
-                for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R.boxes.push(box(cx + dx * 1.1 - 0.15, top + 2.8, 0.6 + dz * 1.1 - 0.15, cx + dx * 1.1 + 0.15, top + 6, 0.6 + dz * 1.1 + 0.15, "trim"));
-                R.boxes.push(box(cx - 1.6, top + 6, 0.6 - 1.6, cx + 1.6, top + 6.35, 0.6 + 1.6, "trim"));
-                R.shapes.push({ t: "dome", x: cx, y: top + 6.35, z: 0.6, r: 1.25, m: "ext" });
+                for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R.boxes.push(box(cx + dx * 1.1 - 0.15, top + 2.8, z0 + 0.6 + dz * 1.1 - 0.15, cx + dx * 1.1 + 0.15, top + 6, z0 + 0.6 + dz * 1.1 + 0.15, "trim"));
+                R.boxes.push(box(cx - 1.6, top + 6, z0 - 1, cx + 1.6, top + 6.35, z0 + 2.2, "trim"));
+                R.shapes.push({ t: "dome", x: cx, y: top + 6.35, z: z0 + 0.6, r: 1.25, m: "ext" });
             }
         }
     }
     if (st.cornice) {
         const y = top - SLAB - 0.35;
-        R.boxes.push(box(-T / 2 - 0.9, y, -T / 2 - 0.9, W + T / 2 + 0.9, y + 0.35, D + T / 2 + 0.9, "trim"));
-        R.boxes.push(box(-T / 2 - 0.5, y - 0.3, -T / 2 - 0.5, W + T / 2 + 0.5, y, D + T / 2 + 0.5, "trim"));
+        // a moulding round the outside only: it must not run through the rooms
+        const q = R.main || { x: 0, y: 0, w: W, d: D };
+        for (const [o, y0, y1] of [[0.9, y, y + 0.35], [0.5, y - 0.3, y]]) {
+            const x0 = q.x - T / 2, x1 = q.x + q.w + T / 2, z0 = q.y - T / 2, z1 = q.y + q.d + T / 2;
+            R.boxes.push(box(x0 - o, y0, z0 - o, x1 + o, y1, z0, "trim"), box(x0 - o, y0, z1, x1 + o, y1, z1 + o, "trim"), box(x0 - o, y0, z0, x0, y1, z1, "trim"), box(x1, y0, z0, x1 + o, y1, z1, "trim"));
+        }
     }
 }
 
 /** A sloped roof over the top slab: hip, gable to the road, or Kerala (hip with carved gablets). */
 function roofPart(scene, st) {
     if (st.roof === "flat") return;
-    const R = scene.roof, top = R.base, { width: W, depth: D } = scene.footprint;
+    const R = scene.roof, top = R.base, Q = R.main || { x: 0, y: 0, w: scene.footprint.width, d: scene.footprint.depth };
+    const X0 = Q.x - T / 2, X1 = Q.x + Q.w + T / 2, Z0 = Q.y - T / 2, Z1 = Q.y + Q.d + T / 2;      // the built part of the top floor
     const oh = st.roof === "gable" ? 2 : 2.5, e = top + 0.35;                 // eave line just above the slab
-    const x0 = -T / 2 - oh, x1 = W + T / 2 + oh, z0 = -T / 2 - oh, z1 = D + T / 2 + oh;
+    const x0 = X0 - oh, x1 = X1 + oh, z0 = Z0 - oh, z1 = Z1 + oh;
     const tan = Math.tan(((st.pitch || 28) * Math.PI) / 180);
     const P = (x, y, z) => [r2(x), r2(y), r2(z)];
     const m = "roofTile";
@@ -467,9 +464,9 @@ function roofPart(scene, st) {
         R.shapes.push(quad(P(x0, e, z0), P(xm, yr, z0), P(xm, yr, z1), P(x0, e, z1), m, [0, 0, 1]));
         R.shapes.push(quad(P(xm, yr, z0), P(x1, e, z0), P(x1, e, z1), P(xm, yr, z1), m, [0, 0, 1]));
         // gable walls, set back from the eave, with a timber barge board along the slopes
-        const gw = (z) => tri(P(-T / 2, top, z), P(W + T / 2, top, z), P(W / 2, top + ((W + T) / 2) * tan, z), "ext");
-        R.shapes.push(gw(-T / 2), gw(D + T / 2));
-        R.boxes.push(box(-T / 2, top - 0.05, -T / 2, W + T / 2, top + 0.35, D + T / 2, "ext"));
+        const gw = (z) => tri(P(X0, top, z), P(X1, top, z), P(xm, top + ((X1 - X0) / 2) * tan, z), "ext");
+        R.shapes.push(gw(Z0), gw(Z1));
+        R.boxes.push(box(X0, top - 0.05, Z0, X1, top + 0.35, Z1, "ext"));
         const barge = (xa, xb) => ({ t: "tri", m: "fascia", p: [P(xa, e - 0.05, z0 - 0.05), P(xb, yr - 0.05, z0 - 0.05), P(xb, yr + 0.35, z0 - 0.05), P(xa, e - 0.05, z0 - 0.05), P(xb, yr + 0.35, z0 - 0.05), P(xa, e + 0.35, z0 - 0.05)] });
         R.shapes.push(barge(x0, xm), barge(x1, xm));
         R.boxes.push(box(xm - 0.25, yr - 0.1, z0, xm + 0.25, yr + 0.3, z1, "roofRidge"));
@@ -497,7 +494,7 @@ function roofPart(scene, st) {
     // a timber fascia all round the eave, and the slab edge hidden under the roof
     R.boxes.push(box(x0, e - 0.4, z0, x1, e, z0 + 0.12, "fascia"), box(x0, e - 0.4, z1 - 0.12, x1, e, z1, "fascia"));
     R.boxes.push(box(x0, e - 0.4, z0, x0 + 0.12, e, z1, "fascia"), box(x1 - 0.12, e - 0.4, z0, x1, e, z1, "fascia"));
-    R.boxes.push(box(-T / 2, top - 0.05, -T / 2, W + T / 2, top + 0.35, D + T / 2, "ext"));
+    R.boxes.push(box(X0, top - 0.05, Z0, X1, top + 0.35, Z1, "ext"));
 }
 
 /** The Kerala gablet (mukhappu): a small timber gable at each end of the ridge, with a crossed finial. */
@@ -574,6 +571,13 @@ function steps(F0, f, c, depth, base) {
     for (let k = 1; k <= 3; k++) F0.walls.front.push(f.box(c - 2 - k * 0.25, c + 2 + k * 0.25, 0.02, base * (1 - k / 4), depth + (k - 1), depth + k, "plinth"));
 }
 
+/** The front of the ground floor beside the car porch: the longer stretch, corner to corner. */
+function clearOfCars(F0, W) {
+    const p = F0.rooms.find((r) => r.type === "parking" && r.z < 0.1), lo = -T / 2, hi = W + T / 2;
+    if (!p) return [lo, hi];
+    return p.x - lo > hi - (p.x + p.w) ? [lo, p.x + T / 2] : [p.x + p.w - T / 2, hi];
+}
+
 /** A colonnade across the ground floor: Kerala (timber, tiled lean-to), Chettinad (columns, balustraded terrace), thinnai (raised platform). */
 function verandahPart(scene, st, opts) {
     if (!st.verandah) return;
@@ -582,22 +586,22 @@ function verandahPart(scene, st, opts) {
     const setback = opts.setbacks?.front ?? 7;
     const depth = Math.max(3.5, Math.min(7, setback - 1.5));
     const shapes = ((F0.facadeShapes ||= {}).front ||= []);
-    const n = Math.max(2, Math.round(W / 7) + 1), step = (W + T) / (n - 1);
+    const [V0, V1] = clearOfCars(F0, W), VW = V1 - V0, n = Math.max(2, Math.round(VW / 7) + 1), step = VW / (n - 1);
     const yTop = base + (st.verandah === "chettinad" ? 9.2 : 8.4);
     // the verandah floor (the thinnai raised to sit on)
-    F0.walls.front.push(f.box(-T / 2, W + T / 2, 0.02, base, 0, depth, "plinth"));
+    F0.walls.front.push(f.box(V0, V1, 0.02, base, 0, depth, "plinth"));
     if (st.verandah === "thinnai") {
         // the thinnai: raised seats either side of the entrance, the way into the house kept low
         const door = F0.walls.front.find((b) => b[6] === "teak");
-        const dc = door ? (door[0] + door[3]) / 2 : W / 2;
-        F0.walls.front.push(f.box(-T / 2, dc - 2.2, base, base + 1.4, 0, depth - 0.6, "trim"), f.box(dc + 2.2, W + T / 2, base, base + 1.4, 0, depth - 0.6, "trim"));
+        const dc = door ? (door[0] + door[3]) / 2 : (V0 + V1) / 2;
+        F0.walls.front.push(f.box(V0, dc - 2.2, base, base + 1.4, 0, depth - 0.6, "trim"), f.box(dc + 2.2, V1, base, base + 1.4, 0, depth - 0.6, "trim"));
     }
     {
         const door = F0.walls.front.find((b) => b[6] === "teak");
-        steps(F0, f, door ? (door[0] + door[3]) / 2 : W / 2, depth, base);
+        steps(F0, f, door ? (door[0] + door[3]) / 2 : (V0 + V1) / 2, depth, base);
     }
     for (let i = 0; i < n; i++) {
-        const a = Math.min(W + T / 2 - 0.4, Math.max(-T / 2 + 0.4, -T / 2 + i * step));
+        const a = Math.min(V1 - 0.4, Math.max(V0 + 0.4, V0 + i * step));
         const c = f.pt(a, 0, depth - 0.5);
         if (st.verandah === "chettinad") {
             shapes.push({ t: "cyl", x: c[0], z: c[2], r: 0.4, y0: base + 1.2, y1: yTop - 0.5, m: "column" });
@@ -609,16 +613,16 @@ function verandahPart(scene, st, opts) {
     }
     if (st.verandah === "chettinad") {
         // a flat roof with a balustrade: the verandah's top is a sit-out
-        F0.walls.front.push(f.box(-T / 2 - 0.3, W + T / 2 + 0.3, yTop, yTop + 0.6, 0, depth + 0.3, "trim"));
-        F0.walls.front.push(f.box(-T / 2 - 0.3, W + T / 2 + 0.3, yTop + 0.6, yTop + 1.2, depth - 0.1, depth + 0.3, "ext"));
-        for (let a = -T / 2 + 0.3; a < W + T / 2 - 0.2; a += 0.55) F0.walls.front.push(f.box(a, a + 0.24, yTop + 1.2, yTop + 3, depth, depth + 0.24, "column"));
-        F0.walls.front.push(f.box(-T / 2 - 0.3, W + T / 2 + 0.3, yTop + 3, yTop + 3.3, depth - 0.05, depth + 0.35, "trim"));
+        F0.walls.front.push(f.box(V0 - 0.3, V1 + 0.3, yTop, yTop + 0.6, 0, depth + 0.3, "trim"));
+        F0.walls.front.push(f.box(V0 - 0.3, V1 + 0.3, yTop + 0.6, yTop + 1.2, depth - 0.1, depth + 0.3, "ext"));
+        for (let a = V0 + 0.3; a < V1 - 0.2; a += 0.55) F0.walls.front.push(f.box(a, a + 0.24, yTop + 1.2, yTop + 3, depth, depth + 0.24, "column"));
+        F0.walls.front.push(f.box(V0 - 0.3, V1 + 0.3, yTop + 3, yTop + 3.3, depth - 0.05, depth + 0.35, "trim"));
     } else {
         // a tiled lean-to from the wall down over the posts, timber fascia at the eave
         const yHi = Math.max(yTop + 1.6, base + WALL_H - 0.2), yLo = yTop + 0.2;
-        F0.walls.front.push(f.box(-T / 2 - 0.4, W + T / 2 + 0.4, yTop - 0.15, yTop + 0.25, 0, depth + 0.1, "fascia"));
-        shapes.push(quad(f.pt(-T / 2 - 0.8, yHi, 0), f.pt(W + T / 2 + 0.8, yHi, 0), f.pt(W + T / 2 + 0.8, yLo, depth + 1.4), f.pt(-T / 2 - 0.8, yLo, depth + 1.4), "roofTile", [1, 0, 0]));
-        F0.walls.front.push(f.box(-T / 2 - 0.8, W + T / 2 + 0.8, yLo - 0.35, yLo, depth + 1.25, depth + 1.4, "fascia"));
+        F0.walls.front.push(f.box(V0 - 0.4, V1 + 0.4, yTop - 0.15, yTop + 0.25, 0, depth + 0.1, "fascia"));
+        shapes.push(quad(f.pt(V0 - 0.8, yHi, 0), f.pt(V1 + 0.8, yHi, 0), f.pt(V1 + 0.8, yLo, depth + 1.4), f.pt(V0 - 0.8, yLo, depth + 1.4), "roofTile", [1, 0, 0]));
+        F0.walls.front.push(f.box(V0 - 0.8, V1 + 0.8, yLo - 0.35, yLo, depth + 1.25, depth + 1.4, "fascia"));
     }
 }
 
@@ -630,8 +634,11 @@ function verandahPart(scene, st, opts) {
 function applyElevation(scene, style, opts = {}) {
     if (!scene || scene.flat) return scene;
     const st = style && style.id ? style : resolve(style || {});
+    // the modern fronts mark their floors with slabs and frames, not with a painted band
+    if (st.front) for (const F of scene.floors) for (const side of SIDES) F.walls[side] = F.walls[side].filter((b) => b[6] !== "band");
     windowsPart(scene, st);
     cladPart(scene, st);
+    if (st.front && !st.verandah) compose(scene, st.portico ? { ...st.front, canopy: null } : st.front, opts, facadeFrame("front", scene.footprint.width, scene.footprint.depth));
     framePart(scene, st);
     finsPart(scene, st);
     jaaliPart(scene, st);
@@ -648,7 +655,9 @@ function applyElevation(scene, style, opts = {}) {
 function sceneFor(floors, opts = {}, choice = {}) {
     const { dollhouse } = require("./dollhouse");
     const st = resolve(choice);
-    const scene = dollhouse(floors, { ...opts, terrace: st.roof === "flat" });
+    // floor-length glass belongs to the modern fronts; the traditional ones keep a sill you can lean on
+    const old = (g) => (st.front ? g : { ...g, windows: g.windows.map((w) => (w.stair || w.inner ? w : { ...w, sill: Math.max(w.sill, 2.5), head: Math.min(w.head, 7.5) })) });
+    const scene = dollhouse(floors.map((f) => ({ ...f, geometry: old(withWindows(f.geometry)) })), { ...opts, terrace: st.roof === "flat", rail: st.rail || "glass", parapet: st.parapet, steps: !(st.verandah || (st.portico && st.portico !== "modern")) });
     return applyElevation(scene, st, opts);
 }
 
@@ -698,4 +707,4 @@ function fromWords(text) {
     return { style, overrides: o };
 }
 
-module.exports = { STYLES, catalogue, resolve, applyElevation, sceneFor, fromWords, ENUM };
+module.exports = { DEFAULT_STYLE, STYLES, catalogue, resolve, applyElevation, sceneFor, fromWords, ENUM };

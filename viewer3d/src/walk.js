@@ -148,6 +148,23 @@ export class Walker {
    * looking across. Never the middle of the furniture, nose to a wall.
    */
   bestSpot(F, room) {
+    // the stairs are looked at from their foot, out in the hall, up the first flight
+    if (room.type === "stairs" && F.stair) {
+      const S = F.stair, up = toPlan(S, S.w / 2, S.frame.L * 0.55), foot = S.foot;
+      let at = null;
+      for (let r = 2; r <= 8; r += 0.5) for (let a = 0; a < 6.28; a += 0.26) {
+        const x = foot[0] + Math.cos(a) * r, z = foot[1] + Math.sin(a) * r;
+        if (!reachable(F.walk, x, z)) continue;
+        // clear to the foot, near enough in line with the flight, neither on top of it nor far off
+        if (this.sight(F, x, z, Math.atan2(-(foot[0] - x), foot[1] - z), r) < r - 1.2) continue;
+        const u = [up[0] - foot[0], up[1] - foot[1]], v = [foot[0] - x, foot[1] - z], c = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * r || 1);
+        // and no wall near you across the picture: the staircase should fill it, not the plaster beside it
+        const yaw = Math.atan2(-(up[0] - x), up[1] - z), open = [-0.55, -0.3, 0.3, 0.55].reduce((n, o) => n + Math.min(1, this.sight(F, x, z, yaw + o, r) / r), 0);
+        const s = c * 5 - Math.abs(r - 5.5) + Math.min(1.5, this.clearance(F, x, z)) + open * 2;
+        if (!at || s > at.s) at = { x, pz: z, s };
+      }
+      if (at) return { x: at.x, pz: at.pz, yaw: Math.atan2(-(up[0] - at.x), up[1] - at.pz) };
+    }
     let best = null;
     const step = Math.max(1, Math.min(room.w, room.d) / 7);
     // what is worth seeing from in here: the furniture and the windows. A doorway close by is not
@@ -284,19 +301,6 @@ export class Walker {
     if (!this.floor) return null;
     const x = this.camera.position.x, pz = -this.camera.position.z;
     return this.floor.F.rooms.find((r) => x >= r.x && x <= r.x + r.w && pz >= r.z && pz <= r.z + r.d) || null;
-  }
-
-  /** Near enough to the foot (or the head) of a stair to offer the climb. */
-  nearStair() {
-    if (!this.floor || this.guide) return { up: false, down: false };
-    const x = this.camera.position.x, pz = -this.camera.position.z;
-    const near = (S, end) => {
-      if (!S) return false;
-      const p = end === "foot" ? S.foot : S.head;
-      return Math.hypot(x - p[0], pz - p[1]) < 9;
-    };
-    if (this.onStair) return { up: true, down: true };
-    return { up: near(this.stairUp(), "foot"), down: near(this.stairDown(), "head") };
   }
 
   update(dt) {

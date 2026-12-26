@@ -2,6 +2,9 @@
  * The last pass over a finished layout: rooms that stretched to fill their column are cut
  * down to the size a person would draw, and the spare floor becomes something useful.
  *
+ *   a dressing strip behind  → that bedroom's own bath on the outer wall + the dress: nobody
+ *   a bedroom with no bath     gives a room 80 sq ft of wardrobe and sends it down the passage to bathe
+ *   a pooja as deep as the hall → a pooja you can sit in + a sit-out before it on the road side
  *   a wide bath              → the bath on the outer wall + a dressing room
  *   a wide common toilet     → a toilet by the passage + a wardrobe / utility / store
  *                              for the room in front of it (only at the back of the house,
@@ -17,15 +20,15 @@ const half = (v) => Math.round(v * 2) / 2;
 
 /**
  * @param floors  the planner's floors
- * @param check   (floors) → { errors, warnings, breaches }
+ * @param check   (floors) → { errors, warnings, drops, breaches } — drops: baths needing a down-pipe of their own
  * @returns { floors, changed }
  */
 function refine(floors, check) {
     let cur = floors, now = check(cur), changed = 0;
-    const attempt = (variants) => {
+    const attempt = (variants, drops = 0) => {
         for (const f of variants) {
             const c = check(f);
-            if (c.errors <= now.errors && c.warnings <= now.warnings && c.breaches <= now.breaches) { cur = f; now = c; changed++; return true; }
+            if (c.errors <= now.errors && c.warnings <= now.warnings && (c.drops || 0) <= (now.drops || 0) + drops && c.breaches <= now.breaches) { cur = f; now = c; changed++; return true; }
         }
         return false;
     };
@@ -42,7 +45,19 @@ function refine(floors, check) {
                     if (!m || m.split) continue;
                     const area = W * m.depth, before = cell.rooms[k - 1], after = cell.rooms[k + 1];
                     const two = (a, wa, b) => [[{ ...a, width: wa }, { ...b, width: r2(W - wa) }], [{ ...b, width: r2(W - wa) }, { ...a, width: wa }]];
-                    if (m.type === "bathroom" && W >= 9.5) {
+                    if (m.type === "dress" && W >= 6.5 && m.depth >= 4.5) {
+                        const bed = [before, after].find((x) => x && !x.split && /bedroom/.test(x.type));
+                        const own = (x) => x && (x.type === "bathroom" || (x.split || []).some((q) => q.type === "bathroom"));
+                        const beside = [row.cells[ci - 1], row.cells[ci + 1]].some((c) => c && c.rooms.some(own) && !c.rooms.some((x) => /bedroom/.test(x.type)));
+                        if (!bed || cell.rooms.some(own) || beside) continue;
+                        const w = Math.max(5, Math.min(8, half(40 / m.depth)));
+                        // on an outside wall it takes one down-pipe of its own, down the face of the house
+                        if (W - w >= 4) attempt(two({ name: "Bath", type: "bathroom" }, w, { name: m.name, type: m.type }).map((p) => edit(fi, ri, ci, k, (c) => split(c, k, p))), 1);
+                        else if (W * m.depth <= 62) attempt([edit(fi, ri, ci, k, (c) => [{ ...c, rooms: c.rooms.map((x, i) => (i === k ? { ...x, name: "Bath", type: "bathroom" } : x)) }])], 1);
+                    } else if (m.type === "pooja" && fi === 0 && ri === 0 && cell.rooms.length === 1 && W >= 4 && m.depth >= Math.max(9.5, W * 1.8)) {
+                        const deep = Math.max(5, Math.min(6.5, half(W * 1.25)));
+                        attempt([edit(fi, ri, ci, k, (c) => [{ ...c, rooms: [{ name: "Sit-out", type: "sitout", depth: r2(m.depth - deep) }, { ...m, depth: deep }] }])]);
+                    } else if (m.type === "bathroom" && W >= 9.5) {
                         const w = Math.max(6, Math.min(8, half(44 / m.depth)));
                         if (W - w >= 4) attempt(two({ name: m.name, type: m.type }, w, { name: "Dress", type: "dress" }).map((p) => edit(fi, ri, ci, k, (c) => split(c, k, p))));
                     } else if (m.type === "toilet" && W >= 9.5) {

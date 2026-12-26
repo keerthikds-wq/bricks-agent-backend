@@ -60,7 +60,7 @@ for (const b of all()) {
         const g0 = b.floors[F.index].geometry;
         eq(`${b.name} · ${F.label}: every drawn room is in the model`, F.rooms.length, g0.rooms.length);
         const walls = Object.values(F.walls).flat();
-        check(`${b.name} · ${F.label}: walls stand on this floor (bands sit on the slab edge below)`, walls.every((w) => (w[6] === "band" ? w[1] >= F.base - 0.6 && w[4] <= F.base + 0.11 : w[1] >= F.base - 0.01 && w[4] <= F.base + WALL_H + 0.7)), "a wall off its floor");
+        check(`${b.name} · ${F.label}: walls stand on this floor (bands sit on the slab edge below)`, walls.every((w) => (F.index === 0 && w[1] === 0 && w[3] - w[0] < 1.3) || (w[6] === "band" ? w[1] >= F.base - 0.6 && w[4] <= F.base + 0.11 : w[1] >= F.base - 0.01 && w[4] <= F.base + WALL_H + 0.7)), "a wall off its floor");
         // every drawn door leaves a gap you can walk through (the grid is free at its middle)
         const doorFree = g0.doors.filter((d) => !d.open).every((d) => {
             const mid = (d.a + d.b) / 2;
@@ -92,7 +92,7 @@ for (const b of all()) {
             check(`${b.name} · ${F.label}: you can walk into every room from the way in`, !shut.length, `can't reach: ${shut.map((r) => r.name).join(", ")}`);
             // each piece stands in its own room, off the doors' way
             const at = (p) => { const x = p.r % 180 === 0; return [p.x - (x ? p.w : p.d) / 2, p.z - (x ? p.d : p.w) / 2, p.x + (x ? p.w : p.d) / 2, p.z + (x ? p.d : p.w) / 2]; };
-            const out = F.items.filter((p) => { const q = F.rooms[p.room], f = at(p); return f[0] < q.x - 0.05 || f[1] < q.z - 0.05 || f[2] > q.x + q.w + 0.05 || f[3] > q.z + q.d + 0.05; });
+            const out = F.items.filter((p) => p.k !== "car").filter((p) => { const q = F.rooms[p.room], f = at(p); return f[0] < q.x - 0.05 || f[1] < q.z - 0.05 || f[2] > q.x + q.w + 0.05 || f[3] > q.z + q.d + 0.05; });
             check(`${b.name} · ${F.label}: every piece of furniture stands inside its room`, F.items.length > 0 && !out.length, JSON.stringify(out.slice(0, 3)));
             const blocked = F.openings.filter((o) => o.kind === "door").filter((o) => F.items.some((p) => { if (p.k === "rug") return false; const f = at(p), m = (o.a + o.b) / 2; return o.o === "h" ? f[0] < m && f[2] > m && f[1] < o.at + 1.6 && f[3] > o.at - 1.6 : f[1] < m && f[3] > m && f[0] < o.at + 1.6 && f[2] > o.at - 1.6; }));
             eq(`${b.name} · ${F.label}: no furniture in a doorway`, blocked.length, 0);

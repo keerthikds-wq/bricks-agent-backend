@@ -381,7 +381,8 @@ exports.markSheet = async (req, res) => {
         const entries = Array.isArray(req.body.entries) ? req.body.entries : [];
 
         if (!entries.length) return fail(res, 400, "No attendance to record.");
-        if (day > startOfDay(new Date())) {
+        // "today" is the site's, not the server's: the server keeps UTC, five and a half hours behind India
+        if (day > startOfDay(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10))) {
             // Marking the future is always a mistake — usually a mis-set device
             // clock — and it would accrue wages for work nobody has done.
             return fail(res, 400, "You cannot mark attendance for a future date.");

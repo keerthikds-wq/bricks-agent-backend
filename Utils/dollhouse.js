@@ -19,7 +19,11 @@
  *     drawing has a door, a window where it has a window (sill 3', head 7';
  *     a bathroom gets a 2' ventilator at 5'), each outside window with a
  *     sunshade (chajja) above it;
- *   • a balcony / sit-out / open terrace has a 3'6" wall to the outside;
+ *   • a balcony / sit-out / open terrace has a railing to the outside, in the
+ *     style's own material, and a terrace on the top floor is open to the sky:
+ *     the roof stops at the rooms;
+ *   • a car porch stands open on its outside faces — a beam on columns, at the
+ *     level of the drive, not a room with a hole in it;
  *     a stair well opens to a living, dining or lounge beside it with a 3'
  *     railing, and is walled from bedrooms, kitchens and baths;
  *   • stairs are a dog-leg in the stair room, 190 mm max risers (NBC 2016);
@@ -31,13 +35,15 @@ const { furnishRoom, boxesOf } = require("./furnish");
 
 const FLOOR_H = 10, SLAB = 0.5, WALL_H = FLOOR_H - SLAB, T = 0.75, PLINTH = 2;
 const PARAPET = 3.5, RAIL = 3.5, STAIR_RAIL = 3;
-const DOOR_H = 7, WIN_SILL = 3, WIN_HEAD = 7, VENT_SILL = 5;
-const MAX_RISER = 0.19 / 0.3048;
+const DOOR_H = 7, MAIN_DOOR_H = 8, WIN_SILL = 3, WIN_HEAD = 7, VENT_SILL = 5;
 const EPS = 0.06;
 
 const OPEN_PLAN = new Set(["living", "dining", "passage"]);
 const OPEN_SIDED = new Set(["balcony", "sitout"]);
 const WET = new Set(["bathroom", "toilet"]);
+/** A terrace is open to the sky; a balcony has the floor above (or the roof) over it. */
+const isTerrace = (r) => r.type === "balcony" && /terrace/i.test(r.name || "");
+const PORCH_BEAM = 8.4;   // the beam over an open car porch
 const FLOOR_FINISH = {
     living: "tile", dining: "tile", passage: "tile", study: "wood", master_bedroom: "wood", bedroom: "wood",
     kitchen: "kitchen", bathroom: "wet", toilet: "wet", utility: "wet", balcony: "terrace", sitout: "terrace",
@@ -68,7 +74,7 @@ function wallPieces(g) {
         addLine("v", r.x, r.y, r.y + r.d); addLine("v", r.x + r.w, r.y, r.y + r.d);
     }
     const roomAt = (px, pz) => g.rooms.find((r) => px > r.x + 0.01 && px < r.x + r.w - 0.01 && pz > r.y + 0.01 && pz < r.y + r.d - 0.01) || null;
-    const pieces = [];
+    const lo = Math.min(...g.rooms.map((r) => r.x)), hi = Math.max(...g.rooms.map((r) => r.x + r.w)), pieces = [];
     for (const { o, at, cuts } of lines.values()) {
         const pts = [...cuts].sort((p, q) => p - q);
         for (let i = 0; i < pts.length - 1; i++) {
@@ -96,7 +102,10 @@ function wallPieces(g) {
                     : (near(at, 0) ? "left" : near(at, W) ? "right" : (A ? "right" : "left"));
             // the outward side: −1 when outside is toward smaller coordinates
             const outward = !exterior ? 0 : (A ? 1 : -1);
-            pieces.push({ o, at, a, b, height, exterior, facade, outward, rooms: [A, B].filter(Boolean) });
+            // a wall between a room and a balcony or the porch is out in the weather on that side
+            const wet = (r) => r && (OPEN_SIDED.has(r.type) || r.type === "parking");
+            const weather = exterior ? 0 : wet(A) && !wet(B) ? -1 : wet(B) && !wet(A) ? 1 : 0;
+            pieces.push({ lo, hi, o, at, a, b, height, exterior, facade, outward, weather, porch: exterior && inside.type === "parking", rail: exterior && OPEN_SIDED.has(inside.type), rooms: [A, B].filter(Boolean) });
         }
     }
     return pieces;
@@ -128,11 +137,11 @@ function openingsOn(piece, g) {
         const mid = (a0 + b0) / 2;
         const own = mid >= piece.a - EPS && mid < piece.b - EPS;
         if (kind === "window") {
-            if (piece.height < WIN_HEAD) return;            // a railing is open above already
-            out.push({ kind, a, b, full: [a0, b0], own, sill: wet ? VENT_SILL : WIN_SILL, head: WIN_HEAD, main: false });
+            if (piece.height < WIN_HEAD || piece.porch) return;   // a railing is open above already, a porch altogether
+            out.push({ kind, a, b, full: [a0, b0], own, sill: rec.sill ?? (wet ? VENT_SILL : WIN_SILL), head: rec.head ?? WIN_HEAD, main: false });
         } else {
-            if (piece.height < DOOR_H) return;              // nothing to cut in a railing
-            out.push({ kind: rec.open ? "gap" : "door", a, b, full: [a0, b0], own, sill: 0, head: rec.open ? Math.min(piece.height, 8) : DOOR_H, main: !!rec.main });
+            if (piece.height < DOOR_H || piece.porch) return;
+            out.push({ kind: rec.open ? "gap" : "door", a, b, full: [a0, b0], own, sill: 0, head: rec.open ? Math.min(piece.height, 8) : rec.main ? MAIN_DOOR_H : DOOR_H, main: !!rec.main });
         }
     };
     for (const d of g.doors) take(d, "door");
@@ -141,35 +150,73 @@ function openingsOn(piece, g) {
 }
 
 /**
+ * A railing along a run, as boxes: a kerb that keeps the rain in, then the style's own
+ * infill to 3'5" (NBC asks 1.0 m). `put(s0, s1, y0, y1, t0, t1, material)` places a box
+ * along the run; a, b are its ends.
+ */
+function railing(put, a, b, y, kind) {
+    if (b - a < 0.1) return;
+    const bars = (step, w, y0, y1, m) => {
+        const n = Math.max(1, Math.round((b - a) / step));
+        for (let i = 0; i <= n; i++) { const c = a + w / 2 + ((b - a - w) * i) / n; put(c - w / 2, c + w / 2, y + y0, y + y1, -w / 2, w / 2, m); }
+    };
+    const kerb = (h) => { put(a, b, y, y + h, -T / 2, T / 2, "ext"); };
+    if (kind === "solid") { kerb(3.1); put(a, b, y + 3.1, y + 3.28, -T / 2 - 0.06, T / 2 + 0.06, "coping"); }
+    else if (kind === "ms") { kerb(0.4); bars(0.4, 0.06, 0.4, 3.3, "steel"); put(a, b, y + 3.3, y + 3.45, -0.1, 0.1, "handrail"); }
+    else if (kind === "slats") { kerb(0.4); bars(4.2, 0.16, 0.4, 3.4, "steel"); for (let k = 0; k < 5; k++) put(a, b, y + 0.75 + k * 0.52, y + 0.93 + k * 0.52, -0.05, 0.05, "steel"); put(a, b, y + 3.32, y + 3.45, -0.12, 0.12, "handrail"); }
+    else if (kind === "jaali") { kerb(0.6); put(a, b, y + 0.6, y + 3, -0.12, 0.12, "jaali"); put(a, b, y + 3, y + 3.25, -T / 2, T / 2, "coping"); }
+    else if (kind === "balustrade") { kerb(0.6); put(a, b, y + 0.6, y + 0.75, -T / 2 - 0.05, T / 2 + 0.05, "trim"); bars(0.62, 0.27, 0.75, 2.85, "column"); put(a, b, y + 2.85, y + 3.2, -T / 2 - 0.06, T / 2 + 0.06, "trim"); }
+    else { kerb(0.45); put(a, b, y + 0.45, y + 3.3, -0.035, 0.035, "glassrail"); put(a, b, y + 3.3, y + 3.42, -0.09, 0.09, "steel"); }
+}
+
+/**
  * A wall piece as boxes: solid between openings, sill + lintel at them; an
  * outside wall is two half-thickness skins (outside colour / inside white).
  */
-function wallBoxes(piece, ops, base) {
+function wallBoxes(piece, ops, base, rail = "glass") {
     const solid = [], extra = [];
     const across = (s0, s1, y0, y1, m) => (piece.o === "h"
         ? box(s0, base + y0, piece.at + (m.t0), s1, base + y1, piece.at + (m.t1), m.k)
         : box(piece.at + (m.t0), base + y0, s0, piece.at + (m.t1), base + y1, s1, m.k));
-    const skins = piece.exterior
-        ? [{ k: "ext", t0: piece.outward < 0 ? -T / 2 : 0, t1: piece.outward < 0 ? 0 : T / 2 },
-           { k: "int", t0: piece.outward < 0 ? 0 : -T / 2, t1: piece.outward < 0 ? T / 2 : 0 }]
-        : [{ k: piece.height < WALL_H ? "rail" : "int", t0: -T / 2, t1: T / 2 }];
+    const lay = (list) => (s0, s1, y0, y1, t0, t1, k) => list.push(across(s0, s1, y0, y1, { k, t0, t1 }));
     // walls run half a thickness past their ends so corners close
     const a = piece.a - (piece.o === "h" ? T / 2 : 0), b = piece.b + (piece.o === "h" ? T / 2 : 0);
-    let cur = a;
+    if (piece.rail) { railing(lay(solid), a, b, 0, rail); return { solid, extra }; }
+    // the stair's side towards a hall: bars and a timber handrail, open where you step on and off
+    if (piece.height < WALL_H && !piece.capped) {
+        // between the faces of the walls it meets, not into them
+        const end = piece.b - T / 2; let cur = piece.a + T / 2;
+        const run = (s0, s1) => {
+            if (s1 - s0 < 0.3) return;
+            const n = Math.max(1, Math.round((s1 - s0) / 0.42));
+            for (let i = 0; i <= n; i++) { const c = s0 + 0.05 + ((s1 - s0 - 0.1) * i) / n; solid.push(across(c - 0.035, c + 0.035, 0, piece.height, { k: "steel", t0: -0.035, t1: 0.035 })); }
+            extra.push(across(s0, s1, piece.height, piece.height + 0.14, { k: "handrail", t0: -0.1, t1: 0.1 }));
+        };
+        for (const op of ops) { run(cur, op.a); cur = Math.max(cur, op.b); }
+        run(cur, end);
+        return { solid, extra };
+    }
+    const half = (side) => (side < 0 ? { t0: -T / 2, t1: 0 } : { t0: 0, t1: T / 2 });
+    const outer = piece.exterior ? piece.outward : piece.weather;
+    const skins = outer
+        ? [{ k: "ext", ...half(outer) }, { k: piece.porch ? "ext" : "int", ...half(-outer) }]
+        : [{ k: "int", t0: -T / 2, t1: T / 2 }];
+    // up to the floor above, so no line of daylight is left at the edge of the slab
+    const top = piece.capped ? piece.height : FLOOR_H;
     for (const skin of skins) {
-        cur = a;
+        // inside plaster stops at the middle of the outside wall: it must never show on the outside face
+        const c0 = skin.k === "int" && piece.o === "h" ? Math.max(a, piece.lo) : a, c1 = skin.k === "int" && piece.o === "h" ? Math.min(b, piece.hi) : b;
+        if (piece.porch) { solid.push(across(c0, c1, PORCH_BEAM, top, skin)); continue; }
+        let cur = c0;
         for (const op of ops) {
-            if (op.a > cur) solid.push(across(cur, op.a, 0, piece.height, skin));
+            if (op.a > cur) solid.push(across(cur, op.a, 0, top, skin));
             if (op.sill > 0) solid.push(across(op.a, op.b, 0, op.sill, skin));
-            if (op.head < piece.height) solid.push(across(op.a, op.b, op.head, piece.height, skin));
+            if (op.head < top) solid.push(across(op.a, op.b, op.head, top, skin));
             cur = op.b;
         }
-        if (b > cur) solid.push(across(cur, b, 0, piece.height, skin));
+        if (c1 > cur) solid.push(across(cur, c1, 0, top, skin));
     }
-    if (piece.height < WALL_H) {
-        // a coping on top of railings and low walls
-        extra.push(across(a, b, piece.height, piece.height + 0.15, { k: "coping", t0: -T / 2 - 0.08, t1: T / 2 + 0.08 }));
-    }
+    if (piece.porch) return { solid, extra };
     // frames, glass, sunshades, the main door — once per opening, over its full width
     for (const o of ops) {
         if (!o.own) continue;
@@ -183,8 +230,10 @@ function wallBoxes(piece, ops, base) {
         if (op.kind === "window") {
             extra.push(across(op.a - f, op.b + f, op.sill - 0.15, op.sill, { ...ft, k: "frame" }));
             extra.push(across(op.a, op.b, op.sill, op.head, { k: "glass", t0: -0.04, t1: 0.04 }));
-            const mid = (op.a + op.b) / 2;
-            extra.push(across(mid - 0.06, mid + 0.06, op.sill, op.head, { k: "frame", t0: -0.06, t1: 0.06 }));
+            // sashes about 3' wide, and a transom over a tall window
+            const n = Math.max(2, Math.round((op.b - op.a) / 3)), bar = (s0, s1, y0, y1) => extra.push(across(s0, s1, y0, y1, { k: "frame", t0: -0.07, t1: 0.07 }));
+            if (op.b - op.a > 2.6) for (let i = 1; i < n; i++) { const c = op.a + ((op.b - op.a) * i) / n; bar(c - 0.06, c + 0.06, op.sill, op.head); }
+            if (op.head - op.sill > 5.5) bar(op.a, op.b, op.head - 1.35, op.head - 1.23);
             if (piece.exterior) {
                 // chajja: an RCC sunshade 1'6" out over every outside window
                 const out0 = piece.outward < 0 ? -T / 2 - 1.5 : T / 2, out1 = piece.outward < 0 ? -T / 2 : T / 2 + 1.5;
@@ -225,38 +274,12 @@ function dollhouse(floors, opts = {}) {
 
     // ── the plot: ground, road, compound wall with a gate, a drive, trees ──
     const S = out.site;
-    S.boxes.push(box(-0.25, 0, -0.25, W + 0.25, plinth, D + 0.25, "plinth"));
-    if (!flat) {
-        const sb = opts.setbacks || { front: 0, side: 0, rear: 0 };
-        const PW = opts.plot?.width || W + 2 * (sb.side || 3), PD = opts.plot?.depth || D + (sb.front || 5) + (sb.rear || 3);
-        const px0 = -(sb.side || 0), px1 = px0 + PW, pz0 = -(sb.front || 0), pz1 = pz0 + PD;
-        S.boxes.push(box(px0, -0.1, pz0, px1, 0, pz1, "grass"));
-        S.boxes.push(box(px0 - 6, -0.12, pz0 - 16, px1 + 6, -0.02, pz0 - 1, "road"));
-        S.boxes.push(box(px0 - 6, -0.1, pz0 - 1, px1 + 6, 0.05, pz0, "paver"));
-        // the gate faces the car parking, else the main door
-        const park = g0.rooms.find((r) => r.type === "parking" && near(r.y, 0));
-        const main = g0.doors.find((d) => d.main);
-        const gx = park ? park.x + park.w / 2 : main ? (main.a + main.b) / 2 : W / 2;
-        const gw = park ? Math.min(10, park.w + 2) : 5;
-        const cw = 0.5, ch = 4;
-        S.boxes.push(box(px0, 0, pz0, gx - gw / 2, ch, pz0 + cw, "compound"), box(gx + gw / 2, 0, pz0, px1, ch, pz0 + cw, "compound"));
-        S.boxes.push(box(px0, 0, pz1 - cw, px1, ch, pz1, "compound"));
-        S.boxes.push(box(px0, 0, pz0, px0 + cw, ch, pz1, "compound"), box(px1 - cw, 0, pz0, px1, ch, pz1, "compound"));
-        for (const sx of [-1, 1]) S.boxes.push(box(gx + sx * gw / 2 - 0.6, 0, pz0 - 0.1, gx + sx * gw / 2 + 0.6, ch + 0.8, pz0 + 0.7, "coping"));
-        if (sb.front > 0) S.boxes.push(box(gx - gw / 2 + 0.5, 0, pz0, gx + gw / 2 - 0.5, 0.06, 0, "paver"));
-        // entry steps up the plinth at the main door
-        if (main && main.o === "h" && near(main.at, 0)) {
-            const mx0 = Math.min(main.a, main.b) - 0.5, mx1 = Math.max(main.a, main.b) + 0.5;
-            for (let s = 0; s < 3; s++) S.boxes.push(box(mx0 - (2 - s) * 0.4, 0, -(3 - s) * 1.0, mx1 + (2 - s) * 0.4, ((s + 1) * plinth) / 3, 0, "plinth"));
-        }
-        // trees in the open corners of the setback
-        for (const [tx, tz] of [[px0 + 2.5, pz0 + 2.5], [px1 - 2.5, pz0 + 2.5], [px0 + 2.5, pz1 - 2.5], [px1 - 2.5, pz1 - 2.5]]) {
-            const clear = tx < -1.5 || tx > W + 1.5 || tz < -1.5 || tz > D + 1.5;
-            if (!clear || Math.abs(tx - gx) < gw / 2 + 2) continue;
-            S.shapes.push({ t: "cyl", x: tx, z: tz, r: 0.35, y0: 0, y1: 5, m: "trunk" });
-            S.shapes.push({ t: "sph", x: tx, z: tz, r: 3.2, y: 7.2, m: "leaf" });
-        }
-    }
+    // a car porch is at the level of the drive; the rest of the house stands on its plinth
+    const bays = g0.rooms.filter((r) => r.type === "parking" && near(r.y, 0));
+    const hole = bays[0] && { x: near(bays[0].x, 0) ? -0.25 : bays[0].x + T / 2, y: -0.25, w: 0, d: 0 };
+    if (hole) { const r = bays[0]; hole.w = (near(r.x + r.w, W) ? W + 0.25 : r.x + r.w - T / 2) - hole.x; hole.d = r.y + r.d - T / 2 - hole.y; }
+    for (const rc of slabMinus({ x: -0.25, y: -0.25, w: W + 0.5, d: D + 0.5 }, flat ? null : hole)) S.boxes.push(box(rc.x, 0, rc.y, rc.x + rc.w, plinth, rc.y + rc.d, "plinth"));
+    if (!flat) siteBoxes(S, { W, D, g0, plinth, opts, park: bays[0] || null });
 
     // ── the stairs, designed first: each floor's wall cuts, slab well and arrival come from them ──
     const designs = [];
@@ -293,19 +316,25 @@ function dollhouse(floors, opts = {}) {
         // doors and windows as lines on the plan, for the Plan view's symbols and for dressing the rooms
         F.openings = [
             ...g.doors.map((d) => ({ kind: d.open ? "gap" : "door", o: d.o, at: r2(d.at), a: r2(Math.min(d.a, d.b)), b: r2(Math.max(d.a, d.b)), main: !!d.main })),
-            ...g.windows.map((w) => ({ kind: "window", o: w.o, at: r2(w.at), a: r2(Math.min(w.a, w.b)), b: r2(Math.max(w.a, w.b)) })),
+            ...g.windows.map((w) => ({ kind: "window", o: w.o, at: r2(w.at), a: r2(Math.min(w.a, w.b)), b: r2(Math.max(w.a, w.b)), sill: w.sill ?? WIN_SILL, head: w.head ?? WIN_HEAD })),
         ];
         g.rooms.forEach((r, ri) => {
             F.rooms.push({ name: r.name, type: r.type, x: r2(r.x), z: r2(r.y), w: r2(r.w), d: r2(r.d), area: Math.round(r.w * r.d) });
-            if (!(i > 0 && r.type === "stairs")) F.floors.push(box(r.x, base, r.y, r.x + r.w, base + 0.03, r.y + r.d, `floor:${FLOOR_FINISH[r.type] || "tile"}`));
+            if (i === 0 && r === bays[0] && !flat) F.floors.push(box(hole.x, 0, hole.y, hole.x + hole.w, PORCH_Y, hole.y + hole.d, "floor:paver"));
+            else if (!(i > 0 && r.type === "stairs")) F.floors.push(box(r.x, base, r.y, r.x + r.w, base + 0.03, r.y + r.d, `floor:${FLOOR_FINISH[r.type] || "tile"}`));
             // real pieces for the viewer to model, and the same pieces as solids (walk grid, light, plan)
-            const pieces = furnishRoom(r, zones, [...F.openings, ...steps]);
+            const porch = i === 0 && r === bays[0] && !flat;
+            const pieces = porch ? carInPorch(r, W, opts.setbacks?.front || 0) : furnishRoom(r, zones, [...F.openings, ...steps]);
             F.items.push(...pieces.map((p) => ({ ...p, room: ri })));
-            F.furniture.push(...boxesOf(pieces, base));
+            F.furniture.push(...boxesOf(pieces, porch ? PORCH_Y - 0.03 : base));
         });
+        const stops = [];       // what a walker is stopped by: a railing stops you the same whatever it is made of
         for (const piece of wallPieces(g)) {
             const ops = openingsOn(piece, g);
-            const { solid, extra } = wallBoxes(piece, ops, base);
+            const { solid, extra } = wallBoxes(piece, ops, base, opts.rail);
+            stops.push(...(piece.rail ? [piece.o === "h" ? box(piece.a, base, piece.at - 0.2, piece.b, base + 3.4, piece.at + 0.2, "rail") : box(piece.at - 0.2, base, piece.a, piece.at + 0.2, base + 3.4, piece.b, "rail")] : piece.exterior ? [...solid, ...extra] : solid));
+            // …and glass down to the floor is still a window, not a way out
+            for (const op of ops) if (op.kind === "window") stops.push(piece.o === "h" ? box(op.a, base, piece.at - T / 2, op.b, base + 5, piece.at + T / 2, "pane") : box(piece.at - T / 2, base, op.a, piece.at + T / 2, base + 5, op.b, "pane"));
             if (piece.exterior) {
                 // the whole outside wall — both skins, its windows and sunshades —
                 // belongs to its facade, so the dollhouse cutaway lowers it as one
@@ -314,6 +343,11 @@ function dollhouse(floors, opts = {}) {
                 F.walls.inside.push(...solid);
                 F.detail.push(...extra);
             }
+        }
+        // the porch's columns, at the corners of the house it holds up
+        if (i === 0 && bays[0] && !flat) {
+            const r = bays[0], c = 1.15, z0 = -T / 2;
+            for (const [on, x0] of [[near(r.x, 0), -T / 2], [near(r.x + r.w, W), W + T / 2 - c]]) if (on) F.walls.front.push(box(x0, 0, z0, x0 + c, base + PORCH_BEAM, z0 + c, "ext"));
         }
         // a band at this floor's slab edge, the way Indian facades mark each level
         if (i > 0) {
@@ -327,13 +361,15 @@ function dollhouse(floors, opts = {}) {
         const sr = g.rooms.find((r) => r.type === "stairs");
         F.shapes = [];
         if (designs[i]) { F.stairs.push(...designs[i].boxes); F.shapes.push(...designs[i].shapes); }
-        if (designs[i - 1]) F.stairs.push(...designs[i - 1].upper);
+        // the guard over the well gives way where the next flight starts: that flight covers the well
+        if (designs[i - 1]) F.stairs.push(...designs[i - 1].upper.filter((b) => !(designs[i] && (b[6] === "steel" || b[6] === "handrail"))));
         // walking: the stair bay is the stairs' business — free only where you stand on a floor
         const bay = sr ? { x: sr.x + 0.2, z: sr.y + 0.2, w: sr.w - 0.4, d: sr.d - 0.4 } : null;
-        F.walk = walkGrid(W, D, [...F.walls.inside, ...Object.entries(F.walls).filter(([k]) => k !== "inside").flatMap(([, v]) => v)], base, {
+        F.walk = walkGrid(W, D, stops, base, {
             soft: F.furniture,
-            block: bay && (designs[i] || designs[i - 1]) ? [bay] : [],
-            free: [...(designs[i]?.footArea || []), ...(designs[i - 1]?.arrivalArea || [])],
+            block: [...(bay && (designs[i] || designs[i - 1]) ? [bay] : []), ...(i === 0 && bays[0] && !flat ? [{ x: bays[0].x, z: bays[0].y, w: bays[0].w, d: bays[0].d }] : [])],
+            // …and through the opening itself, from the hall onto the stair
+            free: [...(designs[i]?.footArea || []), ...(designs[i - 1]?.arrivalArea || []), ...throughCuts(g.cuts)],
         });
         F.stairRoom = sr ? { x: r2(sr.x), z: r2(sr.y), w: r2(sr.w), d: r2(sr.d) } : null;
         // the climb from this floor, for the walker (local frame + where to stand)
@@ -341,22 +377,20 @@ function dollhouse(floors, opts = {}) {
         out.floors.push(F);
     });
 
-    // ── the roof: terrace slab, parapet, stair cabin, water tank ──
-    const R = out.roof, top = baseOf(floors.length);
-    const lastStair = floors[floors.length - 1].geometry.rooms.find((r) => r.type === "stairs");
+    // ── the roof: over the rooms, never over a terrace; its slab, parapet and stair headroom ──
+    const R = out.roof, top = baseOf(floors.length), last = floors[floors.length - 1].geometry;
+    const lastStair = last.rooms.find((r) => r.type === "stairs");
     const topDesign = terrace ? designs[floors.length - 1] : null;
     const roofWell = !terrace ? null : topDesign ? topDesign.well : lastStair;
-    for (const rc of slabMinus({ x: 0, y: 0, w: W, d: D }, roofWell)) R.boxes.push(box(rc.x - 0.2, top - SLAB, rc.y - 0.2, rc.x + rc.w + 0.2, top, rc.y + rc.d + 0.2, "slab"));
+    const under = last.rooms.filter((r) => flat || !isTerrace(r));
+    const shape = roofShape(under.length ? under : [{ x: 0, y: 0, w: W, d: D }]);
+    R.edges = shape.edges; R.main = shape.main;
+    for (const rc of shape.rects.flatMap((q) => slabMinus(q, roofWell && overlap(q, roofWell)))) R.boxes.push(box(rc.x, top - SLAB, rc.y, rc.x + rc.w, top, rc.y + rc.d, "slab"));
     if (topDesign) R.boxes.push(...topDesign.upper);
     if (terrace) {
-        const p = [[0, 0, W, 0], [0, D, W, D], [0, 0, 0, D], [W, 0, W, D]];
-        for (const [x0, z0, x1, z1] of p) {
-            const h = z0 === z1;
-            R.boxes.push(h ? box(x0 - T / 2, top, z0 - T / 2, x1 + T / 2, top + PARAPET, z0 + T / 2, "ext") : box(x0 - T / 2, top, z0 - T / 2, x0 + T / 2, top + PARAPET, z1 + T / 2, "ext"));
-            R.boxes.push(h ? box(x0 - T / 2 - 0.1, top + PARAPET, z0 - T / 2 - 0.1, x1 + T / 2 + 0.1, top + PARAPET + 0.2, z0 + T / 2 + 0.1, "coping") : box(x0 - T / 2 - 0.1, top + PARAPET, z0 - T / 2 - 0.1, x0 + T / 2 + 0.1, top + PARAPET + 0.2, z1 + T / 2 + 0.1, "coping"));
-        }
-        if (lastStair) {
-            const s = lastStair;
+        const s = lastStair, HEAD = 8.2;
+        R.boxes.push(...parapet(shape.edges, top, opts.parapet || "plain", s));
+        if (s) {
             const cabin = { width: W, depth: D, rooms: [{ name: "Stair headroom", type: "stairs_cabin", x: s.x, y: s.y, w: s.w, d: s.d }], doors: [], windows: [] };
             // the cabin door is where the stair arrives — you step off the landing onto the terrace
             const stepOff = topDesign && topDesign.cuts.above[0];
@@ -368,24 +402,166 @@ function dollhouse(floors, opts = {}) {
                 const mid = doorSide.o === "h" ? s.x + s.w / 2 : s.y + s.d / 2;
                 cabin.doors.push({ ...doorSide, a: mid - 1.5, b: mid + 1.5 });
             }
+            // light on the last flight: a strip in the wall across from the door
+            const d = cabin.doors[0], far = d.o === "h" ? (near(d.at, s.y) ? s.y + s.d : s.y) : (near(d.at, s.x) ? s.x + s.w : s.x), c = d.o === "h" ? s.x + s.w / 2 : s.y + s.d / 2;
+            cabin.windows.push({ o: d.o, at: far, a: c - 1.5, b: c + 1.5, sill: 4.5, head: 6.5 });
             for (const piece of wallPieces(cabin)) {
-                const { solid, extra } = wallBoxes({ ...piece, exterior: true, outward: piece.outward || 1, height: WALL_H }, openingsOn({ ...piece, height: WALL_H }, cabin), top);
-                R.boxes.push(...solid, ...extra.filter((b) => b[6] !== "glass"));
+                const p = { ...piece, exterior: true, outward: piece.outward || 1, height: HEAD, capped: true };
+                const { solid, extra } = wallBoxes(p, openingsOn(p, cabin), top);
+                R.boxes.push(...solid, ...extra.filter((b) => b[6] !== "shade"));
             }
-            R.boxes.push(box(s.x - 0.5, top + WALL_H, s.y - 0.5, s.x + s.w + 0.5, top + WALL_H + SLAB, s.y + s.d + 0.5, "slab"));
-            // a 1000 L water tank on the cabin roof
-            R.shapes.push({ t: "cyl", x: s.x + s.w / 2, z: s.y + s.d / 2, r: 1.8, y0: top + WALL_H + SLAB, y1: top + WALL_H + SLAB + 3.6, m: "tank" });
+            // a thin flat roof that shades the door; the water tank sits below its line, out of sight
+            R.boxes.push(box(s.x - 1.1, top + HEAD, s.y - 1.1, s.x + s.w + 1.1, top + HEAD + 0.4, s.y + s.d + 1.1, "slab"));
+            R.cabin = { x: r2(s.x), z: r2(s.y), w: r2(s.w), d: r2(s.d), top: r2(top + HEAD + 0.4), door: { o: d.o, at: r2(d.at), a: r2(d.a), b: r2(d.b) } };
         }
         // the terrace is walkable: parapets and the cabin walls block, the arrival landing is open
-        const bay = lastStair ? { x: lastStair.x + 0.2, z: lastStair.y + 0.2, w: lastStair.w - 0.4, d: lastStair.d - 0.4 } : null;
-        R.walk = walkGrid(W, D, R.boxes.filter((b) => b[6] !== "slab" && b[6] !== "tread"), top, { block: bay ? [bay] : [], free: topDesign ? topDesign.arrivalArea : [] });
-        R.rooms = [{ name: "Terrace", type: "terrace", x: 0, z: 0, w: r2(W), d: r2(D), area: Math.round(W * D) }];
-        R.stairRoom = lastStair ? { x: r2(lastStair.x), z: r2(lastStair.y), w: r2(lastStair.w), d: r2(lastStair.d) } : null;
+        const bay = s ? { x: s.x + 0.2, z: s.y + 0.2, w: s.w - 0.4, d: s.d - 0.4 } : null;
+        const m = shape.main;
+        R.walk = walkGrid(W, D, R.boxes.filter((b) => b[6] !== "slab" && b[6] !== "tread"), top, { block: [...(bay ? [bay] : []), ...shape.gaps.map((q) => ({ x: q.x, z: q.y, w: q.w, d: q.d }))], free: topDesign ? [...topDesign.arrivalArea, ...throughCuts(topDesign.cuts.above)] : [] });
+        R.rooms = [{ name: "Terrace", type: "terrace", x: r2(m.x), z: r2(m.y), w: r2(m.w), d: r2(m.d), area: Math.round(shape.area) }];
+        R.stairRoom = s ? { x: r2(s.x), z: r2(s.y), w: r2(s.w), d: r2(s.d) } : null;
     }
 
     out.stairs = stairsReport;
     out.camera = { target: [W / 2, plinth + (floors.length * FLOOR_H) / 2, D / 2], radius: Math.max(W, D, floors.length * FLOOR_H) * 2.1 };
     return out;
+}
+
+/** The part of a hole that lies in a rectangle, or null. */
+function overlap(q, h) {
+    const x = Math.max(q.x, h.x), y = Math.max(q.y, h.y), w = Math.min(q.x + q.w, h.x + h.w) - x, d = Math.min(q.y + q.d, h.y + h.d) - y;
+    return w > EPS && d > EPS ? { x, y, w, d } : null;
+}
+
+/**
+ * The outline of some rooms taken together: { rects } that tile them, { gaps } the
+ * rest of their bounding box, { edges } along the outside [{o, at, a, b, out}] with
+ * `out` −1 / +1 the way the open side lies, and { main } the biggest rectangle inside.
+ */
+function roofShape(rooms) {
+    const snap = (v) => Math.round(v * 20) / 20, cuts = (list) => [...new Set(list.map(snap))].sort((a, b) => a - b);
+    const xs = cuts(rooms.flatMap((r) => [r.x, r.x + r.w])), ys = cuts(rooms.flatMap((r) => [r.y, r.y + r.d]));
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const inn = Array.from({ length: ny }, (_, j) => Array.from({ length: nx }, (_, i) => { const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2; return rooms.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.d); }));
+    // slivers left between rooms by rounding belong to the roof
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (!inn[j][i] && (xs[i + 1] - xs[i] < 0.3 || ys[j + 1] - ys[j] < 0.3)) inn[j][i] = !!((inn[j][i - 1] && inn[j][i + 1]) || (inn[j - 1] && inn[j + 1] && inn[j - 1][i] && inn[j + 1][i]));
+    const at = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && inn[j][i];
+    const tile = (want) => {
+        const done = inn.map((row) => row.map(() => false)), out = [];
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+            if (done[j][i] || at(i, j) !== want) continue;
+            let e = i; while (e + 1 < nx && !done[j][e + 1] && at(e + 1, j) === want) e++;
+            let f = j; while (f + 1 < ny && Array.from({ length: e - i + 1 }, (_, k) => i + k).every((k) => !done[f + 1][k] && at(k, f + 1) === want)) f++;
+            for (let y = j; y <= f; y++) for (let x = i; x <= e; x++) done[y][x] = true;
+            out.push({ x: xs[i], y: ys[j], w: xs[e + 1] - xs[i], d: ys[f + 1] - ys[j] });
+        }
+        return out;
+    };
+    const edges = [];
+    const add = (o, line, a, b, out) => { const l = edges[edges.length - 1]; if (l && l.o === o && l.at === line && l.out === out && near(l.b, a)) l.b = b; else edges.push({ o, at: line, a, b, out }); };
+    for (let j = 0; j <= ny; j++) for (const s of [-1, 1]) for (let i = 0; i < nx; i++) if (at(i, s < 0 ? j : j - 1) && !at(i, s < 0 ? j - 1 : j)) add("h", ys[j], xs[i], xs[i + 1], s);
+    for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) for (let j = 0; j < ny; j++) if (at(s < 0 ? i : i - 1, j) && !at(s < 0 ? i - 1 : i, j)) add("v", xs[i], ys[j], ys[j + 1], s);
+    let main = null;
+    for (let i = 0; i < nx; i++) for (let e = i; e < nx; e++) for (let j = 0; j < ny; j++) for (let f = j; f < ny; f++) {
+        const w = xs[e + 1] - xs[i], d = ys[f + 1] - ys[j];
+        if (main && w * d <= main.w * main.d) continue;
+        let all = true; for (let y = j; y <= f && all; y++) for (let x = i; x <= e && all; x++) all = inn[y][x];
+        if (all) main = { x: xs[i], y: ys[j], w, d };
+    }
+    const rects = tile(true);
+    return { rects, gaps: tile(false), edges, main, area: rects.reduce((n, q) => n + q.w * q.d, 0) };
+}
+
+/** The wall or railing round a flat roof, along its real outline; the stair headroom takes its place where it stands on the edge. */
+function parapet(edges, top, kind, cabin = null) {
+    const out = [];
+    for (const e of edges) {
+        // "front-glass": that railing towards the road, plain walls round the rest
+        const look = String(kind).startsWith("front-") ? (e.o === "h" && e.out < 0 ? kind.slice(6) : "plain") : kind;
+        let runs = [[e.a - T / 2, e.b + T / 2]];
+        if (cabin) {
+            const [c0, c1, l0, l1] = e.o === "h" ? [cabin.x, cabin.x + cabin.w, cabin.y, cabin.y + cabin.d] : [cabin.y, cabin.y + cabin.d, cabin.x, cabin.x + cabin.w];
+            if (near(e.at, l0) || near(e.at, l1)) runs = runs.flatMap(([a, b]) => [[a, Math.min(b, c0 - T / 2)], [Math.max(a, c1 + T / 2), b]].filter(([p, q]) => q - p > 0.4));
+        }
+        const put = (s0, s1, y0, y1, t0, t1, m) => out.push(e.o === "h" ? box(s0, y0, e.at + t0, s1, y1, e.at + t1, m) : box(e.at + t0, y0, s0, e.at + t1, y1, s1, m));
+        for (const [a, b] of runs) {
+            if (look === "plain") { put(a, b, top, top + PARAPET, -T / 2, T / 2, "ext"); put(a - 0.05, b + 0.05, top + PARAPET, top + PARAPET + 0.16, -T / 2 - 0.05, T / 2 + 0.05, "coping"); }
+            else if (look === "merlon") {
+                put(a, b, top, top + 2.6, -T / 2, T / 2, "ext"); put(a, b, top + 2.6, top + 2.8, -T / 2 - 0.08, T / 2 + 0.08, "trim");
+                for (let c = a + 0.3; c < b - 0.8; c += 1.7) put(c, c + 0.85, top + 2.8, top + 3.9, -T / 2, T / 2, "ext");
+            } else railing(put, a, b, top, look);
+        }
+    }
+    return out;
+}
+
+const PORCH_Y = 0.35;      // the porch floor: a kerb's height over the drive
+
+/** The floor right under each stair opening, wall line and all (walkGrid keeps a quarter foot off its edges). */
+const throughCuts = (cuts) => (cuts || []).map((c) => { const a = Math.min(c.a, c.b) + 0.35, w = Math.abs(c.b - c.a) - 0.7; return c.o === "h" ? { x: a, z: c.at - 1, w, d: 2 } : { x: c.at - 1, z: a, w: 2, d: w }; }).filter((q) => q.w > 0.6 && q.d > 0.6);
+
+/** The family's hatchback, backed in: its nose may stand out over the drive, never past the gate. */
+function carInPorch(r, W, yard) {
+    const w = 5.7, back = r.y + r.d - 1.5, d = Math.min(12, back + Math.max(0, yard - 2.2));
+    if (r.w < w + 1.6 || d < 10.8) return [];
+    const x = r.x + r.w / 2 + (near(r.x, 0) ? -0.4 : near(r.x + r.w, W) ? 0.4 : 0);
+    return [{ k: "car", x: r2(x), z: r2(back - d / 2), w, d: r2(d), h: 4.9, r: 0, y: PORCH_Y }];
+}
+
+/**
+ * The plot the way it is finished in a layout: a low compound wall with a metal
+ * screen over it on the road side, plain walls on the other three, a sliding gate
+ * run back on its track, a paved drive to the porch, a path across to wide granite
+ * steps at the main door, planting beds left open for the garden.
+ */
+function siteBoxes(S, { W, D, g0, plinth, opts, park }) {
+    const sb = opts.setbacks || { front: 0, side: 0, rear: 0 }, put = (...b) => S.boxes.push(box(...b));
+    const PW = opts.plot?.width || W + 2 * (sb.side || 3), PD = opts.plot?.depth || D + (sb.front || 5) + (sb.rear || 3);
+    const px0 = -(sb.side || 0), px1 = px0 + PW, pz0 = -(sb.front || 0), pz1 = pz0 + PD;
+    put(px0, -0.1, pz0, px1, 0, pz1, "grass");
+    put(px0 - 6, -0.12, pz0 - 16, px1 + 6, -0.02, pz0 - 1, "road");
+    put(px0 - 6, -0.1, pz0 - 1, px1 + 6, 0.05, pz0, "paver");
+    const main = g0.doors.find((d) => d.main && d.o === "h" && near(d.at, 0)), md = main ? (main.a + main.b) / 2 : null;
+    const gx = park ? park.x + park.w / 2 : md ?? W / 2, gw = park ? Math.min(11, park.w + 0.5) : 6, g0x = gx - gw / 2, g1x = gx + gw / 2;
+    const roomy = sb.front > 2.5;
+    // three plain sides
+    const cw = 0.5, ch = 5;
+    put(px0, 0, pz1 - cw, px1, ch, pz1, "compound"); put(px0, 0, pz0 + cw, px0 + cw, ch, pz1 - cw, "compound"); put(px1 - cw, 0, pz0 + cw, px1, ch, pz1 - cw, "compound");
+    // the road side: a low wall, piers, and flat bars across between them
+    for (const [a, b] of [[px0, g0x - 1.3], [g1x + 1.3, px1]]) {
+        if (b - a < 0.6) continue;
+        put(a, 0, pz0, b, 2.3, pz0 + cw, "compound"); put(a, 2.3, pz0 - 0.06, b, 2.42, pz0 + cw + 0.06, "coping");
+        const n = Math.max(1, Math.round((b - a) / 7));
+        for (let i = 0; i <= n; i++) { const c = Math.min(b - 0.12, Math.max(a + 0.12, a + ((b - a) * i) / n)); put(c - 0.12, 2.42, pz0 + 0.13, c + 0.12, 5, pz0 + 0.37, "steel"); }
+        for (let k = 0; k < 5; k++) put(a, 2.72 + k * 0.48, pz0 + 0.21, b, 2.95 + k * 0.48, pz0 + 0.27, "steel");
+    }
+    for (const x of [g0x - 1.3, g1x]) { put(x, 0, pz0 - 0.25, x + 1.3, 5.9, pz0 + 1.05, "gatepier"); put(x + 0.4, 4.3, pz0 - 0.33, x + 0.9, 5.2, pz0 - 0.25, "lamp"); }
+    // the gate, run back along the longer stretch of wall and left most of the way open
+    if (gw > 7 && roomy) {
+        const right = px1 - g1x > g0x - px0, open = Math.min(gw * 0.72, (right ? px1 - g1x : g0x - px0) - 0.6), x0 = right ? g0x + open : g0x - open, x1 = x0 + gw, z = pz0 + 1.2;
+        put(x0, 0.15, z, x1, 0.4, z + 0.16, "steel"); put(x0, 5.2, z, x1, 5.45, z + 0.16, "steel");
+        for (const x of [x0, (x0 + x1) / 2 - 0.1, x1 - 0.2]) put(x, 0.15, z, x + 0.2, 5.45, z + 0.16, "steel");
+        for (let k = 0; k < 9; k++) put(x0 + 0.2, 0.55 + k * 0.51, z + 0.04, x1 - 0.2, 0.95 + k * 0.51, z + 0.12, "slat");
+    }
+    if (sb.front > 0) put(g0x + 0.4, 0, pz0, g1x - 0.4, 0.06, 0, "paver");
+    if (main && opts.steps !== false) {
+        // a landing at the door and wide steps down, as deep as the front yard lets them be
+        const room = Math.max(2.4, sb.front - 1.4), land = Math.min(3.6, room - 1.8), n = 4, run = Math.min(1.05, (room - land) / (n - 1)), w0 = main.a - 1.4, w1 = main.b + 1.4;
+        for (let k = 0; k < n; k++) {
+            const y = (plinth * (n - k)) / n, z = land + k * run;
+            put(w0, 0, k ? -(z) : -land, w1, y - 0.12, k ? -(z - run) : 0, "plinth"); put(w0 - 0.06, y - 0.12, -(z) - 0.08, w1 + 0.06, y, k ? -(z - run) : 0, "tread");
+        }
+        // the path from the drive to the steps
+        const far = land + (n - 1) * run, z1 = -far, z0 = Math.max(pz0 + 1.4, z1 - 3.2);
+        if (z1 - z0 > 1 && (md < g0x || md > g1x)) put(Math.min(gx, w0), 0, z0, Math.max(gx, w1), 0.055, z1, "paver");
+    }
+    // a small tree in one front corner, away from the gate and the door, and bigger ones behind
+    const cx = (gx + (md ?? gx)) / 2 > (px0 + px1) / 2 ? px0 + 2.4 : px1 - 2.4;
+    for (const [tx, tz] of [[cx, pz0 + 2.6], [px0 + 2.5, pz1 - 2.5], [px1 - 2.5, pz1 - 2.5]]) {
+        const clearOf = tx < -1.5 || tx > W + 1.5 || tz < -1.5 || tz > D + 1.5;
+        if (!clearOf || (tz < 0 && (Math.abs(tx - gx) < gw / 2 + 2 || (md != null && Math.abs(tx - md) < 5)))) continue;
+        S.shapes.push({ t: "cyl", x: tx, z: tz, r: tz < 0 ? 0.2 : 0.35, y0: 0, y1: tz < 0 ? 3 : 5, m: "trunk" }, { t: "sph", x: tx, z: tz, r: 3.2, y: 7.2, m: "leaf" });
+    }
 }
 
 /** A deck over `box`, minus a stair well, as ≤ 4 rectangles (plan feet). */
@@ -440,4 +616,4 @@ function walkGrid(W, D, boxes, base, { block = [], free = [], soft = [] } = {}) 
     return { cell, nx, nz, rows: g.map((row) => Array.from(row).join("")) };
 }
 
-module.exports = { dollhouse, wallPieces, openingsOn, walkGrid, FLOOR_H, WALL_H, T, PLINTH };
+module.exports = { dollhouse, wallPieces, openingsOn, walkGrid, railing, parapet, PARAPET, FLOOR_H, WALL_H, T, PLINTH };

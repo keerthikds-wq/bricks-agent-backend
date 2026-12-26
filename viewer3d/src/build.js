@@ -288,76 +288,13 @@ export function buildScene(S, M, { place = null, points = null } = {}) {
   });
 
   const roof = new THREE.Group();
-  roof.add(box(S.roof.boxes, { name: "roof" }));
+  // the deck you walk on, and what stands on it (a film builds one before the other)
+  const flat = (b) => (b[6] === "slab" || b[6] === "sheet") && b[1] < S.roof.base + 1;
+  roof.add(box(S.roof.boxes.filter(flat), { name: "deck" }), box(S.roof.boxes.filter((b) => !flat(b)), { name: "roof" }));
   roof.add(shapesGroup(S.roof.shapes, M));
   root.add(roof);
 
   return { root, site, floors, roof };
-}
-
-/**
- * The floor as an architect draws it: everything cut at sill height (the
- * viewer clips there), the cut walls filled dark (poché), windows as a glass
- * line in the gap, each door's swing as an arc. Built once per floor, on demand.
- */
-export function buildPlan(F, M, cut = 4) {
-  const g = new THREE.Group();
-  g.name = `plan-${F.index}`;
-  const yc = F.base + cut - 0.02;
-  const all = [...F.walls.inside, ...F.detail, ...F.walls.front, ...F.walls.back, ...F.walls.left, ...F.walls.right];
-  const spans = (b) => b[1] <= F.base + cut && b[4] > F.base + cut;
-  const fill = (list) => {
-    const pos = [], idx = [];
-    for (const b of list) {
-      const v = pos.length / 3;
-      pos.push(b[0], yc, -b[2], b[3], yc, -b[2], b[3], yc, -b[5], b[0], yc, -b[5]);
-      idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setIndex(idx);
-    return geo;
-  };
-  const SOLID = new Set(["ext", "int", "rail", "frame", "stone", "brick", "wood", "laterite", "acp", "accent", "trim", "column", "coping"]);
-  g.add(new THREE.Mesh(fill(all.filter((b) => spans(b) && SOLID.has(b[6]))), M.poche));
-  const glass = new THREE.Mesh(fill(all.filter((b) => spans(b) && b[6] === "glass").map((b) => {
-    // the glass line a touch thicker than the pane, so it reads at phone scale
-    const wide = b[3] - b[0] > b[5] - b[2];
-    return wide ? [b[0], b[1], b[2] - 0.08, b[3], b[4], b[5] + 0.08] : [b[0] - 0.08, b[1], b[2], b[3] + 0.08, b[4], b[5]];
-  })), M.planGlass);
-  glass.position.y = 0.005;
-  g.add(glass);
-  // door swings: the leaf and its quarter circle, as thin ribbons on the floor
-  const pos = [], idx = [];
-  const yd = F.base + 0.07, half = 0.045;
-  const ribbon = (pts) => {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = (-dz / L) * half, nz = (dx / L) * half;
-      const v = pos.length / 3;
-      pos.push(ax + nx, yd, -(az + nz), bx + nx, yd, -(bz + nz), bx - nx, yd, -(bz - nz), ax - nx, yd, -(az - nz));
-      idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    }
-  };
-  const Wd = Math.max(...F.rooms.map((r) => r.x + r.w)), Dd = Math.max(...F.rooms.map((r) => r.z + r.d));
-  for (const o of F.openings || []) {
-    if (o.kind !== "door") continue;
-    const w = o.b - o.a;
-    if (w < 1.5 || w > 4.5) continue;
-    // a door swings into the house: in from the road and the back, and the far way on an inside wall
-    const s = o.o === "h" ? (o.at > Dd - 0.5 ? -1 : 1) : (o.at > Wd - 0.5 ? -1 : 1);
-    const P = (u, v) => (o.o === "h" ? [u, v] : [v, u]);      // u along the wall, v across it
-    ribbon([P(o.a, o.at), P(o.a, o.at + s * w)]);
-    const arc = [];
-    for (let k = 0; k <= 14; k++) { const t = (k / 14) * (Math.PI / 2); arc.push(P(o.a + Math.cos(t) * w, o.at + s * Math.sin(t) * w)); }
-    ribbon(arc);
-  }
-  const dg = new THREE.BufferGeometry();
-  dg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  dg.setIndex(idx);
-  g.add(new THREE.Mesh(dg, M.planLine));
-  g.traverse((o) => { if (o.isMesh) o.renderOrder = 3; });
-  return g;
 }
 
 /** Outward direction of each facade in three.js space (road side = front = +z). */

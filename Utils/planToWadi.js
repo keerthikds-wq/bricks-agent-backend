@@ -220,7 +220,7 @@ function planToWadi(floors, opts = {}) {
             wallSide.openings = [...(wallSide.openings || []), {
                 kind: "window", name: nextName(h.o, vent ? "Ventilator" : "Window"),
                 anchor: "center", ...clearSpan(h, Math.min(w.b - w.a, vent ? 2 : 99)),
-                height: FT(vent ? VENT_H : WIN_H), sill_height: FT(vent ? VENT_SILL : WIN_SILL),
+                height: FT(w.head != null ? w.head - w.sill : vent ? VENT_H : WIN_H), sill_height: FT(w.sill != null ? w.sill : vent ? VENT_SILL : WIN_SILL),
             }];
         }
 

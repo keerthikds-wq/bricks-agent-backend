@@ -1,7 +1,7 @@
 // The street the house stands in: a layout, the way Indian towns are built.
 //
 // Plots in rows, back to back, a road every second row and a cross road every few plots.
-// Most have a house — one, two or three storeys, a parapet, a black tank, a sunshade over
+// Most have a house — one, two or three storeys, a parapet, a sunshade over
 // every window, a compound wall and a gate. A few are still empty; one is going up, columns
 // and slab. Poles carry the wires along the road. Trees stand where people plant them: by
 // the gate, behind the house, along the street.
@@ -77,7 +77,7 @@ function compound(B, w, d, gx) {
 
 /**
  * One kind of house, its gate on the road at z = 0 and its back toward −z.
- * near: every sunshade, bar and tank; otherwise only what reads from a street away.
+ * near: every sunshade and bar; otherwise only what reads from a street away.
  */
 function house({ w, d, floors, seed, near, tiled = false, stilt = false, balcony = 1 }) {
   const B = new Block(), r = rand(seed), side = 3 + r() * 1.4, hw = w / 2 - side, z1 = -9.5, z0 = -d + 4, F = 10, base = stilt ? 9 : 1.6, wall = "#ffffff", top = base + floors * F;
@@ -112,14 +112,12 @@ function house({ w, d, floors, seed, near, tiled = false, stilt = false, balcony
     B.quad([x0, Y, a], [x1, Y, a], [x1, Y, b], [x0, Y, b], [0, -1, 0], "#5d3a28");
     return B;
   }
-  // the terrace: a parapet, the head of the stair, and the black tank everyone has
+  // the terrace: a parapet, and the head of the stair
   const p = 3, t = 0.4;
   B.box(-hw, top, z1 - t, hw, top + p, z1, wall, 1).box(-hw, top, z0, hw, top + p, z0 + t, wall, 1).box(-hw, top, z0, -hw + t, top + p, z1, wall, 1).box(hw - t, top, z0, hw, top + p, z1, wall, 1);
   B.quad([-hw, top + 0.05, z1], [hw, top + 0.05, z1], [hw, top + 0.05, z0], [-hw, top + 0.05, z0], [0, 1, 0], "#b7ada0");
   const sx = off * hw * 0.42, sz = z0 + 7;
   B.box(sx - 4, top, sz - 6, sx + 4, top + 8.2, sz + 4, wall, 1).box(sx - 4.5, top + 8.2, sz - 6.5, sx + 4.5, top + 8.7, sz + 4.5, "#e3dccf", 0.3, true);
-  const tank = ["#1d1f21", "#1d1f21", "#d9dad6", "#2b4a6b"][Math.floor(r() * 4)];
-  B.drum(sx + 1.5, top + 8.7, sz - 2.4, 1.9, 4, tank, near ? 14 : 8);
   if (!near) return B;
   // the ground floor in a second, deeper coat up to the sill
   B.box(-hw - 0.05, base, z0 - 0.05, hw + 0.05, base + 3, z1 + 0.05, "#cdbfa9", 0.8);
@@ -191,7 +189,7 @@ function material() {
       { // years of weather: streaks down the walls, darker near the ground
         float up = abs(normalize(cross(dFdx(vAt), dFdy(vAt))).y), streak = sN(vec2((vAt.x + vAt.z) * 1.7, vAt.y * 0.12)), blot = sN(vec2(vAt.x + vAt.z, vAt.y) * 0.21);
         if (up > 0.5) { streak = 0.5; blot = sN(vAt.xz * 0.3); }
-        diffuseColor.rgb *= (0.86 + 0.16 * streak) * (0.9 + 0.14 * blot) * mix(0.8, 1.0, smoothstep(0.0, 5.0, vAt.y));
+        diffuseColor.rgb *= (0.95 + 0.06 * streak) * (0.95 + 0.07 * blot) * mix(0.88, 1.0, smoothstep(0.0, 4.0, vAt.y));
         // courses of tile up a sloping roof, while they are big enough to see
         if (up > 0.6 && up < 0.97) { float t = vAt.y * 2.1, w = fwidth(t); diffuseColor.rgb *= mix(0.94, 0.8 + 0.28 * smoothstep(0.0, 0.5, fract(t)) , 1.0 - smoothstep(0.2, 0.6, w)) * (0.86 + 0.28 * sN(vAt.xz * 0.9)); }
         // a step quieter than the house you came to see
@@ -281,8 +279,8 @@ export function street(at, road, quick, roadMat) {
   const zp = road[0] - 1.2, poles = [], wires = [];
   for (const [z, from, look] of [[zp, mid - 4 * SPAN + 40, 0], [zp + pitch, mid - 3.5 * SPAN + 12, 0], [zp - pitch, mid - 3.5 * SPAN - 8, 0]]) {
     for (let i = 0; i < 8; i++) {
-      const x = from + i * SPAN; poles.push([new THREE.Matrix4().makeRotationY(look + Math.PI).setPosition(x, 0, -z), "#ffffff", 0]);
-      if (i < 7) for (const o of [-2.4, 0, 2.4]) for (let s = 0; s < 12; s++) for (const t of [s / 12, (s + 1) / 12]) wires.push(x + t * SPAN, POLE - 0.95 - 2.6 * 4 * t * (1 - t), -z + o);
+      const x = from + i * SPAN; if (z !== zp || Math.abs(x - mid) > 45) poles.push([new THREE.Matrix4().makeRotationY(look + Math.PI).setPosition(x, 0, -z), "#ffffff", 0]);
+      if (i < 7) for (const o of [-2.4, 0, 2.4]) for (let s = 0; s < 12; s++) if (z !== zp || Math.abs(x + (s / 12) * SPAN - mid) > 70) for (const t of [s / 12, (s + 1) / 12]) wires.push(x + t * SPAN, POLE - 0.95 - 2.6 * 4 * t * (1 - t), -z + o);
     }
   }
   lay(pole().geometry(), poles, "poles", true);

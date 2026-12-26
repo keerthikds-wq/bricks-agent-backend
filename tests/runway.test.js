@@ -74,7 +74,7 @@ const DAY = 864e5;
     await MaterialMove.create({ builder_id: B._id, project_id: pr._id, material: "bricks", label: "Bricks", unit: "nos", qty: 4000, kind: "received", date: new Date(now - 3 * DAY), party: "Lakshmi Bricks" });
     await MaterialMove.create({ builder_id: B._id, project_id: pr._id, material: "cement", label: "Cement", unit: "bag", qty: 400, kind: "received", date: new Date(now - 3 * DAY), party: "Sri Cement" });
     const ramesh = await Worker.create({ builder_id: B._id, name: "Ramesh Mason", phone: "9730000099", trade: "mason", daily_rate: 1000 });
-    await Attendance.create({ builder_id: B._id, project_id: pr._id, worker_id: ramesh._id, date: new Date(), status: "present", amount_paise: 100000 }).catch(() => null);
+    await Attendance.create({ builder_id: B._id, project_id: pr._id, worker_id: ramesh._id, date: new Date(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)), status: "present", amount_paise: 100000 }).catch(() => null);
 
     console.log("\n--- today on site ---");
     const r = await api.get(`${P}/stages/runway`).set(tok(B));

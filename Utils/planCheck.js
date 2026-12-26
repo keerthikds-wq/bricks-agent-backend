@@ -96,6 +96,7 @@ function checkBuilding(floors, { W, D, flat = false, facing = null, party = [] }
             }
         });
         findings.push(...R.validateStacking(roomsByFloor));
+        for (const w of R.wetOver(roomsByFloor)) findings.push({ rule: "wet_over", severity: "warning", floor: floors[w.floor].label, message: `${w.room} is above the ${w.over.toLowerCase()} — give it a sunken slab with full waterproofing and test it with standing water before tiling.`, rooms: [w.room] });
     }
     return { ok: !findings.some((f) => f.severity === "error"), findings, floors: out, stairs: designs.map((d) => d && d.report) };
 }

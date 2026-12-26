@@ -145,7 +145,7 @@ function palm(K, x, z, h, r) {
 
 /** Everything that grows on and around the plot. `quick` thins it for a phone. */
 export function garden(S, quick, HM) {
-  const g = new THREE.Group(), M = materials(), r = rand(4711), K = new Pour();
+  const g = new THREE.Group(), M = materials(), r = rand(4711), K = new Pour(), K2 = new Pour(), outer = [];
   g.name = "garden";
   const lawn = S.site.boxes.find((b) => b[6] === "grass"), W = S.footprint.width, D = S.footprint.depth;
   const sprays = [];
@@ -161,9 +161,9 @@ export function garden(S, quick, HM) {
   }
   if (lawn) {
     const [x0, , z0, x1, , z1] = lawn;
-    const paths = S.site.boxes.filter((b) => b[6] === "paver" || b[6] === "plinth"), solid = (x, z, m = 0.35) => (x > -1 - m && x < W + 1 + m && z > -1 - m && z < D + 1 + m && (x > -0.4 - m && x < W + 0.4 + m && z > -0.4 - m && z < D + 0.4 + m)) || paths.some((b) => x > b[0] - m && x < b[3] + m && z > b[2] - m && z < b[5] + m);
+    const paths = S.site.boxes.filter((b) => b[6] === "paver" || b[6] === "plinth").concat(S.floors[0].walls.front.filter((b) => b[1] < 1)), solid = (x, z, m = 0.35) => (x > -1 - m && x < W + 1 + m && z > -1 - m && z < D + 1 + m && (x > -0.4 - m && x < W + 0.4 + m && z > -0.4 - m && z < D + 0.4 + m)) || paths.some((b) => x > b[0] - m && x < b[3] + m && z > b[2] - m && z < b[5] + m);
     // trees where the plan left room for them
-    for (const s of S.site.shapes.filter((q) => q.m === "trunk")) sprays.push(...tree(K, s.x, -s.z, 11 + r() * 3, 8, r, "#8fa067"));
+    for (const s of S.site.shapes.filter((q) => q.m === "trunk")) sprays.push(...(s.y1 < 4 ? tree(K, s.x, -s.z, 7 + r(), 3.6, r, "#86975c") : tree(K, s.x, -s.z, 11 + r() * 3, 8, r, "#8fa067")));
     // a border of broad leaves and low clumps along the walls, clear of the paths and doors
     const step = quick ? 2.5 : 1.9, spots = [];
     for (let x = x0 + 1.3; x < x1 - 1; x += step) spots.push([x, z0 + 1.25], [x, z1 - 1.25]);
@@ -181,8 +181,8 @@ export function garden(S, quick, HM) {
     spotsG.forEach(([x, z], i) => { const s = 0.8 + r() * 0.7; im.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, -z), q.setFromAxisAngle(up, r() * 6.28), new THREE.Vector3(s, s, s))); im.setColorAt(i, c.set("#6d7f45").offsetHSL((r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.12)); });
     im.receiveShadow = true; im.name = "blades"; g.add(im);
     // over the back wall and on the empty plot next door: a neighbour's coconut palm, a neem
-    palm(K, x1 + 6, -(z1 + 9), 23 + r() * 3, r);
-    sprays.push(...tree(K, x0 - 20, -(z1 - 7), 17, 13, r, "#7d8f58"));
+    palm(K2, x1 + 6, -(z1 + 9), 23 + r() * 3, r);
+    outer.push(...tree(K2, x0 - 20, -(z1 - 7), 17, 13, r, "#7d8f58"));
   }
   // nothing hangs across the way in
   const gate = S.site.boxes.find((b) => b[6] === "paver" && b[5] <= 0.01 && b[5] > -0.5 && b[3] - b[0] < 12);
@@ -197,7 +197,7 @@ export function garden(S, quick, HM) {
   // the ones near enough to look at are grown like our own; the rest are pictures
   const near = town.trees.filter(([x, z]) => z > 14 && Math.hypot(x - cx, -z - cz) < 125 && (x < plot[0] - 6 || x > plot[2] + 2 || z > plot[3] + 3)).sort((a, b) => Math.hypot(a[0] - cx, -a[1] - cz) - Math.hypot(b[0] - cx, -b[1] - cz)).slice(0, quick ? 5 : 8);
   const belt = town.trees.filter((t) => !near.includes(t)).map(([x, z, k]) => [x, -z, 21 * k, r() * 6.28]);
-  near.forEach(([x, z, k], i) => sprays.push(...tree(K, x, -z, 15 * k + 2, 10 * k + 2, r, ["#84955c", "#73854f", "#8c9a62"][i % 3])));
+  near.forEach(([x, z, k], i) => outer.push(...tree(K2, x, -z, 15 * k + 2, 10 * k + 2, r, ["#84955c", "#73854f", "#8c9a62"][i % 3])));
   // and where the houses end, the tree line on the horizon
   const n = quick ? 150 : 240; for (let i = 0; i < n; i++) { const a = i * 2.39996, d = town.edge + 40 + r() * 260; belt.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d, 24 + r() * 14, a]); }
   for (const flip of [0, 1]) {
@@ -207,12 +207,13 @@ export function garden(S, quick, HM) {
     list.forEach(([x, z, s, a], i) => { q2.setFromEuler(e2.set(0, -a - Math.PI / 2 + (r() - 0.5) * 0.5, 0)); bm.setMatrixAt(i, m2.compose(new THREE.Vector3(x, -0.3, z), q2, new THREE.Vector3(s * (r() < 0.5 ? 1 : -1), s * (0.7 + 0.5 * r()), s))); bm.setColorAt(i, c2.setRGB(0.92 + 0.16 * r(), 0.95, 0.84).multiplyScalar(0.8 + 0.45 * r())); });
     bm.name = "belt"; bm.userData.far = true; g.add(bm);
   }
-  for (const { slot, geometry } of K.meshes(false)) { const mesh = new THREE.Mesh(geometry, slot === "leaf" ? M.leaf : M.bark); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = `garden-${slot}`; g.add(mesh); }
-  if (sprays.length) {
-    const im = new THREE.InstancedMesh(card(), M.crown, sprays.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    sprays.forEach(([x, y, z, s, c], i) => { q.setFromEuler(e.set((r() - 0.5) * 2.2, r() * 6.28, (r() - 0.5) * 1.4)); im.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * 1.5, s * 1.5, s * 1.5))); im.setColorAt(i, c); });
-    im.castShadow = im.receiveShadow = true; im.name = "crowns";
-    im.geometry.setAttribute("aOut", new THREE.InstancedBufferAttribute(new Float32Array(sprays.flatMap((q) => q[5])), 4)); g.add(im);
+  // what grows outside the plot goes with the street: from above, over the rooms, only the plot is shown
+  for (const [kit, far] of [[K, false], [K2, true]]) for (const { slot, geometry } of kit.meshes(false)) { const mesh = new THREE.Mesh(geometry, slot === "leaf" ? M.leaf : M.bark); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = `garden-${slot}`; mesh.userData.far = far; g.add(mesh); }
+  for (const [list, far] of [[sprays, false], [outer, true]]) if (list.length) {
+    const im = new THREE.InstancedMesh(card(), M.crown, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    list.forEach(([x, y, z, s, c], i) => { q.setFromEuler(e.set((r() - 0.5) * 2.2, r() * 6.28, (r() - 0.5) * 1.4)); im.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * 1.5, s * 1.5, s * 1.5))); im.setColorAt(i, c); });
+    im.castShadow = im.receiveShadow = true; im.name = "crowns"; im.userData.far = far;
+    im.geometry.setAttribute("aOut", new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((q) => q[5])), 4)); g.add(im);
   }
   return g;
 }

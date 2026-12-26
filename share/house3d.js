@@ -12,7 +12,7 @@
       var api = frame.contentWindow && frame.contentWindow.bricks3d;
       if (api && typeof api.load === "function") {
         api.load(scene, { title: frame.dataset.title || "" });
-        // keys (W A S D, 1–4, T for the tour) go to the house straight away on a computer
+        // keys (W A S D, 1–3, T for the tour) go to the house straight away on a computer
         try { frame.focus(); frame.contentWindow.focus(); } catch (_) { /* fine */ }
         return;
       }

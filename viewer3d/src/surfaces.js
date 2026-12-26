@@ -33,10 +33,10 @@ export const SURF = {
   wall: `void surf(vec2 p, out vec3 c, out float h, out float r){
     float wave = fbm(p * 4.0, vec2(4.0)), stip = fbm(p * 90.0, vec2(90.0));
     h = wave * 0.9 + stip * 0.16; c = base * (0.975 + 0.05 * wave); r = 0.86 + 0.1 * stip; }`,
-  // outside: sand-faced plaster, weathered a little
+  // outside: sand-faced plaster, freshly painted
   render: `void surf(vec2 p, out vec3 c, out float h, out float r){
-    float wave = fbm(p * 5.0, vec2(5.0)), grit = fbm(p * 120.0, vec2(120.0)), stain = fbm(p * vec2(9.0, 2.0) + 3.1, vec2(9.0, 2.0));
-    h = wave * 0.5 + grit * 0.5; c = base * (0.93 + 0.08 * wave + 0.04 * grit - 0.05 * smoothstep(0.55, 0.8, stain)); r = 0.93; }`,
+    float wave = fbm(p * 5.0, vec2(5.0)), grit = fbm(p * 120.0, vec2(120.0));
+    h = wave * 0.35 + grit * 0.5; c = base * (0.975 + 0.02 * wave + 0.02 * grit); r = 0.93; }`,
   // large polished stone: soft clouds and running veins, each slab cut from a different place, a 2 mm joint
   marble: `uniform vec3 opt; void surf(vec2 p, out vec3 c, out float h, out float r){
     float n = opt.x; vec2 g = p * n, id = floor(g), f = fract(g); vec2 o = floor(h2(mod(id, n) + 3.0) * 13.0);

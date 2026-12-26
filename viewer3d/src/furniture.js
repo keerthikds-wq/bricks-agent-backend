@@ -245,7 +245,7 @@ export function furnish(K, F, rooms) {
     if (!make) continue;
     const q = { ...p };
     if (p.k === "counter") { const n = counters.get(p.room) || 0; counters.set(p.room, n + 1); q.role = n ? "sink" : F.rooms[p.room].type === "kitchen" ? "hob" : "sink"; }
-    K.in(rooms(p.room)).at(p.x, F.base + 0.03, -p.z, p.r, !!p.m);
+    K.in(rooms(p.room)).at(p.x, p.y ?? F.base + 0.03, -p.z, p.r, !!p.m);
     make(K, q);
   }
 }
