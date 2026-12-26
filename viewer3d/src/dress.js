@@ -110,7 +110,7 @@ function spill(K, a, b, c, d, power = 1, colour = "#ffb56b") {
 }
 
 export function dress(K, S, F, rooms) {
-  F.leaves = []; F.fans = [];
+  F.leaves = []; F.fans = []; K.tag = "room";
   const base = F.base + 0.03, top = F.base + S.heights.wall - 0.03;
   const foot = (p) => { const x = p.r % 180 === 0; return [p.x - (x ? p.w : p.d) / 2, p.z - (x ? p.d : p.w) / 2, p.x + (x ? p.w : p.d) / 2, p.z + (x ? p.d : p.w) / 2]; };
   for (const q of F.openings || []) {

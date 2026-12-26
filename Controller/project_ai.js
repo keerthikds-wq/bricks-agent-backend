@@ -452,24 +452,65 @@ async function _uploadSvgAsPng(svg, folder) {
 
 const sane = (v) => (Number.isFinite(Number(v)) && Number(v) >= 10 && Number(v) <= 500 ? Number(v) : null);
 
+const typed = (v) => v != null && String(v).trim() !== "";
+const say = (status, message, code) => Object.assign(new Error(message), { status, code });
+
 /**
- * Plot frontage (width, along the road) and depth. From the request first,
- * then the last site plan of this project, then the project's area at about
- * 3:4, then 30 × 40.
+ * Plot frontage (width, along the road) and depth: this request's, else the last
+ * site plan's. There is no third choice. A plan on a plot nobody gave is a wrong
+ * plan that looks right, so without a size we ask for one.
  */
 async function plotOf(body, project) {
-    let width = sane(body.plot_width), depth = sane(body.plot_length);
+    const width = sane(body.plot_width), depth = sane(body.plot_length);
     if (width && depth) return { width, depth, from: "request" };
-    const last = await AiArtifact.findOne({ ...planHome(project), kind: "site_plan", is_delete: 0 })
-        .sort({ createdAt: -1 }).select("input").lean();
-    width = sane(last?.input?.plot_width); depth = sane(last?.input?.plot_length);
-    if (width && depth) return { width, depth, from: "site_plan" };
-    if (project.area_sqft >= 100) {
-        const w = Math.round(Math.sqrt(project.area_sqft * 0.75));
-        return { width: w, depth: Math.round(project.area_sqft / w), from: "area" };
-    }
-    return { width: 30, depth: 40, from: "default" };
+    if (typed(body.plot_width) || typed(body.plot_length)) throw say(400, "Give both plot sizes in feet: the width along the road and the depth, each from 10 to 500.", "PLOT_SIZE");
+    const last = await lastSite(project);
+    if (last) return { width: last.width, depth: last.depth, from: "site_plan" };
+    throw say(400, "Your plot size is needed first. Open Site plan, enter the plot length and width, then draw again.", "PLOT_NEEDED");
 }
+
+/** The plot as last drawn for this home: { id, width, depth, facing, setbacks }, setbacks only where the builder gave them. */
+async function lastSite(project) {
+    const a = await AiArtifact.findOne({ ...planHome(project), kind: "site_plan", is_delete: 0 })
+        .sort({ createdAt: -1 }).select("input result.setbacks_ft").lean();
+    const width = sane(a?.input?.plot_width), depth = sane(a?.input?.plot_length);
+    if (!width || !depth) return null;
+    const s = a.result?.setbacks_ft;
+    return { id: String(a._id), width, depth, facing: a.input.facing || "", setbacks: s && !s.assumed && s.front != null ? s : null };
+}
+
+// GET /api/projects/:pid/ai/plot
+// What the floor plan form starts from: the plot of the last site plan, or nothing. The
+// area saved on the site is only a hint (it says how big, never how wide).
+exports.plot = async (req, res) => {
+    try {
+        const s = await lastSite(req.project);
+        return ok(res, {
+            plot: s ? { width_ft: s.width, depth_ft: s.depth } : null,
+            facing: s ? s.facing : "",
+            setbacks: s && s.setbacks ? { front: s.setbacks.front, rear: s.setbacks.rear, side: s.setbacks.side, left: s.setbacks.left ?? s.setbacks.side, right: s.setbacks.right ?? s.setbacks.side } : null,
+            area_sqft: Number(req.project.area_sqft) || 0,
+            floors: Number(req.project.floors) || 1,
+        });
+    } catch (err) {
+        console.error("plot error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+/**
+ * The house on part of the buildable area: `area` sq ft on each floor. It keeps its
+ * full frontage and gives up depth, until it would be a corridor; then both.
+ */
+function smaller(fp, area) {
+    if (!(area > 0) || area >= fp.width * fp.depth) return fp;
+    let w = fp.width, d = area / w;
+    if (d < w * 0.8) { w = Math.sqrt(area / 0.8); d = area / w; }
+    const half = (v) => Math.round(v * 2) / 2;
+    w = Math.max(10, Math.min(fp.width, half(w)));
+    return { ...fp, width: w, depth: Math.max(10, Math.min(fp.depth, half(area / w))) };
+}
+const LEAST = 250;   // sq ft on a floor: a room, a kitchen and a bath
 
 /** The setbacks to build within: this request's, else the last site plan's (when it was given them). */
 async function setbacksOf(body, project) {
@@ -481,20 +522,14 @@ async function setbacksOf(body, project) {
     return { ...body, front_setback: s.front, rear_setback: s.rear, side_setback: s.side, ...(s.left != null ? { left_setback: s.left } : {}), ...(s.right != null ? { right_setback: s.right } : {}) };
 }
 
-// POST /api/projects/:pid/ai/site-plan   (builder)
-exports.sitePlan = async (req, res) => {
-    try {
-        const userId  = callerId(req);
-        const project = req.project;
-        const { width, depth } = await plotOf(req.body, project);
-        const facing = String(req.body.facing || "North").slice(0, 20);
-
+/** Draw the site plan and keep it: { artifact, img, drawn, notes }. */
+async function makeSitePlan({ project, userId, width, depth, facing, body }) {
         const drawn = plans.sitePlanSvg({
             plotWidth: width, plotDepth: depth, facing,
             road: `${facing} side`,
             title: `Site plan · ${project.name}`,
             place: project.address || "",
-            setbacks: req.body,
+            setbacks: body,
         });
         const b = drawn.summary.buildable, sb = drawn.summary.setbacks_ft;
         const notes =
@@ -512,14 +547,23 @@ exports.sitePlan = async (req, res) => {
             image_url: img.url, image_public_id: img.public_id,
             is_preliminary: true,
         });
+        return { artifact, img, drawn, notes };
+}
 
+// POST /api/projects/:pid/ai/site-plan   (builder)
+exports.sitePlan = async (req, res) => {
+    try {
+        const { width, depth } = await plotOf(req.body, req.project);
+        const facing = String(req.body.facing || "North").slice(0, 20);
+        const { artifact, img, drawn, notes } = await makeSitePlan({ project: req.project, userId: callerId(req), width, depth, facing, body: req.body });
         return ok(res, {
             id: artifact?._id, image_url: img.url, svg: drawn.svg, notes,
             summary: drawn.summary, is_preliminary: true,
             context: { plot_length: depth, plot_width: width, facing },
         }, 201);
     } catch (err) {
-        console.error("sitePlan error:", err);
+        if (err.code === "PLOT_NEEDED") return fail(res, 400, "Enter the plot length and width in feet.");
+        if (!err.status) console.error("sitePlan error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
     }
 };
@@ -532,34 +576,51 @@ exports.sitePlan = async (req, res) => {
 // templates are authored from conventions rather than copied from anywhere.
 //
 // Body: prompt (required), facing, type (house | duplex | villa | villament |
-// rental | flat), floors (else the project's), area_sqft (flats), setbacks.
-exports.floorPlan = async (req, res) => {
-    try {
-        const userId  = callerId(req);
-        const project = req.project;
-        const brief = String(req.body.prompt || "").trim().slice(0, 600);
-        if (!brief) return fail(res, 400, "prompt is required (describe the layout you want)");
+// rental | flat), floors (else the project's), area_sqft (flats), plot_width and
+// plot_length (else the last site plan's; without either it asks), setbacks, and
+// built_up_sqft, the area wanted on each floor (else all that can be built).
+// A plot given here is also kept as the site plan, so every tool works on the same land.
+/**
+ * Draw a floor plan for a home (a site or a saved plan) and keep it. `ready` is a plan already
+ * worked out for this very plot (a model house); without it the planner makes one.
+ * Throws { status, message } for anything the person can put right.
+ */
+async function drawFloorPlan({ body, project, userId, ready = null }) {
+        const no = (status, message) => Object.assign(new Error(message), { status });
+        const brief = String(body.prompt || "").trim().slice(0, 600);
+        if (!brief) throw no(400, "prompt is required (describe the layout you want)");
 
-        const kind   = building.typeOf(req.body.type, brief);
-        const facing = String(req.body.facing || (await lastFacing(project)) || "North").slice(0, 20);
-        const floors = Math.max(1, Math.min(4, Number(req.body.floors) || Number(project.floors) || 1));
+        const kind   = building.typeOf(body.type, brief);
+        const facing = String(body.facing || (await lastFacing(project)) || "North").slice(0, 20);
+        const floors = Math.max(1, Math.min(4, Number(body.floors) || Number(project.floors) || 1));
 
         // a flat has no plot: its footprint comes from its carpet area
-        let plot, fp, sb;
+        let plot, fp, sb, buildable = 0, asked = 0, site = null;
         if (kind === "flat") {
-            const area = Math.max(300, Math.min(5000, Number(req.body.area_sqft) || 1200));
+            const area = Math.max(300, Math.min(5000, Number(body.area_sqft) || 1200));
             const w = Math.round(Math.sqrt(area * 0.85));
             fp = { width: w, depth: Math.round(area / w) };
             plot = { width: fp.width, depth: fp.depth, from: "area" };
             sb = { front: 0, rear: 0, side: 0 };
         } else {
-            plot = await plotOf(req.body, project);
+            plot = await plotOf(body, project);
             // the setbacks of this request, else the ones in the project's site plan, else typical ones (said below)
-            sb = plans.setbacksFor(await setbacksOf(req.body, project), plot);
+            // a plot given here comes with its own open space (left blank means typical), not the old site plan's
+            const land = plot.from === "request" ? body : await setbacksOf(body, project);
+            sb = plans.setbacksFor(land, plot);
+            if (plot.width - sb.left - sb.right < 10 || plot.depth - sb.front - sb.rear < 10) {
+                throw no(400, `After the open space around the house, too little of the ${plot.width}' × ${plot.depth}' plot is left to build on. Check the plot size and the setbacks.`);
+            }
             fp = plans.footprint(plot.width, plot.depth, sb);
+            buildable = Math.round(fp.width * fp.depth);
+            asked = typed(body.built_up_sqft) ? Math.round(Number(body.built_up_sqft)) : 0;
+            if (Number.isNaN(asked) || (asked && asked < LEAST)) throw no(400, `Built-up area on a floor should be ${LEAST} sq ft or more.`);
+            if (asked > buildable) throw no(400, `This plot allows about ${buildable.toLocaleString("en-IN")} sq ft on each floor after the open space. Lower the built-up area or change the setbacks.`);
+            fp = smaller(fp, asked);
+            if (plot.from === "request") site = { land, last: await lastSite(project) };
         }
 
-        let planned = await planInWorker({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth, setbacks: kind === "flat" ? null : sb, plotWidth: plot.width });
+        let planned = ready || await planInWorker({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth, setbacks: kind === "flat" ? null : sb, plotWidth: plot.width });
         if (!planned) {
             // nothing in the rules fits this footprint: the single-floor planner always answers
             const one = plans.layoutFromBrief({ brief, floors: 1, facing, fpWidth: fp.width, fpDepth: fp.depth });
@@ -592,14 +653,14 @@ exports.floorPlan = async (req, res) => {
 
         const plotLine = kind === "flat" ? `Flat of about ${fp.width * fp.depth} sq ft.`
             : plot.from === "site_plan" ? `Plot size and facing taken from your site plan (${plot.width}' × ${plot.depth}').`
-            : plot.from === "area" ? "Plot size estimated from the project area — make a site plan with the exact sizes for a truer layout."
-            : plot.from === "default" ? "No plot size yet, so this is drawn on a 30' × 40' plot — make a site plan with your sizes first."
-            : "";
+            : `Drawn on your ${plot.width}' × ${plot.depth}' plot.`;
+        const builtLine = kind === "flat" || !asked ? ""
+            : `You asked for about ${asked.toLocaleString("en-IN")} sq ft on each floor; the plot allows ${buildable.toLocaleString("en-IN")}.`;
         const ft = plans.ftIn;
         const setbackLine = kind === "flat" || !sb.assumed ? ""
             : sb.oneSide ? `Open space assumed: ${ft(sb.front)} in front, ${ft(sb.rear)} at the back, ${ft(sb.left + sb.right)} on the ${sb.left ? "left" : "right"}; the ${sb.left ? "right" : "left"} wall stands on the boundary, so it has no windows. Towns differ — put your setbacks in the site plan and draw again.`
                 : `Open space assumed: ${ft(sb.front)} in front, ${ft(sb.rear)} at the back, ${ft(sb.left)} on each side. Towns differ — put your setbacks in the site plan and draw again.`;
-        const notes = [...planned.notes, plotLine, setbackLine, ...checkLines].filter(Boolean).join("\n");
+        const notes = [...planned.notes, plotLine, builtLine, setbackLine, ...checkLines].filter(Boolean).join("\n");
 
         // each floor as a finished sheet (Utils/planRender): real walls, furniture, dimension chains, schedule, title block
         const builderName = await User.findById(project.builder_id).select("name").lean().then((u) => (u && u.name) || "").catch(() => "");
@@ -613,6 +674,12 @@ exports.floorPlan = async (req, res) => {
             } catch (e) { console.error("plan sheet (kept the plain drawing):", e.message); }
         }
         const first = drawnFloors[0];
+        // the plot given with this plan becomes the home's site plan, unless it is the one already there
+        if (site) {
+            const s = site.last, was = s && s.setbacks, k = ["front", "rear", "left", "right"];
+            const same = s && s.width === plot.width && s.depth === plot.depth && s.facing === facing && (sb.assumed ? !was : !!was && k.every((q) => (was[q] ?? was.side) === (sb[q] ?? sb.side)));
+            if (!same) await makeSitePlan({ project, userId, width: plot.width, depth: plot.depth, facing, body: site.land }).catch((e) => console.error("site plan with the floor plan (non-fatal):", e.message));
+        }
         const img = await _uploadSvgAsPng(first.svg, `bricksagent/projects/${project._id}/floor-plans`);
         const result = {
             type: planned.type, type_label: planned.label,
@@ -624,7 +691,7 @@ exports.floorPlan = async (req, res) => {
         };
         const artifact = await saveArtifact({
             ...planHome(project), user_id: userId, kind: "floor_plan",
-            input: { prompt: brief, type: kind, floors, plot_width: plot.width, plot_length: plot.depth, facing },
+            input: { prompt: brief, type: kind, floors, plot_width: plot.width, plot_length: plot.depth, facing, ...(asked ? { built_up_sqft: asked } : {}) },
             text: notes, result,
             image_url: img.url, image_public_id: img.public_id,
             is_preliminary: true,
@@ -638,7 +705,7 @@ exports.floorPlan = async (req, res) => {
             excludeUserId: userId,
         });
 
-        return ok(res, {
+        return {
             id: artifact?._id, image_url: img.url, notes, is_preliminary: true,
             type: planned.type, type_label: planned.label,
             svg: first.svg, rooms: first.rooms,
@@ -647,9 +714,15 @@ exports.floorPlan = async (req, res) => {
             // the first 3D views come with the plan; other angles via GET /ai/plan-3d
             view3d: plan3d.dollhouseSvg(first.geometry, { title: project.name, floorLabel: first.label }),
             building3d: kind === "flat" ? null : plan3d.buildingSvg(drawnFloors.map((f) => f.geometry), { title: project.name, plot: { width: plot.width, depth: plot.depth }, setbacks: sb }),
-        }, 201);
+        };
+}
+exports.drawFloorPlan = drawFloorPlan;
+
+exports.floorPlan = async (req, res) => {
+    try {
+        return ok(res, await drawFloorPlan({ body: req.body, project: req.project, userId: callerId(req) }), 201);
     } catch (err) {
-        console.error("floorPlan error:", err);
+        if (!err.status) console.error("floorPlan error:", err);
         return fail(res, err.status || 500, err.message || "Server error");
     }
 };
@@ -762,7 +835,7 @@ exports.planDollhouse = async (req, res) => {
         // in the project's chosen elevation (?style= previews another without saving it)
         const { sceneFor } = require("../Utils/elevation");
         const saved = req.project.elevation || {};
-        const choice = req.query.style ? { style: String(req.query.style) } : { style: saved.style, overrides: saved.overrides };
+        const choice = { ...(req.query.style ? { style: String(req.query.style) } : { style: saved.style, overrides: saved.overrides }), decor: req.project.decor };
         return ok(res, { scene: sceneFor(p.floors, p.opts, choice), viewer: "/viewer3d/", elevation: { ...saved, note: saved.note || "" } });
     } catch (err) {
         console.error("planDollhouse error:", err);
@@ -859,7 +932,7 @@ async function planBasis(req) {
     return { id: String(a._id), floors, built_up_sqft: Math.round(r.footprint.width_ft * r.footprint.depth_ft * floors), walls };
 }
 
-exports._planInternals = { plotOf, planBasis };
+exports._planInternals = { plotOf, planBasis, smaller };
 
 /* ─────────────────────────── the elevation (outside style) ─────────────────────────── */
 
@@ -896,6 +969,24 @@ exports.setElevation = async (req, res) => {
         return ok(res, { style: st.id, name: st.name, note, overrides: choice.overrides || null });
     } catch (err) {
         console.error("setElevation error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+/**
+ * PUT /api/projects/:pid/decor — the inside of the house as the builder changed it by hand in
+ * the 3D (Utils/decor): paint, floors, curtains, furniture. Sent whole each time; null puts the
+ * house back as it was designed.
+ */
+exports.setDecor = async (req, res) => {
+    try {
+        const D = require("../Utils/decor");
+        const sent = (req.body || {}).decor, decor = D.clean(sent);
+        if (sent && typeof sent !== "object") return fail(res, 400, "Nothing to save.");
+        await req.project.constructor.updateOne({ _id: req.project._id }, decor ? { $set: { decor } } : { $unset: { decor: 1 } });
+        return ok(res, { decor: decor || null });
+    } catch (err) {
+        console.error("setDecor error:", err);
         return fail(res, 500, "Server error");
     }
 };

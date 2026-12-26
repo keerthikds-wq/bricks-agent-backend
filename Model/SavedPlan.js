@@ -26,6 +26,8 @@ const savedPlanSchema = new Schema(
             source:    { type: String, enum: ["picker", "words", "photo", ""], default: "" },
             note:      { type: String, default: "" },
         },
+        // the inside, as the builder changed it by hand in the 3D (Utils/decor)
+        decor: { type: Object, default: undefined },
         // the sites it was used for, newest last
         used: { type: [{ _id: false, project_id: Schema.Types.ObjectId, name: String, at: Date }], default: [] },
         is_delete: { type: Number, enum: [0, 1], default: 0 },

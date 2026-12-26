@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
   <title>Bricks Agent · 3D</title>
-  <link rel="stylesheet" href="viewer3d.css?v=d085436daa" />
+  <link rel="stylesheet" href="viewer3d.css?v=5792b20021" />
 </head>
 <body data-mode="outside">
   <div id="stage"></div>
@@ -99,6 +99,27 @@
     </div>
   </div>
 
+  <!-- the Design tray: the front outside; paint, floors, cloth and furniture inside -->
+  <section id="diy" class="card diy" aria-label="Design" hidden>
+    <div class="diy-head">
+      <b id="diy-name"></b>
+      <div id="diy-scope" class="diy-scope"><button data-all="0">This room</button><button data-all="1">Whole house</button></div>
+      <button id="diy-undo" class="sheet-x" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+      <button id="diy-x" class="sheet-x" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="diy-tabs" class="diy-tabs" role="tablist"></div>
+    <div id="diy-row" class="diy-row"></div>
+  </section>
+  <div hidden>
+    <div id="diy-idea" class="diy-idea">
+      <form id="diy-describe" class="describe" autocomplete="off">
+        <input id="diy-words" maxlength="300" placeholder="Say it: grey, modern, wooden louvers" />
+        <button type="submit" aria-label="Make this front"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <button id="diy-photo" class="photo-btn"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Match a photo of a house you like</button>
+    </div>
+  </div>
+
   <!-- while a new front is being built -->
   <div id="restyle" class="restyle card" role="status" hidden>
     <div class="bond" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -115,6 +136,6 @@
     <div id="stick" class="stick" aria-label="Walk"><div class="knob"></div></div>
   </div>
 
-  <script src="viewer3d.js?v=11f60a3f4c"></script>
+  <script src="viewer3d.js?v=acc6a9f840"></script>
 </body>
 </html>

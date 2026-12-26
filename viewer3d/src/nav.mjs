@@ -250,10 +250,49 @@ export function aim(F, x, y, z, dx, dy, dz, reach = 70) {
  * A phone that is held to 30 frames a second (battery saver) gains nothing from drawing
  * less, so when stepping down doesn't help it goes back.
  */
+/**
+ * An even beat. A screen refreshes 60, 90 or 120 times a second; a house drawn at whatever
+ * the phone can manage in between lands on uneven refreshes, and the eye reads that as a jerk
+ * even when the average is high. So the house is drawn on every refresh, every second or every
+ * third one, whichever this phone can hold, and the walk moves on by exactly that much.
+ */
+export class Beat {
+  constructor() { this.hz = 60; this.div = 1; this.at = 0; this.was = 0; this.gaps = []; this.err = 0; this.known = false; }
+  get rate() { return this.hz / this.div; }
+  /** Every refresh, with its time in ms: true when a frame is due. */
+  due(ms) {
+    if (this.was) { const g = ms - this.was; if (g > 2 && g < 60) this.gaps.push(g); }
+    this.was = ms;
+    if (this.gaps.length >= 48) {
+      // the quick refreshes say what the screen does; the slow ones say what the phone did
+      const g = this.gaps.sort((a, b) => a - b)[12], near = [60, 72, 90, 120, 144, 165].reduce((a, b) => (Math.abs(1000 / b - g) < Math.abs(1000 / a - g) ? b : a));
+      this.gaps = [];
+      if (near !== this.hz || !this.known) { const r = this.known ? this.rate : 60; this.hz = near; this.known = true; this.div = Math.max(1, Math.round(near / Math.min(near, Math.max(30, r)))); }
+    }
+    if (ms - this.at < (this.div - 0.5) * (1000 / this.hz)) return false;
+    this.at = ms;
+    return true;
+  }
+  /** The time to walk on by: whole beats, with what is left over let in a little at a time. */
+  even(dt) {
+    const b = 1 / this.rate;
+    if (dt > 0.2) { this.err = 0; return dt; }
+    const n = Math.max(1, Math.round(dt / b)), left = Math.max(-0.08 * b, Math.min(0.08 * b, this.err + dt - n * b));
+    this.err = Math.max(-b, Math.min(b, this.err + dt - n * b - left));
+    return n * b + left;
+  }
+  /** This phone can't hold the beat even drawing less: a slower, steady one. Never under 30. */
+  ease() { if (this.hz / (this.div + 1) < 29) return false; this.div++; this.err = 0; return true; }
+}
+
 export class Pace {
   constructor(levels, start = 0) { this.levels = levels; this.level = start; this.t = 0; this.n = 0; this.good = 0; this.ban = {}; this.clock = 0; this.trail = []; this.capped = false; this.skip = 0; }
-  /** Feed one frame's length in seconds. Returns the level, or null while it hasn't changed. */
-  frame(dt) {
+  /**
+   * Feed one frame's length in seconds, the beat it should keep, and whether the view is moving.
+   * Returns the level, or null while it hasn't changed. Never sharpens mid-step: that is a hitch.
+   */
+  frame(dt, rate = 60, moving = false) {
+    dt *= rate / 60;
     this.clock += dt;
     if (dt > 0.25) { this.t = this.n = 0; return null; }              // a pause, not a slow frame
     if (this.skip > 0) { this.skip--; return null; }                  // the frames just after a change don't count
@@ -265,9 +304,10 @@ export class Pace {
     if (fps < 46 && !this.capped) {
       this.good = 0;
       const back = this.trail[this.trail.length - 2];
-      if (back && fps < back.fps * 1.12 && fps > 24) { this.capped = true; this.level = back.level; this.trail = []; } else if (was < this.levels - 1) { this.trail.push({ level: was, fps }); this.ban[was] = this.clock + 45; this.level = Math.min(this.levels - 1, was + (fps < 24 ? 2 : 1)); }
+      if (back && fps < back.fps * 1.12 && fps > 24) { this.capped = true; this.level = back.level; this.trail = []; } else if (was < this.levels - 1) { this.trail.push({ level: was, fps }); this.ban[was] = this.clock + 45; this.level = Math.min(this.levels - 1, was + (fps < 24 ? 2 : 1)); } else this.slow = (this.slow || 0) + 1;
     } else if (fps < 24 && was < this.levels - 1) { this.good = 0; this.capped = false; this.level++; }
-    else if (fps > 56) { this.trail = []; if (++this.good >= 7 && was > 0 && !(this.ban[was - 1] > this.clock)) { this.level--; this.good = 0; } }
+    else if (fps < 46) this.slow = (this.slow || 0) + 1;
+    else if (fps > 56) { this.trail = []; this.slow = 0; if (++this.good >= 7 && !moving && was > 0 && !(this.ban[was - 1] > this.clock)) { this.level--; this.good = 0; } }
     if (this.level === was) return null;
     this.skip = 3;
     return this.level;

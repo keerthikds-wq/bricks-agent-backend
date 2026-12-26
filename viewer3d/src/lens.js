@@ -120,10 +120,8 @@ export class Lens {
   }
   _go(mat, to) { tri.material = mat; this.r.setRenderTarget(to); this.r.render(flat, eyeCam); }
   render(scene, camera, { exposure = 1, shade = 0.7, glow = 0.05, vig = 0.16 } = {}) {
-    const R = this.r, P = this.p, m = this.main, redraw = R.shadowMap.needsUpdate;
+    const R = this.r, P = this.p, m = this.main;
     R.setRenderTarget(m); R.render(scene, camera);
-    // the passes are pictures, not the house: no shadows
-    R.shadowMap.needsUpdate = false;
     const u = P.shade.uniforms, dep = m.depthTexture, aoOn = this.shade && shade > 0, glowOn = this.glow && glow > 0;
     u.clip.value.set(camera.near, camera.far);
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom; u.tanHalf.value.set(t * camera.aspect, t);
@@ -143,7 +141,6 @@ export class Lens {
     f.exposure.value = exposure; f.shade.value = aoOn ? shade : 0; f.glow.value = glowOn ? glow : 0; f.vig.value = vig;
     f.sharp.value = 0.35 + 0.9 * Math.max(0, 1 - this.scale); f.seed.value = (f.seed.value + 5.588238) % 64;
     this._go(P.print, null);
-    R.shadowMap.needsUpdate = redraw;
   }
   dispose() { for (const t of [this.main, ...this.ao, ...this.down, ...this.up]) t.dispose(); for (const m of Object.values(this.p)) m.dispose(); }
 }

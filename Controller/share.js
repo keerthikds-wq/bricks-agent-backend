@@ -334,7 +334,7 @@ exports.scene = async (req, res) => {
         if (!floors.length) return res.status(404).json({ success: false });
         const { sceneFor } = require("../Utils/elevation");
         const opts = { name: p.name, kind: r.type, plot: r.plot ? { width: r.plot.width_ft, depth: r.plot.depth_ft } : null, setbacks: r.setbacks_ft || null };
-        const scene = sceneFor(floors, opts, { style: p.elevation?.style, overrides: p.elevation?.overrides });
+        const scene = sceneFor(floors, opts, { style: p.elevation?.style, overrides: p.elevation?.overrides, decor: p.decor });
         res.set("Cache-Control", "private, max-age=60");
         return res.json(scene);
     } catch (err) {

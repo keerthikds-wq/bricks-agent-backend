@@ -18,6 +18,48 @@ const fail = (res, status, message)    => res.status(status).json({ success: fal
 
 /* ────────────────────────────── Projects ────────────────────────────── */
 
+/** The owner's account, if their number has one, put on the site; they are told. */
+async function linkClient(project, phone, builderId) {
+    const existing = await User.findOne({ phone, is_delete: 0 });
+    // An unverified number (beta password sign-up) proves nothing about
+    // who holds it, so it does not earn a project. That client joins
+    // through the invite link instead.
+    if (!existing || existing.phone_verified === false || String(existing._id) === String(builderId)) return;
+    project.client_id = existing._id;
+    await Project.updateOne({ _id: project._id }, { $set: { client_id: existing._id } });
+    await ProjectMember.updateOne(
+        { project_id: project._id, user_id: existing._id, role: "client" },
+        { $set: { ...ProjectMember.defaultCapabilities("client"), status: "active", invited_by: builderId, accepted_at: new Date() } },
+        { upsert: true }
+    );
+    await notifyUsers([existing._id], {
+        projectId: project._id,
+        title: "You've been added to a project",
+        body: `${project.name} — you can now follow progress live.`,
+        kind: "invite",
+        route: `/project/${project._id}`,
+    });
+}
+
+const ten = (v) => String(v || "").replace(/\D/g, "").slice(-10);
+/**
+ * The owner's number was changed. Whoever was on the site by the old number is taken
+ * off it (a wrong number must not keep seeing someone's house and its money); whoever
+ * has the new one is put on. An owner who joined by an invite link stays.
+ */
+async function clientPhoneChanged(before, updated, builderId) {
+    const was = ten(before.client_phone), now = ten(updated.client_phone);
+    if (was === now) return;
+    if (before.client_id) {
+        const u = await User.findById(before.client_id).select("phone").lean();
+        if (!u || (ten(u.phone) === was && was)) {
+            await Project.updateOne({ _id: before._id }, { $set: { client_id: null } });
+            await ProjectMember.updateMany({ project_id: before._id, user_id: before.client_id, role: "client" }, { $set: { status: "removed", removed_at: new Date() } });
+        } else return;
+    }
+    if (now) await linkClient(updated, updated.client_phone, builderId);
+}
+
 // POST /api/projects   (builder only, plan-gated)
 exports.createProject = async (req, res) => {
     try {
@@ -55,35 +97,7 @@ exports.createProject = async (req, res) => {
 
         // If the owner already has an account, link them immediately so the
         // project shows up on their home screen without an invite round-trip.
-        if (client_phone) {
-            const existing = await User.findOne({ phone: client_phone, is_delete: 0 });
-            // An unverified number (beta password sign-up) proves nothing about
-            // who holds it, so it does not earn a project. That client joins
-            // through the invite link instead.
-            if (existing && existing.phone_verified !== false) {
-                project.client_id = existing._id;
-                await project.save();
-                await ProjectMember.updateOne(
-                    { project_id: project._id, user_id: existing._id, role: "client" },
-                    {
-                        $set: {
-                            ...ProjectMember.defaultCapabilities("client"),
-                            status: "active",
-                            invited_by: builderId,
-                            accepted_at: new Date(),
-                        },
-                    },
-                    { upsert: true }
-                );
-                await notifyUsers([existing._id], {
-                    projectId: project._id,
-                    title: "You've been added to a project",
-                    body: `${name} — you can now follow progress live.`,
-                    kind: "invite",
-                    route: `/project/${project._id}`,
-                });
-            }
-        }
+        if (client_phone) await linkClient(project, client_phone, builderId);
 
         // its stages, made from its floors and dates (Utils/stagePlan)
         const staged = await require("../Utils/stageStore").ensureStages(project).catch(() => null);
@@ -224,6 +238,10 @@ exports.updateProject = async (req, res) => {
             { $set: updates },
             { new: true, runValidators: true }
         );
+        if (updates.client_phone !== undefined) {
+            await clientPhoneChanged(req.project, updated, callerId(req)).catch((e) => console.error("owner link (non-fatal):", e.message));
+            updated = await Project.findById(req.project._id);
+        }
 
         // more or fewer floors, or another kind of build, before any stage has started:
         // the stage list is made again for the new building; dates moved: the plan follows
@@ -239,17 +257,6 @@ exports.updateProject = async (req, res) => {
         return ok(res, updated);
     } catch (err) {
         console.error("updateProject error:", err);
-        return fail(res, 500, "Server error");
-    }
-};
-
-// DELETE /api/projects/:pid   (builder only) — soft delete, frees a plan slot
-exports.deleteProject = async (req, res) => {
-    try {
-        await Project.updateOne({ _id: req.project._id }, { $set: { is_delete: 1, status: "archived" } });
-        return ok(res, { deleted: true });
-    } catch (err) {
-        console.error("deleteProject error:", err);
         return fail(res, 500, "Server error");
     }
 };
@@ -370,17 +377,35 @@ exports.updateMember = async (req, res) => {
     try {
         const allowed = ["can_log_progress", "can_view_finance", "can_approve", "staff_type", "trade"];
         const updates = {};
+        // another role brings what that role can usually do; anything said outright wins
+        if (["site_engineer", "supervisor", "mason", "contractor"].includes(req.body.staff_type)) Object.assign(updates, ProjectMember.defaultCapabilities("field_staff", req.body.staff_type));
         for (const k of allowed) if (req.body[k] !== undefined) updates[k] = req.body[k];
 
         const m = await ProjectMember.findOneAndUpdate(
             { _id: req.params.memberId, project_id: req.project._id },
             { $set: updates },
-            { new: true }
+            { new: true, runValidators: true }
         );
         if (!m) return fail(res, 404, "Member not found");
         return ok(res, m);
     } catch (err) {
         console.error("updateMember error:", err);
+        return fail(res, 500, "Server error");
+    }
+};
+
+// POST /api/projects/:pid/members/:memberId/restore   (builder only) — Undo
+exports.restoreMember = async (req, res) => {
+    try {
+        const m = mongoose.isValidObjectId(req.params.memberId) && await ProjectMember.findOne({ _id: req.params.memberId, project_id: req.project._id, status: "removed" });
+        if (!m) return fail(res, 404, "Nothing to bring back");
+        m.status = m.accepted_at ? "active" : "invited";
+        m.removed_at = undefined;
+        await m.save();
+        if (m.role === "client" && !req.project.client_id) await Project.updateOne({ _id: req.project._id }, { $set: { client_id: m.user_id } });
+        return ok(res, m);
+    } catch (err) {
+        console.error("restoreMember error:", err);
         return fail(res, 500, "Server error");
     }
 };
@@ -510,6 +535,8 @@ exports.acceptInvite = async (req, res) => {
 
 /* ───────────────────────────── Dashboard ────────────────────────────── */
 
+const ORDER = ["active", "on_hold", "planning", "completed", "archived"];
+
 // GET /api/projects/dashboard   — role-aware home screen payload
 exports.dashboard = async (req, res) => {
     try {
@@ -517,7 +544,7 @@ exports.dashboard = async (req, res) => {
         const role   = req.user?.role || "client";
         const filter = await visibleProjectFilter(userId, req.user);
 
-        const projects = await stagedAll(await Project.find(filter).sort({ createdAt: -1 }).limit(50).lean());
+        const projects = await stagedAll(await Project.find(filter).sort({ createdAt: -1 }).limit(100).lean());
         const ids = projects.map((p) => p._id);
 
         const [recentUpdates, upcomingMilestones, pendingPayments, pendingApprovals] = await Promise.all([
@@ -585,7 +612,9 @@ exports.dashboard = async (req, res) => {
             recent_updates:  recentUpdates,
             upcoming_milestones: upcomingMilestones,
             pending_approvals:   pendingApprovals,
-            projects: projects.slice(0, 5).map(decorate),
+            // every site, the running ones first and the archived last (this was cut to five, so a
+            // builder with six sites never saw the sixth on the Projects tab)
+            projects: [...projects].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).map(decorate),
         };
 
         // Money is builder + client only.

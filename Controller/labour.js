@@ -61,7 +61,9 @@ function toPaise(v, what, problems) {
 async function ledgerOf(builderId, { workerIds = null, from = null, to = null } = {}) {
     const b = oid(builderId);
     const range = (field) => (from || to ? { [field]: { ...(from ? { $gte: from } : {}), ...(to ? { $lt: to } : {}) } } : {});
-    const wf = workerIds ? { worker_id: { $in: workerIds } } : {};
+    // a deleted site's days and payments are in nobody's balance (they come back with it)
+    const gone = await require("./project_life").deletedIds(b);
+    const wf = { ...(workerIds ? { worker_id: { $in: workerIds } } : {}), ...(gone.length ? { project_id: { $nin: gone } } : {}) };
     const [att, piece, paid] = await Promise.all([
         Attendance.aggregate([
             { $match: { builder_id: b, is_delete: 0, status: { $ne: "absent" }, ...wf, ...range("date") } },

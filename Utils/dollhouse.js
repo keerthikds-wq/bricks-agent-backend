@@ -32,6 +32,7 @@
 
 const { designStair } = require("./stairDesign");
 const { furnishRoom, boxesOf } = require("./furnish");
+const { itemsFor } = require("./decor");
 
 const FLOOR_H = 10, SLAB = 0.5, WALL_H = FLOOR_H - SLAB, T = 0.75, PLINTH = 2;
 const PARAPET = 3.5, RAIL = 3.5, STAIR_RAIL = 3;
@@ -324,7 +325,9 @@ function dollhouse(floors, opts = {}) {
             else if (!(i > 0 && r.type === "stairs")) F.floors.push(box(r.x, base, r.y, r.x + r.w, base + 0.03, r.y + r.d, `floor:${FLOOR_FINISH[r.type] || "tile"}`));
             // real pieces for the viewer to model, and the same pieces as solids (walk grid, light, plan)
             const porch = i === 0 && r === bays[0] && !flat;
-            const pieces = porch ? carInPorch(r, W, opts.setbacks?.front || 0) : furnishRoom(r, zones, [...F.openings, ...steps]);
+            const own = porch ? null : itemsFor(opts.decor, i, r), ours = porch ? carInPorch(r, W, opts.setbacks?.front || 0) : furnishRoom(r, zones, [...F.openings, ...steps]), pieces = own || ours;
+            // the planner's furniture, for a room furnished by hand to go back to
+            if (own) (F.asPlanned = F.asPlanned || {})[ri] = ours.map((p) => ({ ...p, room: ri }));
             F.items.push(...pieces.map((p) => ({ ...p, room: ri })));
             F.furniture.push(...boxesOf(pieces, porch ? PORCH_Y - 0.03 : base));
         });

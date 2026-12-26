@@ -217,7 +217,7 @@ function solve(m, id) {
   const t0 = Date.now();
   const step = () => {
     if (id !== job) return;
-    const until = Date.now() + 60;
+    const until = Date.now() + (rest ? 25 : 60);
     while (Date.now() < until) {
       if (stage === 0) { for (let n = 0; n < 400 && cursor < N; n++, cursor++) if (ok[cursor]) direct(cursor); if (cursor >= N) { stage = 1; cursor = 0; } continue; }
       if (!cursor) {
@@ -251,9 +251,11 @@ function solve(m, id) {
         stage++;
       }
     }
-    setTimeout(step, 0);
+    setTimeout(step, rest);
   };
   step();
 }
 
-self.onmessage = (e) => { job = e.data.id; if (e.data.boxes) solve(e.data, job); };
+// told to rest while someone walks: the walk comes first, the light lands a little later
+let rest = 0;
+self.onmessage = (e) => { if (e.data.rest != null) rest = e.data.rest; if (e.data.id == null) return; job = e.data.id; if (e.data.boxes) solve(e.data, job); };

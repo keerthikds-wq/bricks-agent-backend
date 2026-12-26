@@ -29,6 +29,8 @@ const builderOnly = (req, res, next) =>
 router.get("/", Auth, builderOnly, attendance.listWorkers);
 router.post("/", Auth, builderOnly, attendance.addWorker);
 router.patch("/:id", Auth, builderOnly, attendance.updateWorker);
-router.delete("/:id", Auth, builderOnly, attendance.removeWorker);
+const people = require("../Controller/people_edits");
+router.delete("/:id", Auth, builderOnly, people.removeWorker);
+router.post("/:id/restore", Auth, builderOnly, people.restoreWorker);
 
 module.exports = router;

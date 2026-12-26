@@ -179,6 +179,9 @@ const ENUM = {
     cladWhere: ["ground", "strip-left", "strip-right", "all"],
     finMaterial: ["wood", "acp", "accent"],
     frameMaterial: ["accent", "acp", "wood"],
+    rail: ["glass", "ms", "slats", "jaali", "balustrade", "solid"],
+    frontWall: ["stone", "brick", "concrete", "wood", "laterite", "accent"],
+    screen: ["wood", "acp", "accent", "jaali"],
 };
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -200,6 +203,14 @@ function resolve(input = {}) {
     if (o.fins === null || o.fins === false) delete s.fins; else if (o.fins && ENUM.finMaterial.includes(o.fins.material)) s.fins = { material: o.fins.material };
     if (o.jaali === null || o.jaali === false) delete s.jaali; else if (o.jaali) s.jaali = { zone: "upper" };
     if (Array.isArray(o.clad)) s.clad = o.clad.filter((c) => c && ENUM.cladMaterial.includes(c.material) && ENUM.cladWhere.includes(c.where)).slice(0, 3);
+    // railings: every balcony, and the road side of the terrace where the style has one there
+    if (ENUM.rail.includes(o.rail)) { s.rail = o.rail; if (/^front-/.test(s.parapet) && !o.parapet) s.parapet = o.rail === "solid" ? "plain" : `front-${o.rail}`; }
+    // the wall by the door and the screens belong to the composed (modern) fronts
+    if (s.front) {
+        if (ENUM.frontWall.includes(o.frontWall)) s.front.wall = o.frontWall; else if (o.frontWall === null) delete s.front.wall;
+        if (ENUM.screen.includes(o.screen)) s.front.screen = o.screen; else if (o.screen === null) delete s.front.screen;
+        if (o.bay === null) delete s.front.bay;
+    }
     if (Number.isFinite(o.pitch)) s.pitch = Math.max(15, Math.min(40, o.pitch));
     // a sloped roof has no parapet; a flat one needs one
     if (s.roof !== "flat") s.parapet = "none";
@@ -470,6 +481,14 @@ function roofPart(scene, st) {
         const barge = (xa, xb) => ({ t: "tri", m: "fascia", p: [P(xa, e - 0.05, z0 - 0.05), P(xb, yr - 0.05, z0 - 0.05), P(xb, yr + 0.35, z0 - 0.05), P(xa, e - 0.05, z0 - 0.05), P(xb, yr + 0.35, z0 - 0.05), P(xa, e + 0.35, z0 - 0.05)] });
         R.shapes.push(barge(x0, xm), barge(x1, xm));
         R.boxes.push(box(xm - 0.25, yr - 0.1, z0, xm + 0.25, yr + 0.3, z1, "roofRidge"));
+        // the attic breathes through a timber louvre in the gable, over a timber band at its foot
+        const rise = ((X1 - X0) / 2) * tan, lh = Math.min(3.4, rise * 0.4), lw = Math.min(7, (X1 - X0) * 0.24), y0 = top + 1.1;
+        R.boxes.push(box(X0 - 0.05, top - 0.1, Z0 - 0.16, X1 + 0.05, top + 0.4, Z0, "fascia"));
+        if (lh > 1.6) {
+            R.boxes.push(box(xm - lw / 2 - 0.3, y0 - 0.3, Z0 - 0.14, xm + lw / 2 + 0.3, y0 + lh + 0.3, Z0, "fascia"));
+            const n = Math.round(lh / 0.42); for (let i = 0; i < n; i++) R.boxes.push(box(xm - lw / 2, y0 + (lh * i) / n + 0.05, Z0 - 0.3, xm + lw / 2, y0 + (lh * (i + 1)) / n - 0.09, Z0 - 0.14, "wood"));
+            for (const x of [xm - lw / 6, xm + lw / 6]) R.boxes.push(box(x - 0.1, y0, Z0 - 0.34, x + 0.1, y0 + lh, Z0 - 0.14, "fascia"));
+        }
         return;
     }
     // hip (and Kerala): four slopes meeting at a ridge along the longer side
@@ -539,8 +558,7 @@ function porticoPart(scene, st, opts) {
         return;
     }
     // the porch floor, up from the ground, and steps down to the drive
-    F0.walls.front.push(f.box(p0, p1, 0.02, base, 0, depth, "plinth"));
-    steps(F0, f, (a0 + a1) / 2, depth, base);
+    porchFloor(F0, f, p0, p1, (a0 + a1) / 2, depth, base, setback);
     const col = st.portico === "colonial" ? "column" : "wood";
     for (const a of [p0 + 0.5, p1 - 0.5]) {
         const c = f.pt(a, 0, depth - 0.6);
@@ -566,6 +584,19 @@ function porticoPart(scene, st, opts) {
     }
 }
 
+/**
+ * A porch or verandah floor and the way up to it. Where the front yard is too short for steps in
+ * front of it, they are cut into the floor, so nobody steps down onto the road.
+ */
+function porchFloor(F0, f, a, b, c, depth, base, setback) {
+    if (depth + 3 <= setback - 0.9) { F0.walls.front.push(f.box(a, b, 0.02, base, 0, depth, "plinth")); return steps(F0, f, c, depth, base); }
+    const out = Math.min(depth + 0.6, setback - 0.9), run = 0.8, s0 = Math.max(a, c - 2.1), s1 = Math.min(b, c + 2.1), land = Math.max(1.2, out - run * 3);
+    if (s0 - a > 0.05) F0.walls.front.push(f.box(a, s0, 0.02, base, 0, depth, "plinth"));
+    if (b - s1 > 0.05) F0.walls.front.push(f.box(s1, b, 0.02, base, 0, depth, "plinth"));
+    F0.walls.front.push(f.box(s0, s1, 0.02, base, 0, land, "plinth"));
+    for (let k = 1; k <= 3; k++) F0.walls.front.push(f.box(s0, s1, 0.02, base * (1 - k / 4), land + (k - 1) * run, land + k * run, "plinth"));
+}
+
 /** Three steps from the drive up to a porch or verandah floor at `base`, centred on `c`. */
 function steps(F0, f, c, depth, base) {
     for (let k = 1; k <= 3; k++) F0.walls.front.push(f.box(c - 2 - k * 0.25, c + 2 + k * 0.25, 0.02, base * (1 - k / 4), depth + (k - 1), depth + k, "plinth"));
@@ -589,16 +620,13 @@ function verandahPart(scene, st, opts) {
     const [V0, V1] = clearOfCars(F0, W), VW = V1 - V0, n = Math.max(2, Math.round(VW / 7) + 1), step = VW / (n - 1);
     const yTop = base + (st.verandah === "chettinad" ? 9.2 : 8.4);
     // the verandah floor (the thinnai raised to sit on)
-    F0.walls.front.push(f.box(V0, V1, 0.02, base, 0, depth, "plinth"));
+    const way = F0.walls.front.find((b) => b[6] === "teak");
+    porchFloor(F0, f, V0, V1, way ? (way[0] + way[3]) / 2 : (V0 + V1) / 2, depth, base, setback);
     if (st.verandah === "thinnai") {
         // the thinnai: raised seats either side of the entrance, the way into the house kept low
         const door = F0.walls.front.find((b) => b[6] === "teak");
         const dc = door ? (door[0] + door[3]) / 2 : (V0 + V1) / 2;
         F0.walls.front.push(f.box(V0, dc - 2.2, base, base + 1.4, 0, depth - 0.6, "trim"), f.box(dc + 2.2, V1, base, base + 1.4, 0, depth - 0.6, "trim"));
-    }
-    {
-        const door = F0.walls.front.find((b) => b[6] === "teak");
-        steps(F0, f, door ? (door[0] + door[3]) / 2 : (V0 + V1) / 2, depth, base);
     }
     for (let i = 0; i < n; i++) {
         const a = Math.min(V1 - 0.4, Math.max(V0 + 0.4, V0 + i * step));
@@ -647,17 +675,23 @@ function applyElevation(scene, style, opts = {}) {
     verandahPart(scene, st, opts);
     parapetPart(scene, st);
     roofPart(scene, st);
-    scene.elevation = { id: st.id, name: st.name, region: st.region, blurb: st.blurb, palette: st.palette, roof: st.roof, overrides: st.overrides, styles: catalogue() };
+    scene.elevation = { id: st.id, name: st.name, region: st.region, blurb: st.blurb, palette: st.palette, roof: st.roof, overrides: st.overrides, styles: catalogue(),
+        // how each part stands now, for the pickers
+        now: { roof: st.roof, windows: st.windows, rail: st.rail || "glass", frontWall: st.front ? st.front.wall || "" : null, screen: st.front ? st.front.screen || "" : null, bay: st.front ? !!st.front.bay : null } };
     return scene;
 }
 
 /** The dollhouse for a plan, in its style — the one call the controller makes. */
 function sceneFor(floors, opts = {}, choice = {}) {
     const { dollhouse } = require("./dollhouse");
-    const st = resolve(choice);
+    const D = require("./decor");
+    const st = resolve(choice), decor = D.clean(choice.decor);
     // floor-length glass belongs to the modern fronts; the traditional ones keep a sill you can lean on
     const old = (g) => (st.front ? g : { ...g, windows: g.windows.map((w) => (w.stair || w.inner ? w : { ...w, sill: Math.max(w.sill, 2.5), head: Math.min(w.head, 7.5) })) });
-    const scene = dollhouse(floors.map((f) => ({ ...f, geometry: old(withWindows(f.geometry)) })), { ...opts, terrace: st.roof === "flat", rail: st.rail || "glass", parapet: st.parapet, steps: !(st.verandah || (st.portico && st.portico !== "modern")) });
+    const scene = dollhouse(floors.map((f) => ({ ...f, geometry: old(withWindows(f.geometry)) })), { ...opts, decor, terrace: st.roof === "flat", rail: st.rail || "glass", parapet: st.parapet, steps: !(st.verandah || (st.portico && st.portico !== "modern")) });
+    // what the builder painted, laid and moved inside, and what there is to choose from
+    if (decor) scene.decor = decor;
+    scene.diy = D.choices();
     return applyElevation(scene, st, opts);
 }
 

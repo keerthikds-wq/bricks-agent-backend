@@ -190,8 +190,57 @@ function shapesGroup(shapes, M) {
   return g;
 }
 
+/** One floor's furniture and everything that dresses its rooms. `tint` lays the chosen colours over it (look.js). */
+export function furnitureOf(...a) { const it = furnitureSteps(...a); let q; while (!(q = it.next()).done); return q.value; }
+export function* furnitureSteps(S, F, M, points, tint) {
+  const group = new THREE.Group(), lit = [], parts = []; group.name = "furniture";
+  const room = (i) => points.room(F, i), K = new Pour(), hang = new Pour();
+  K.tint = hang.tint = tint;
+  yield* furnish(K, F, room);
+  dress(hang, S, F, room); yield;
+  for (const [pour, high] of [[K, false], [hang, true]]) { yield; for (const { slot, geometry, ranges, rooms, parts: own } of pour.meshes(true, true)) {
+    const mat = slot === "cove" ? M.f.cove : baked(M.f[slot] || M.f.matt, "point");
+    // the whole floor's worth for seeing it from outside, and each room's share for walking:
+    // from inside you draw the rooms you can see, not the house
+    const put = (g, room) => {
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.name = slot; mesh.castShadow = !["glass", "pane", "glow", "shade", "sheer", "cove"].includes(slot); mesh.receiveShadow = !["glow", "screen", "mirror", "cove"].includes(slot);
+      mesh.userData.hang = high; mesh.userData.room = room;
+      if (slot === "cove") mesh.renderOrder = 2;
+      group.add(mesh);
+      return mesh;
+    };
+    const mesh = put(geometry, null);
+    parts.push({ slot, geometry, parts: own });
+    if (slot !== "cove") lit.push({ mesh, ranges });
+    for (const q of rooms) put(q.geometry, F.rooms.indexOf(q.room.r)).visible = false;
+  } }
+  F.fans.forEach((f, i) => {
+    const P = new Pour(); P.tint = tint; P.in(room(f.room)).at(0, 0, 0); fanBlades(P);
+    const { geometry, ranges, parts: own } = P.meshes()[0], mesh = new THREE.Mesh(geometry, baked(M.f.wood, "point"));
+    mesh.position.set(f.x, f.y, f.z); mesh.rotation.y = i * 1.3; mesh.receiveShadow = true;
+    Object.assign(mesh.userData, { hang: true, fan: true, room: f.room });
+    parts.push({ slot: "wood", geometry, parts: own });
+    lit.push({ mesh, ranges: ranges.map((q) => ({ ...q, off: [f.x, f.y, f.z] })) });
+    group.add(mesh);
+  });
+  return { group, lit, parts };
+}
+/** The same pieces in other colours: nothing is built again. */
+export function recolour(parts, tint) {
+  const c = new THREE.Color();
+  for (const { slot, geometry, parts: own } of parts) {
+    const at = geometry.attributes.color; let any = false;
+    for (const p of own) {
+      const t = tint(p.room, p.tag, slot, p.hex); if (t) c.copy(t); else c.set(p.hex);
+      if (Math.abs(at.getX(p.start) - c.r) + Math.abs(at.getY(p.start) - c.g) + Math.abs(at.getZ(p.start) - c.b) < 1e-4) continue;
+      any = true; for (let i = p.start; i < p.start + p.count; i++) at.setXYZ(i, c.r, c.g, c.b);
+    }
+    if (any) at.needsUpdate = true;
+  }
+}
 /** The whole scene description → groups the viewer animates. */
-export function buildScene(S, M, { place = null, points = null } = {}) {
+export function buildScene(S, M, { place = null, points = null, tint = null } = {}) {
   const box = (list, o) => meshGroup(list, M, { ...o, place });
   const root = new THREE.Group();
   const site = new THREE.Group();
@@ -208,7 +257,8 @@ export function buildScene(S, M, { place = null, points = null } = {}) {
     const content = new THREE.Group();   // everything but the deck, so a floor can be lifted as one
     group.add(content);
     if (F.slab.length) content.add(box(F.slab, { name: "slab" }));
-    content.add(box(F.floors, { name: "floors", shadows: true }));
+    const lay = () => box(F.floors, { name: "floors", shadows: true }), laid = lay();
+    content.add(laid);
     // a railing's cap indoors is timber, whatever colour the house is outside
     const interior = box([...F.walls.inside, ...F.detail, ...F.stairs], { name: "interior" });
     // and the lining of an inside door is timber
@@ -218,36 +268,11 @@ export function buildScene(S, M, { place = null, points = null } = {}) {
     content.add(ceil);
     content.add(interior);
     // the furniture and everything that dresses the rooms (older scenes only have the solids)
-    let furniture;
+    let furniture, parts = [];
     if (F.items && points) {
-      furniture = new THREE.Group(); furniture.name = "furniture";
-      const room = (i) => points.room(F, i), K = new Pour(), hang = new Pour();
-      furnish(K, F, room);
-      dress(hang, S, F, room);
-      for (const [pour, high] of [[K, false], [hang, true]]) for (const { slot, geometry, ranges, rooms } of pour.meshes(true, true)) {
-        const own = slot === "cove" ? M.f.cove : baked(M.f[slot] || M.f.matt, "point");
-        // the whole floor's worth for seeing it from outside, and each room's share for walking:
-        // from inside you draw the rooms you can see, not the house
-        const put = (g, room) => {
-          const mesh = new THREE.Mesh(g, own);
-          mesh.name = slot; mesh.castShadow = !["glass", "pane", "glow", "shade", "sheer", "cove"].includes(slot); mesh.receiveShadow = !["glow", "screen", "mirror", "cove"].includes(slot);
-          mesh.userData.hang = high; mesh.userData.room = room;
-          if (slot === "cove") mesh.renderOrder = 2;
-          furniture.add(mesh);
-          return mesh;
-        };
-        const mesh = put(geometry, null);
-        if (slot !== "cove") points.add(mesh, ranges);
-        for (const q of rooms) put(q.geometry, F.rooms.indexOf(q.room.r)).visible = false;
-      }
-      F.fans.forEach((f, i) => {
-        const P = new Pour(); P.in(room(f.room)).at(0, 0, 0); fanBlades(P);
-        const { geometry, ranges } = P.meshes()[0], mesh = new THREE.Mesh(geometry, baked(M.f.wood, "point"));
-        mesh.position.set(f.x, f.y, f.z); mesh.rotation.y = i * 1.3; mesh.receiveShadow = true;
-        Object.assign(mesh.userData, { hang: true, fan: true, room: f.room });
-        points.add(mesh, ranges.map((q) => ({ ...q, off: [f.x, f.y, f.z] })));
-        furniture.add(mesh);
-      });
+      const made = furnitureOf(S, F, M, points, tint);
+      furniture = made.group; parts = made.parts;
+      for (const q of made.lit) points.add(q.mesh, q.ranges);
     } else furniture = box(F.furniture, { name: "furniture" });
     content.add(furniture);
     // the staircase's inclined parts: waist slabs and handrails
@@ -284,7 +309,7 @@ export function buildScene(S, M, { place = null, points = null } = {}) {
       return m;
     });
     root.add(group);
-    return { F, group, content, facades, interior, furniture, ceil, pick };
+    return { F, group, content, facades, interior, furniture, parts, ceil, pick, laid, lay };
   });
 
   const roof = new THREE.Group();

@@ -8,6 +8,7 @@
 // Day and lamplight are kept apart, so evening is a change of two numbers, and the eye
 // (exposure) opens up indoors the way yours does.
 import * as THREE from "three";
+import { PAINT, PAINT_VS, PAINT_FS } from "./look.js";
 
 const VERSION = document.currentScript && (document.currentScript.src.match(/[?&]v=([a-f0-9]+)/) || [])[1];
 
@@ -15,7 +16,7 @@ const VERSION = document.currentScript && (document.currentScript.src.match(/[?&
 const ALBEDO = {
   int: [0.8, 0.76, 0.69], ceil: [0.86, 0.84, 0.79], rail: [0.78, 0.74, 0.68], slab: [0.76, 0.73, 0.68], riser: [0.76, 0.72, 0.66], tread: [0.05, 0.05, 0.05], frame: [0.05, 0.06, 0.07], teak: [0.16, 0.08, 0.04],
   steel: [0.04, 0.04, 0.05], handrail: [0.08, 0.05, 0.03], grass: [0.09, 0.16, 0.04], road: [0.09, 0.09, 0.1], paver: [0.4, 0.36, 0.3], plinth: [0.22, 0.18, 0.15], shade: [0.75, 0.71, 0.64], compound: [0.7, 0.66, 0.57],
-  "floor:tile": [0.62, 0.55, 0.45], "floor:marble": [0.68, 0.63, 0.55], "floor:kitchen": [0.55, 0.49, 0.4], "floor:wood": [0.3, 0.16, 0.08], "floor:wet": [0.42, 0.41, 0.38], "floor:terrace": [0.4, 0.17, 0.09], "floor:paver": [0.35, 0.32, 0.28], "floor:granite": [0.12, 0.11, 0.1],
+  "floor:tile": [0.62, 0.55, 0.45], "floor:marble": [0.68, 0.63, 0.55], "floor:kitchen": [0.55, 0.49, 0.4], "floor:wood": [0.3, 0.16, 0.08], "floor:wet": [0.42, 0.41, 0.38], "floor:terrace": [0.4, 0.17, 0.09], "floor:paver": [0.35, 0.32, 0.28], "floor:granite": [0.12, 0.11, 0.1], "floor:kota": [0.24, 0.27, 0.22], "floor:oak": [0.48, 0.31, 0.17], "floor:oxide": [0.26, 0.04, 0.03], "floor:athangudi": [0.24, 0.24, 0.18],
   stone: [0.32, 0.29, 0.25], brick: [0.33, 0.1, 0.05], laterite: [0.35, 0.09, 0.04], wood: [0.24, 0.12, 0.06], acp: [0.06, 0.07, 0.08],
 };
 // light passes these, or they are too fine to matter
@@ -65,13 +66,18 @@ export function baked(mat, kind) {
   const m = mat.clone();
   m.color = mat.color;                      // one colour object, so a new paint scheme reaches both
   if (mat.emissive) m.emissive = mat.emissive;
-  const L = LOOKUP[kind], sway = mat.userData.sway || 0;
+  const L = LOOKUP[kind], sway = mat.userData.sway || 0, paint = mat.userData.paint;
   ALL.push(m);
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, LIGHT.uniforms);
+    Object.assign(sh.uniforms, LIGHT.uniforms, paint ? PAINT : null);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${L.v}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${L.vs}`);
     // cloth at a window is never quite still
     if (sway) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(L.vs, `${L.vs}\n float sw = sin(uTime * 0.9 + position.x * 0.7 + position.z * 0.9) * 0.6 + sin(uTime * 1.7 + position.y * 0.8 + position.x * 2.1 + position.z * 1.7) * 0.4; transformed += vec3(normal.x, 0.0, normal.z) * sw * ${sway.toFixed(3)};`);
+    // the inside walls wear each room's own paint (look.js)
+    if (paint) {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${PAINT_VS.pars}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${PAINT_VS.main}`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${PAINT_FS.pars}`).replace("#include <color_fragment>", `#include <color_fragment>\n${PAINT_FS.main}`);
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${L.f}\nuniform vec3 uDay, uLamp; uniform float uBaked, uSkyE, uProbe, uRoomE; uniform vec3 pMin, pMax, pAt;`)
       .replace("#include <envmap_physical_pars_fragment>", ROOM_REFLECTION)
@@ -84,7 +90,7 @@ export function baked(mat, kind) {
         vec3 openTo = min(bakedE / max(uSkyE, 0.02), vec3(1.15)), lit = 0.35 + 0.65 * min(bakedE / max(uRoomE, 0.02), vec3(1.2));
         radiance *= mix(vec3(1.0), mix(openTo, lit, uProbe), uBaked);`);
   };
-  m.customProgramCacheKey = () => slot + sway;
+  m.customProgramCacheKey = () => slot + sway + (paint ? "paint" : "");
   had[slot] = m; MADE.set(mat, had);
   return m;
 }
@@ -99,6 +105,7 @@ export function layout(S) {
   take(S.roof.boxes, WIDE);
   const n = list.length, B = new Float32Array(n * 9);
   const c = new THREE.Color();
+  const index = new Map(list.map(({ b }, i) => [b, i]));
   list.forEach(({ b }, i) => {
     B.set([b[0], b[1], -b[5], b[3], b[4], -b[2]], i * 9);
     const a = b[6].startsWith("f:") ? (c.set(b[6].slice(2)), [c.r, c.g, c.b]) : ALBEDO[b[6]] || [0.6, 0.55, 0.48];
@@ -146,7 +153,7 @@ export function layout(S) {
       seams.push((a.y + j) * W + a.x + i, (b.y + j0) * W + b.x + i0, b.nu > 1 ? 1 : 0, b.nv > 1 ? W : 0, fu - i0, fv - j0);
     }
   }
-  return { seams, boxes: B, charts: C, place, W, H, patches: charts.reduce((a, q) => a + q.nu * q.nv, 0) };
+  return { index, seams, boxes: B, charts: C, place, W, H, patches: charts.reduce((a, q) => a + q.nu * q.nv, 0) };
 }
 
 /* ── a lattice of light points in each room, for everything that isn't a wall ── */
@@ -188,11 +195,12 @@ export class RoomPoints {
     const it = this.pouring();
     this.job = (ms) => { const t = performance.now(); do { if (it.next().done) { this.job = null; if (done) done(); return; } } while (performance.now() - t < ms); };
   }
-  * pouring() {
+  /** These pieces only; the others keep the light they have. */
+  * pouring(only = this.meshes) {
     if (!this.day) return;
     const fresh = [];
     let n9 = 0;
-    for (const { mesh, ranges } of this.meshes) {
+    for (const { mesh, ranges } of only) {
       const p = mesh.geometry.attributes.position, n = mesh.geometry.attributes.normal, aD = mesh.geometry.attributes.aDay, aL = mesh.geometry.attributes.aLamp;
       // worked out to one side, shown all at once: no patchwork while it lands
       const outD = new Float32Array(aD.array.length), outL = new Float32Array(aL.array.length); fresh.push([aD, outD], [aL, outL]);
@@ -222,7 +230,9 @@ export class RoomPoints {
   }
 }
 
-let crew = [], seq = 0;
+let crew = [], seq = 0, resting = 0;
+/** The workers step back while someone is walking: `ms` of rest after every short stretch of work, 0 for full speed. */
+export function rest(ms) { if (ms === resting) return; resting = ms; for (const w of crew) w.postMessage({ rest: ms }); }
 const tex = (d, w, h) => {
   const t = new THREE.DataTexture(d instanceof Uint16Array ? d : half(d), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -233,7 +243,7 @@ const tex = (d, w, h) => {
  * share of the rays, and their answers are averaged: no waiting on each other, and each
  * one's leftover error is smoothed by the rest. `onLight` is called as better answers land.
  */
-export function bake(plan, points, extra, onLight) {
+export function bake(plan, points, extra, onLight, quiet = false) {
   LIGHT.report = null;
   const id = ++seq, n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)), have = [];
   const t0 = performance.now();
@@ -271,9 +281,9 @@ export function bake(plan, points, extra, onLight) {
         have[k] = m;
         // shown when everyone has a first answer, and when everyone has their last
         const got = have.filter(Boolean);
-        if (got.length === n && got.every((p) => p.done)) { land(true); for (const q of crew) q.terminate(); crew = []; } else if (got.length === n && Math.min(...got.map((p) => p.pass)) > (have.shown || 1)) { have.shown = Math.min(...got.map((p) => p.pass)); land(false); }
+        if (got.length === n && got.every((p) => p.done)) { land(true); for (const q of crew) q.terminate(); crew = []; } else if (got.length === n && Math.min(...got.map((p) => p.pass)) > (have.shown || 1)) { have.shown = Math.min(...got.map((p) => p.pass)); if (!quiet) land(false); }
       };
-      w.postMessage({ id, part: k, boxes: plan.boxes, charts: plan.charts, atlasW: plan.W, atlasH: plan.H, probes: points.data, ...extra, rays: Math.round(extra.rays / n) });
+      w.postMessage({ id, rest: resting, part: k, boxes: plan.boxes, charts: plan.charts, atlasW: plan.W, atlasH: plan.H, probes: points.data, ...extra, rays: Math.round(extra.rays / n) });
     }
   } catch (_) { /* no workers here: the house keeps its simple light */ } };
   // this very house was lit on this phone before: hang the same light, at once

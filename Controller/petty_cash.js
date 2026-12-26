@@ -303,3 +303,4 @@ exports.remove = async (req, res) => {
 };
 
 module.exports.mirrorSpend = mirrorSpend;
+module.exports.balances = balances;

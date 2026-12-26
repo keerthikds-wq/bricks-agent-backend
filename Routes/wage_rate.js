@@ -31,5 +31,6 @@ const builderOnly = (req, res, next) =>
 router.get("/", Auth, builderOnly, ledger.listWageRates);
 router.post("/", Auth, builderOnly, ledger.setWageRate);
 router.delete("/:id", Auth, builderOnly, ledger.removeWageRate);
+router.post("/:id/restore", Auth, builderOnly, require("../Controller/people_edits").restoreWageRate);
 
 module.exports = router;

@@ -268,6 +268,10 @@ exports.updateWorker = async (req, res) => {
                     : Number(req.body.daily_rate);
         }
 
+        if (set.name === "") return fail(res, 400, "The worker needs a name.");
+        if (set.trade === "") return fail(res, 400, "Which trade does this worker do?");
+        if (set.daily_rate != null && (!Number.isFinite(set.daily_rate) || set.daily_rate < 0)) return fail(res, 400, "That daily rate is not a valid amount.");
+
         const worker = await Worker.findOneAndUpdate(
             { _id: req.params.id, builder_id: callerId(req), is_delete: 0 },
             { $set: set },
@@ -278,21 +282,6 @@ exports.updateWorker = async (req, res) => {
         return ok(res, worker);
     } catch (err) {
         console.error("updateWorker error:", err);
-        return fail(res, 500, "Server error");
-    }
-};
-
-/** DELETE /api/workers/:id — soft, so past attendance keeps its name. */
-exports.removeWorker = async (req, res) => {
-    try {
-        const r = await Worker.updateOne(
-            { _id: req.params.id, builder_id: callerId(req), is_delete: 0 },
-            { $set: { is_delete: 1, active: false } }
-        );
-        if (!r.matchedCount) return fail(res, 404, "Worker not found.");
-        return ok(res, { removed: true });
-    } catch (err) {
-        console.error("removeWorker error:", err);
         return fail(res, 500, "Server error");
     }
 };

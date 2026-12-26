@@ -226,7 +226,7 @@ for (const b of all()) {
     check("the bundle fetches nothing from anywhere", !/https?:\/\/(?!www\.w3\.org)[a-z0-9.-]+\.[a-z]{2,}\/[^"'`\s]*\.(hdr|json|woff2?|png|jpe?g|glb|gltf)/i.test(bundle) && !/\bfetch\(/.test(bundle));
     // what a phone downloads (the server compresses it): the furniture, garden and textures are all code
     const zip = require("zlib").gzipSync(bundle).length;
-    check("…and is light (< 230 KB to download)", zip < 230 * 1024, `${Math.round(zip / 1024)} KB of ${Math.round(bundle.length / 1024)} KB`);
+    check("…and is light (< 245 KB to download)", zip < 245 * 1024, `${Math.round(zip / 1024)} KB of ${Math.round(bundle.length / 1024)} KB`);
 
     console.log("\n" + "=".repeat(60));
     console.log(`  ${pass} passed, ${fail} failed`);

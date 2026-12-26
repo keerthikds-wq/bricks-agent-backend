@@ -151,6 +151,8 @@ const projectSchema = new Schema(
             source:    { type: String, enum: ["picker", "words", "photo", ""], default: "" },
             note:      { type: String, default: "" },   // why this style, in a line (from a description or a photo)
         },
+        // ── The inside, as the builder changed it by hand in the 3D (Utils/decor) ──
+        decor: { type: Object, default: undefined },
         spent:  { type: Number, default: 0 },   // maintained by payment mark-paid
 
         // ── Schedule ─────────────────────────────────────────────────────────
@@ -203,6 +205,11 @@ const projectSchema = new Schema(
 
         // the stage list was made from the site (Utils/stagePlan) — once, then the builder's own
         stages_v2: { type: Boolean, default: false },
+
+        // put away by the builder (Controller/project_life): what it was, so it comes back as that
+        archived_from: { type: String, default: undefined },
+        archived_at:   { type: Date, default: undefined },
+        deleted_at:    { type: Date, default: undefined },
 
         is_delete: { type: Number, enum: [0, 1], default: 0 },
     },

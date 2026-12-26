@@ -494,17 +494,8 @@ exports.deleteDocument = async (req, res) => {
         const d = await ProjectDocument.findOne({ _id: req.params.docId, project_id: req.project._id });
         if (!d) return fail(res, 404, "Document not found");
 
-        await ProjectDocument.updateOne({ _id: d._id }, { $set: { is_delete: 1 } });
-
-        // Best-effort remote cleanup; a failure here must not fail the request.
-        if (d.file_public_id) {
-            try {
-                const { cloudinary } = require("../config");
-                await cloudinary.uploader.destroy(d.file_public_id);
-            } catch (e) {
-                console.error("cloudinary destroy (non-fatal):", e.message);
-            }
-        }
+        // the file itself is kept, so Undo brings back a paper that opens
+        await require("../Utils/entryEdit").softRemove(d, req);
         return ok(res, { deleted: true });
     } catch (err) {
         console.error("deleteDocument error:", err);

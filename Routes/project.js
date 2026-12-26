@@ -36,13 +36,19 @@ router.post("/invite/:token/accept", Auth, ctrl.acceptInvite);
 /* ── Collections ──────────────────────────────────────────────────────── */
 router.get ("/dashboard", Auth, ctrl.dashboard);
 router.get ("/site-context", Auth, require("../Controller/site_context").siteContext);
+const life = require("../Controller/project_life");
+router.get ("/deleted",   Auth, life.deleted);
 router.get ("/",          Auth, ctrl.listProjects);
 router.post("/",          Auth, requireActivePlan("create_project"), ctrl.createProject);
 
 /* ── Single project ───────────────────────────────────────────────────── */
 router.get   ("/:pid",              Auth, projectAccess("any"),     ctrl.getProject);
 router.patch ("/:pid",              Auth, projectAccess("builder"), ctrl.updateProject);
-router.delete("/:pid",              Auth, projectAccess("builder"), ctrl.deleteProject);
+router.delete("/:pid",              Auth, projectAccess("builder"), life.remove);
+router.get   ("/:pid/contents",     Auth, projectAccess("builder"), life.contents);
+router.post  ("/:pid/archive",      Auth, projectAccess("builder"), life.archive);
+router.post  ("/:pid/unarchive",    Auth, projectAccess("builder"), life.unarchive);
+router.post  ("/:pid/restore",      Auth, life.restore);
 router.post  ("/:pid/reset",        Auth, projectAccess("builder"), ctrl.resetProject);
 router.put   ("/:pid/phase/:index", Auth, projectAccess("builder", "field_staff"),
                                           requireCapability("can_log_progress"), ctrl.updatePhase);
@@ -105,6 +111,7 @@ router.get   ("/:pid/members",           Auth, projectAccess("any"),     ctrl.li
 router.post  ("/:pid/invite",            Auth, projectAccess("builder"), ctrl.createInvite);
 router.patch ("/:pid/members/:memberId", Auth, projectAccess("builder"), ctrl.updateMember);
 router.delete("/:pid/members/:memberId", Auth, projectAccess("builder"), ctrl.removeMember);
+router.post  ("/:pid/members/:memberId/restore", Auth, projectAccess("builder"), ctrl.restoreMember);
 
 /* ── Feed ─────────────────────────────────────────────────────────────── */
 router.get ("/:pid/updates", Auth, projectAccess("any"), collab.listUpdates);
@@ -162,6 +169,7 @@ const anyone = [Auth, projectAccess("builder", "client", "field_staff")];
 router.patch ("/:pid/approvals/:aid",         ...anyone, more.editApproval);
 router.delete("/:pid/approvals/:aid",         ...anyone, more.withdrawApproval);
 router.post  ("/:pid/approvals/:aid/restore", ...anyone, more.restoreApproval);
+router.post  ("/:pid/approvals/:aid/reopen",  ...anyone, require("../Controller/people_edits").reopenApproval);
 router.patch ("/:pid/documents/:docId",       ...editors, more.editDocument);
 router.post  ("/:pid/documents/:docId/restore", Auth, projectAccess("builder"), more.restoreDocument);
 router.delete("/:pid/checks/:cid",            ...editors, more.removeCheck);
@@ -255,6 +263,7 @@ router.post("/:pid/ai/quotation/accept", Auth, projectAccess("builder"), ai.acce
 router.post("/:pid/ai/site-analysis", Auth, projectAccess("builder", "field_staff"), ai.siteAnalysis);
 router.post("/:pid/ai/inspection",    Auth, projectAccess("builder", "field_staff"), ai.inspection);
 router.post("/:pid/ai/report",        Auth, projectAccess("builder"), ai.progressReport);
+router.get ("/:pid/ai/plot",          Auth, projectAccess("any"),     ai.plot);
 router.post("/:pid/ai/site-plan",     Auth, projectAccess("builder"), ai.sitePlan);
 router.post("/:pid/ai/floor-plan",    Auth, projectAccess("builder"), ai.floorPlan);
 router.get ("/:pid/ai/plan-sheet",    Auth, projectAccess("any"),     ai.planSheet);
@@ -263,6 +272,7 @@ router.get ("/:pid/ai/plan-wadi",     Auth, projectAccess("any"),     ai.planWad
 router.get ("/:pid/ai/plan-quantities", Auth, projectAccess("any"),   ai.planQuantities);
 router.get ("/:pid/ai/plan-dollhouse",  Auth, projectAccess("any"),   ai.planDollhouse);
 router.put ("/:pid/elevation",          Auth, projectAccess("builder"), ai.setElevation);
+router.put ("/:pid/decor",              Auth, projectAccess("builder"), ai.setDecor);
 // sharing the design: a link for WhatsApp (Controller/share)
 const shares = require("../Controller/share");
 router.post  ("/:pid/shares",       Auth, projectAccess("builder"), shares.create);

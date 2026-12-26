@@ -30,5 +30,10 @@ router.delete("/moves/:mid",         Auth, team, cash.remove);
 const more = require("../Controller/entry_edits_more");
 router.patch ("/moves/:mid",         Auth, team, more.editCashMove);
 router.post  ("/moves/:mid/restore", Auth, team, more.restoreCashMove);
+// the person holding it: name and number, off the list, back on it
+const people = require("../Controller/people_edits");
+router.patch ("/floats/:id",         Auth, team, people.editFloat);
+router.delete("/floats/:id",         Auth, team, people.removeFloat);
+router.post  ("/floats/:id/restore", Auth, team, people.restoreFloat);
 
 module.exports = router;

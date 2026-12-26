@@ -64,9 +64,11 @@ exports.peopleOverview = async (req, res) => {
                     projects: 0,
                     due_paise: 0,
                     project_names: [],
+                    project_ids: [],
                 });
             }
             const c = clients.get(key);
+            c.project_ids.push(String(p._id));
             c.projects += 1;
             c.due_paise += owedByProject.get(String(p._id)) || 0;
             c.project_names.push(p.name);
@@ -80,7 +82,7 @@ exports.peopleOverview = async (req, res) => {
                   role: "field_staff",
                   status: { $in: ["invited", "active"] },
               })
-                  .select("user_id project_id staff_type trade status")
+                  .select("user_id project_id staff_type trade status can_log_progress can_view_finance can_approve")
                   .lean()
             : [];
 
@@ -108,9 +110,13 @@ exports.peopleOverview = async (req, res) => {
                     status: m.status,
                     projects: 0,
                     project_names: [],
+                    memberships: [],
                 });
             }
             const t = team.get(key);
+            // each site they are on, so they can be taken off one or given another role there
+            t.memberships.push({ id: String(m._id), project_id: String(m.project_id), project_name: projectNameById.get(String(m.project_id)) || "", staff_type: m.staff_type || "", status: m.status,
+                can_log_progress: !!m.can_log_progress, can_view_finance: !!m.can_view_finance, can_approve: !!m.can_approve });
             t.projects += 1;
             const pn = projectNameById.get(String(m.project_id));
             if (pn) t.project_names.push(pn);

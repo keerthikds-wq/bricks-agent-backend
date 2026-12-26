@@ -26,6 +26,19 @@ function canvasTex(size, paint, repeatFt) {
   return t;
 }
 
+/** Athangudi tiles: handmade cement squares, a star of petals in a green field, ten inches across. */
+const athangudiTex = () => canvasTex(512, (g, s) => {
+  const t = s / 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    g.save(); g.translate((i + 0.5) * t, (j + 0.5) * t);
+    const k = 1 + ((i * 7 + j * 3) % 5 - 2) * 0.012;
+    g.fillStyle = `rgb(${47 * k},${101 * k},${88 * k})`; g.fillRect(-t / 2, -t / 2, t, t);
+    g.fillStyle = "#e6d5ab"; for (let c = 0; c < 4; c++) { g.save(); g.rotate((c * Math.PI) / 2); g.beginPath(); g.arc(-t / 2, -t / 2, t * 0.2, 0, Math.PI / 2); g.lineTo(-t / 2, -t / 2); g.fill(); g.fillStyle = "#a33d28"; g.beginPath(); g.arc(-t / 2, -t / 2, t * 0.11, 0, Math.PI / 2); g.lineTo(-t / 2, -t / 2); g.fill(); g.fillStyle = "#e6d5ab"; g.restore(); }
+    for (let c = 0; c < 8; c++) { g.save(); g.rotate((c * Math.PI) / 4); g.fillStyle = c % 2 ? "#c98a2c" : "#e6d5ab"; g.beginPath(); g.ellipse(0, -t * 0.2, t * 0.062, t * 0.15, 0, 0, 7); g.fill(); g.restore(); }
+    g.fillStyle = "#a33d28"; g.beginPath(); g.arc(0, 0, t * 0.065, 0, 7); g.fill();
+    g.strokeStyle = "rgba(20,30,25,.45)"; g.lineWidth = 1.5; g.strokeRect(-t / 2, -t / 2, t, t); g.restore();
+  }
+}, 1.67);
 const noise = (ctx, s, amt, alpha) => {
   for (let i = 0; i < amt; i++) {
     const v = Math.random() > 0.5 ? 255 : 0;
@@ -223,6 +236,15 @@ export function makeMaterials(renderer, { quick = false } = {}) {
     capExt: std({ color: PALETTES[0].wall, roughness: 0.92 }),
     capInt: std({ color: "#F6F2EA", roughness: 0.95 }),
   };
+  M.int.userData.paint = true;             // each room's own colour (look.js)
+  // floors a builder can lay by hand; painted the first time one is used
+  const later = {
+    "floor:kota": () => floor("paving", { base: "#8b9384", base2: "#7b8475", ft: 8, bump: 1.4, opt: [4, 0, 0.3], size: sm }),
+    "floor:oak": () => floor("planks", { base: "#c49a6c", base2: "#93683e", ft: 8, bump: 1.8 }),
+    "floor:oxide": () => floor("marble", { base: "#8e3527", base2: "#6d2419", ft: 14, bump: 0.6, opt: [1, 0.25, 0.16], size: sm }),
+    "floor:athangudi": () => std({ map: athangudiTex(), roughness: 0.3 }),
+  };
+  for (const k in later) { let made; Object.defineProperty(M, k, { get: () => made || (made = later[k]()) }); }
   for (const m of [M.wood, M.stone]) { m.emissive.set("#ffb676"); m.emissiveMap = m.map; m.emissiveIntensity = 0; }
   // ── what the furniture is made of; each part brings its own colour ──
   const v = (o) => std({ vertexColors: true, ...o }), both = { side: THREE.DoubleSide };

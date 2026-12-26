@@ -100,7 +100,24 @@ let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 21
     check("…settles, and does not see-saw", p.level === 2 && flips <= 5, `level ${p.level}, ${flips} changes`);
     p = new N.Pace(5, 0); feed(p, 30, 20);
     check("a phone held to 30 frames keeps its sharpness", p.capped && p.level === 0, `level ${p.level}`);
+    p = new N.Pace(5, 3); for (let i = 0; i < 60 * 30; i++) p.frame(1 / 60, 60, true);
+    check("never sharpens in the middle of a walk", p.level === 3, String(p.level));
+    {
+      const run = (hz, cost, sec) => { const b = new N.Beat(), out = []; let last = 0, busyTo = 0; for (let i = 1; i < hz * sec; i++) { const ms = i * 1000 / hz; if (ms < busyTo) continue; if (b.due(ms)) { busyTo = ms + cost; out.push(ms - last); last = ms; } } return { b, tail: out.slice(-60) }; };
+      const spread = (a) => Math.max(...a) - Math.min(...a);
+      let r = run(120, 3, 4); check("a 120 Hz screen is drawn on an even 60", r.b.hz === 120 && r.b.rate === 60 && spread(r.tail) < 0.1, `${r.b.hz} ${r.b.rate} ${spread(r.tail)}`);
+      r = run(60, 3, 4); check("a 60 Hz screen keeps every refresh", r.b.rate === 60 && spread(r.tail) < 0.1);
+      check("it can slow to 30, never under", r.b.ease() && r.b.rate === 30 && !r.b.ease());
+      const e = new N.Beat(); let real = 0, walked = 0, steps = []; for (let i = 0; i < 600; i++) { const dt = 1 / 60 + (i % 2 ? 0.004 : -0.004); real += dt; const s = e.even(dt); walked += s; steps.push(s); }
+      check("uneven clocks still walk evenly, and arrive on time", spread(steps.slice(20)) < 0.0035 && Math.abs(real - walked) < 0.02, `${spread(steps)} ${real - walked}`);
+    }
+    p = new N.Pace(5, 4); feed(p, 38, 3); check("a phone that cannot, drawing its least, asks for a slower beat", p.slow >= 2, String(p.slow));
     p = new N.Pace(5, 3); check("a fast phone earns it back", feed(p, 60, 40) === 0, String(p.level));
+
+    {   // release 1.34: the lens put "redraw the shadows" back after every frame, so the whole house was cast 60 times a second
+      const lens = require("fs").readFileSync(require("path").join(__dirname, "../viewer3d/src/lens.js"), "utf8");
+      check("the lens never asks for the shadows again", !/shadowMap\.needsUpdate\s*=/.test(lens));
+    }
 
     console.log(`\n${"=".repeat(60)}\n  ${pass} passed, ${fail} failed`);
     process.exit(fail ? 1 : 0);

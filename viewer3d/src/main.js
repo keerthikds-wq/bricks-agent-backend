@@ -14,8 +14,10 @@ import { makeMaterials, applyPalette, PALETTES } from "./materials.js";
 import { buildScene, FACADE_NORMAL } from "./build.js";
 import { Walker } from "./walk.js";
 import { Lens } from "./lens.js";
-import { Pace, look, aim, straight } from "./nav.mjs";
-import { LIGHT, ALL, twin, RoomPoints, layout, bake, airOf } from "./light.js";
+import { Pace, Beat, look, aim, straight } from "./nav.mjs";
+import { LIGHT, ALL, twin, RoomPoints, layout, bake, rest, airOf } from "./light.js";
+import { planPaint } from "./look.js";
+import { createDiy } from "./diy.js";
 import { trimBoxes, lampList } from "./dress.js";
 import { repaint } from "./surfaces.js";
 import { SKY, skyMaterial, garden, farLight, ASIDE } from "./outdoors.js";
@@ -66,7 +68,11 @@ const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.mi
 const DEVICE_DPR = window.devicePixelRatio || 1;
 const DPR_MAX = Math.min(DEVICE_DPR, 2);
 const LEVELS = [{ scale: 1 }, { scale: 0.86 }, { scale: 0.74 }, { scale: 0.64, shade: false }, { scale: 0.52, shade: false, glow: false }];
-const pace = new Pace(LEVELS.length, PHONE ? 1 : 0);
+// a phone starts where it settled last time: no hunting for its speed in the middle of a walk
+const LEVEL_KEY = "bricks3d.level";
+let firstLevel = PHONE ? 2 : 0;
+try { const v = parseInt(localStorage.getItem(LEVEL_KEY), 10); if (v >= 0 && v < LEVELS.length) firstLevel = v; } catch (_) { /* private mode */ }
+const pace = new Pace(LEVELS.length, firstLevel), beatOf = new Beat();
 renderer.setPixelRatio(DPR_MAX);
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
@@ -187,6 +193,25 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
+/**
+ * Every wall, sofa and tile goes to the graphics chip while the loading card is still up. Left to
+ * itself each one goes the first time you see it, which is a stumble at every new room.
+ */
+function warm() {
+  const was = [], size = new THREE.Vector4();
+  built.root.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  try {
+    const to = lens ? lens.main : null;
+    renderer.setRenderTarget(to);
+    if (to) { size.copy(to.scissor); to.scissor.set(0, 0, 2, 2); to.scissorTest = true; renderer.setRenderTarget(to); }
+    renderer.render(scene, camera);
+    if (to) { to.scissor.copy(size); to.scissorTest = false; }
+  } catch (_) { /* on first sight instead */ }
+  renderer.setRenderTarget(null);
+  for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+  renderer.shadowMap.needsUpdate = true;
+}
+
 /* ───────────────────────────── load ───────────────────────────── */
 function load(scn, opts = {}) {
   try {
@@ -197,8 +222,12 @@ function load(scn, opts = {}) {
     if (built) { scene.remove(built.root); dispose(built.root); }
     S = scn;
     trimBoxes(S);
+    if ("diy" in opts) DIY = !!opts.diy && !SHARED && !!S.diy;
+    const inWalk = keep && mode === "walk" && walker.active ? levels.indexOf(walker.floor) : -1;
+    planPaint(S); diy.take(S, keep);
     const map = layout(S), points = new RoomPoints(S);
-    built = buildScene(S, M, { place: map.place, points });
+    plan = map;
+    built = buildScene(S, M, { place: map.place, points, tint: diyTint });
     built.points = points;
     built.garden = garden(S, PHONE, M);
     built.site.add(built.garden);
@@ -212,11 +241,12 @@ function load(scn, opts = {}) {
     $("sub").textContent = `${S.floors.length === 1 ? "1 floor" : `${S.floors.length} floors`} · ${Math.round(S.footprint.width)}' × ${Math.round(S.footprint.depth)}'${S.elevation ? ` · ${S.elevation.name}` : ""}`;
     // the style's own colours lead; a colour picked by hand for this house still wins
     const styleP = stylePalette();
-    const savedId = opts.palette || localStorage.getItem(`bricks3d.palette.${S.elevation?.id || ""}`);
+    const savedId = opts.palette || (DIY ? null : localStorage.getItem(`bricks3d.palette.${S.elevation?.id || ""}`));
     const saved = PALETTES.find((p) => p.id === savedId);
     setPalette(saved ? saved.id : styleP ? "style" : PALETTES[0].id, false);
     buildPalettes();
-    $("front").hidden = SHARED || !S.elevation;
+    $("front").hidden = SHARED || opts.view || !S.elevation;
+    document.body.classList.toggle("diy", DIY); $("front").querySelector("span").textContent = DIY ? "Design" : "Change front";
     resize();
     // Build every shader before anything moves: the first frames used to wait for them, and read as a slow
     // phone. They are built for the lens (light values, not screen colours), the only way the house is drawn.
@@ -228,11 +258,13 @@ function load(scn, opts = {}) {
     const begin = () => {
       if (begun || S !== scn) return;
       begun = true;
+      if (!keep) warm();
       settleUntil = performance.now() + 1500; wake(3000);
       if (keep) {
         $("loading").classList.add("gone");
         hideUI(false);
-        setMode(mode === "walk" ? "outside" : mode, { fly: false });
+        if (inWalk >= 0 && levels[inWalk]) { walker.floor = levels[inWalk]; dressRooms(); sight(); } else setMode(mode === "walk" ? "outside" : mode, { fly: false });
+        if (DIY) diy.back();
         if (S.elevation) showHint(`${S.elevation.name}${S.elevation.note ? " — " + S.elevation.note : ""}`);
         setTimeout(() => post({ type: "settled" }), 900);
       } else playIntro(!!opts.film);
@@ -254,11 +286,53 @@ function load(scn, opts = {}) {
   }
 }
 
+/* ── the Design tray (diy.js) ── */
+let DIY = false, plan = null, relit = null;
+const diyTint = (g, tag, slot, hex) => { const f = g && g.F; if (!f) return null; let t = diyTint.of.get(f); if (!t || diyTint.for !== diy.decor) { if (diyTint.for !== diy.decor) diyTint.of = new WeakMap(); diyTint.for = diy.decor; diyTint.of.set(f, t = diy.tintOf(f)); } return t(g, tag, slot, hex); };
+diyTint.of = new WeakMap();
+const diy = createDiy({
+  get S() { return S; }, get mode() { return mode; }, get focus() { return focus; }, get built() { return built; }, M, scene, camera, dom: renderer.domElement, PALETTES,
+  post: (m) => { post(m); if (!window.BricksBridge && typeof window.__bricks3dRestyle === "function" && m.type === "elevation") window.__bricks3dRestyle(m); },
+  hint: (t) => showHint(t), dispose,
+  changed(cast = true) { if (cast) { renewProbes(); if (seen) showRooms(seen); else dressRooms(); } renderer.shadowMap.needsUpdate = true; wake(900); },
+  restyle: (f, text) => chooseStyle({ style: f.style, overrides: f.overrides }, null, text),
+  palette: (p) => { applyPalette(M, p); wake(900); },
+  relay(fi) { const f = built.floors[fi], old = f.laid; f.laid = f.lay(); f.content.add(f.laid); f.content.remove(old); dispose(old); },
+  /** Where furniture stops a walker, after it has moved. */
+  restamp(fi, ri) {
+    const F = S.floors[fi], r = F.rooms[ri], w = F.walk; if (!w) return;
+    const rows = w.rows.map((q) => q.split("")), each = (x0, z0, x1, z1, fn) => { for (let k = Math.max(0, Math.floor(z0 / w.cell)); k <= Math.min(w.nz - 1, Math.floor(z1 / w.cell)); k++) for (let i = Math.max(0, Math.floor(x0 / w.cell)); i <= Math.min(w.nx - 1, Math.floor(x1 / w.cell)); i++) fn(k, i); };
+    each(r.x, r.z, r.x + r.w - 0.01, r.z + r.d - 0.01, (k, i) => { if (rows[k][i] === "2") rows[k][i] = "0"; });
+    for (const p of F.items) { if (p.room !== ri || p.h < 0.5 || p.k === "uppers") continue; const a = p.r % 180 === 0, hw = (a ? p.w : p.d) / 2 + 0.35, hd = (a ? p.d : p.w) / 2 + 0.35; each(p.x - hw, p.z - hd, p.x + hw, p.z + hd, (k, i) => { if (rows[k][i] === "0") rows[k][i] = "2"; }); }
+    F.walk = { ...w, rows: rows.map((q) => q.join("")) };
+  },
+  /** The shade under a sofa goes with the sofa: the light is worked out again out of sight, and hung when it is finished. */
+  rebake() {
+    clearTimeout(relit); const mine = built;
+    relit = setTimeout(function go() {
+      if (built !== mine) return; if (diy.dragging || !(LIGHT.report && LIGHT.report.done)) { relit = setTimeout(go, 900); return; }
+      const B = plan.boxes.slice(), more = [];
+      for (const F of S.floors) { for (const b of F.furniture) { const i = plan.index.get(b); if (i != null && F.items) B.fill(-500, i * 9, i * 9 + 6); } for (const p of F.items || []) { if (p.h < 0.4) continue; const a = p.r % 180 === 0, hw = (a ? p.w : p.d) / 2, hd = (a ? p.d : p.w) / 2, y = p.y ?? F.base, legs = ["table", "coffee", "desk", "console", "side", "uppers"].includes(p.k); more.push(p.x - hw, p.k === "uppers" ? y + 4.9 : legs ? y + p.h - 0.35 : y + 0.1, -p.z - hd, p.x + hw, y + p.h, -p.z + hd, 0.42, 0.36, 0.3); } }
+      const all = new Float32Array(B.length + more.length); all.set(B); all.set(more, B.length);
+      startBake({ ...plan, boxes: all }, built.points, true);
+    }, 1200);
+  },
+  see(fi, ri) {
+    const f = built.floors[fi], r = f.F.rooms[ri], tan = Math.tan(THREE.MathUtils.degToRad(20)), wide = camera.aspect, h = stage.clientHeight, low = Math.min(0.62, ($("diy").offsetHeight + 104) / h);
+    if (S.floors.length > 1 && focus !== fi) { focus = fi; markChips(false); layoutFloors(); }
+    // the room, whole, in the part of the screen above the tray
+    const dir = new THREE.Vector3(0.1, 1.5, 0.62).normalize(), free = 1 - low - 0.08, dist = Math.max((r.w / 2 + 1.4) / (tan * wide), (r.d / 2 + 2.4) / (tan * free), 16), up = tan * dist * (low - 0.08);
+    const at = new THREE.Vector3(r.x + r.w / 2, f.F.base + 2, -(r.z + r.d / 2) + up);
+    flyTo(at.clone().addScaledVector(dir, dist), at, 0.8);
+  },
+  home: () => setMode(mode),
+  here() { const f = walker.floor, r = walker.active && f && f.F.index < S.floors.length ? walker.roomHere() : null, i = r ? f.F.rooms.findIndex((q) => q.name === r.name && q.x === r.x) : -1; return i < 0 ? null : [f.F.index, i]; },
+});
+
 /** Work the house's light out in the background; until it lands the open sky stands in for it. */
 let bakedIn = 0;
-function startBake(map, points) {
-  bakedIn = 0;
-  dropProbes();
+function startBake(map, points, again = false) {
+  if (!again) { bakedIn = 0; dropProbes(); }
   const lin = (c) => { const q = new THREE.Color(c); return [q.r, q.g, q.b].map((v) => v * Math.PI * DAY.env); };
   const dir = sun.position.clone().sub(sun.target.position).normalize(), sc = new THREE.Color(DAY.sunC);
   LIGHT.uniforms.uSkyE.value = 0.72 * Math.PI * DAY.env * 0.62;
@@ -267,24 +341,30 @@ function startBake(map, points) {
     sun: { dir: [dir.x, dir.y, dir.z], e: DAY.sun, colour: [sc.r, sc.g, sc.b] },
     sky: { top: lin(DAY.top), horizon: lin(DAY.horizon), ground: lin(DAY.bottom) },
     passes: 5, rays: PHONE ? 69 : 111,
-  }, () => { dropProbes(); if (!bakedIn) tween(0.9, (k) => { bakedIn = k; }); });
+  }, () => { dropProbes(); wake(900); if (!bakedIn) tween(0.9, (k) => { bakedIn = k; }); }, again);
 }
 /**
  * A picture of the room from its middle, taken once per room and hour, for its polished floor,
  * its granite and its mirror to reflect: the window where the window is, not a patch of open sky.
  */
 const probes = new Map();
-let probeAt = null, shot = null, pmrem = null, cube = null;
-function dropProbes() { for (const p of probes.values()) p.rt.dispose(); probes.clear(); probeAt = shot = null; LIGHT.uniforms.uProbe.value = 0; for (const m of ALL) m.envMap = null; }
+let stillFor = 0, renew = null, probeAt = null, shot = null, pmrem = null, cube = null;
+/** Something in the room changed colour: its picture is taken again, and the old one stays up till then. */
+function renewProbes() {
+  for (const [k, p] of probes) if (k !== probeAt) { p.rt.dispose(); probes.delete(k); }
+  const now = probeAt && probes.get(probeAt); if (now) for (const m of ALL) { m.envMap = now.rt.texture; m.envMapIntensity = 1; }
+  renew = now ? probeAt : null; shot = null; stillFor = 0;
+}
+function dropProbes() { renew = null; for (const p of probes.values()) p.rt.dispose(); probes.clear(); probeAt = shot = null; LIGHT.uniforms.uProbe.value = 0; for (const m of ALL) m.envMap = null; }
 /**
  * Taken one side at a time, a side a frame, and faded in: all six at once, the moment you came
  * through a door, was a stumble at every threshold.
  */
 function probeRoom(f, i, dt) {
   const r = f.F.rooms[i], key = `${f.F.index}:${i}:${dusk}`, U = LIGHT.uniforms;
-  if (probeAt === key) { U.uProbe.value = Math.min(1, U.uProbe.value + dt * 3); return; }
+  if (probeAt === key) { U.uProbe.value = Math.min(1, U.uProbe.value + dt * 3); if (renew !== key) return; }
   const p = probes.get(key);
-  if (p) {
+  if (p && renew !== key) {
     // the last room's picture goes as this one comes
     U.uProbe.value -= dt * 7;
     if (probeAt && U.uProbe.value > 0) return;
@@ -302,6 +382,9 @@ function probeRoom(f, i, dt) {
     if (cube.coordinateSystem !== renderer.coordinateSystem) { cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem(); }
     cube.updateMatrixWorld(true);
   }
+  // six more pictures and their blurring are for when you stop to look, never for mid-step
+  if (walker.busy) { stillFor = 0; return; }
+  if ((stillFor += dt) < 0.3) return;
   if (shot.side < 6) {
     const was = U.uProbe.value, ring = marker.visible;
     U.uProbe.value = 0; marker.visible = false; showRooms(shot.rooms);
@@ -311,7 +394,9 @@ function probeRoom(f, i, dt) {
   }
   if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
   const m = built.points.meter(built.points.room(f.F, i));
-  probes.set(key, { rt: pmrem.fromCubemap(cube.renderTarget.texture), at: cube.position.clone(), E: m ? m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value) : 1 });
+  const fresh = { rt: pmrem.fromCubemap(cube.renderTarget.texture), at: cube.position.clone(), E: m ? m[0] * lum(U.uDay.value) + m[1] * lum(U.uLamp.value) : 1 };
+  if (renew === key) { probes.get(key).rt.dispose(); for (const m of ALL) m.envMap = fresh.rt.texture; U.uRoomE.value = fresh.E; renew = null; shot = null; }
+  probes.set(key, fresh);
   // a few rooms are remembered; walking back to an older one takes its picture again
   if (probes.size > 5) for (const [k, q] of probes) if (k !== probeAt && k !== key) { q.rt.dispose(); probes.delete(k); break; }
 }
@@ -628,7 +713,7 @@ function setMode(m, { fly = true } = {}) {
   mode = m;
   markMode(m);
   setCaps(m === "dollhouse");
-  if (m === "walk") return enterWalk();
+  if (m === "walk") { const at = diy.open && diy.room; return at ? enterWalk({ ...S.floors[at[0]].rooms[at[1]], floor: at[0] }, at[0]) : enterWalk(); }
   exitWalkUI(!fly);
   sight(); dressRooms();
   controls.enabled = true;
@@ -646,6 +731,7 @@ function setMode(m, { fly = true } = {}) {
       flyTo(home.pos, home.target);
     }
   }
+  diy.turned();
 }
 
 /** Ceilings and what hangs from them are for people in the room: seen from above they are in the way. */
@@ -820,7 +906,7 @@ function showWalkUI() {
   document.body.classList.add("walking");
   $("walkui").hidden = false;
   buildGoto();
-  showHint("Tap a room, or tap the floor, to walk there");
+  if (diy.open) diy.turned(); else showHint("Tap a room, or tap the floor, to walk there");
 }
 
 /** "Go to": every room on this floor, and the other floors — tap one and you walk there, through the doors. */
@@ -900,7 +986,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const hit = ray.intersectObjects(targets, false)[0];
   if (hit && mode === "dollhouse") {
     const room = hit.object.userData.room;
-    enterWalk(room, room.floor);
+    if (diy.open) diy.enter(room.floor, built.floors[room.floor].pick.indexOf(hit.object)); else enterWalk(room, room.floor);
   } else if (hit && mode === "outside") {
     showHint("Tap Rooms to step into one");
   }
@@ -1057,7 +1143,7 @@ function setPalette(id, tell = true) {
   if (tell) post({ type: "palette", id: p.id });
 }
 // evening is blue hour, not brown: cool sky light on the walls, every room's own lamps in its windows
-const DAY = { top: "#3f78b8", horizon: "#d5e2ea", bottom: "#a7aa98", cloudLit: "#ffffff", cloudShade: "#bccad8", env: 1, sun: 7.4, sunC: "#FFE7C4", exp: 0.74, sunH: 0.92, uDay: "#ffffff", dayK: 1, lampC: "#c9dfff", lampK: 0.5, glassOp: 0.2, glow: 0.35, shade: 0.35, cove: 1.1 };
+const DAY = { top: "#3f78b8", horizon: "#d5e2ea", bottom: "#a7aa98", cloudLit: "#ffffff", cloudShade: "#bccad8", env: 1, sun: 7.4, sunC: "#FFE7C4", exp: 0.84, sunH: 0.92, uDay: "#ffffff", dayK: 1, lampC: "#c9dfff", lampK: 0.5, glassOp: 0.2, glow: 0.35, shade: 0.35, cove: 1.1 };
 const DUSK = { top: "#1c356f", horizon: "#b7958c", bottom: "#33353c", cloudLit: "#d99a8c", cloudShade: "#465482", env: 0.3, sun: 0.16, sunC: "#ffb48a", exp: 1.8, sunH: 0.24, uDay: "#e6c9a8", dayK: 0.24, lampC: "#dfe9ff", lampK: 2.4, glassOp: 0.24, glow: 7, shade: 2.6, cove: 1.5 };
 const KEY = 2.5;             // how bright a room should land on the screen, whatever its light
 {
@@ -1127,7 +1213,7 @@ function openStyles() {
 }
 function closeSheet() { $("styles").hidden = true; }
 let restyleTimer = null;
-function chooseStyle(req, label) {
+function chooseStyle(req, label, text) {
   closeSheet();
   $("restyle").hidden = false;
   // an older app doesn't answer this message: stop waiting rather than spin for ever
@@ -1137,21 +1223,21 @@ function chooseStyle(req, label) {
     $("restyle").hidden = true;
     showHint("Couldn't change the front — update the app, or try again on a better connection.");
   }, req.photo ? 120000 : 45000);
-  $("restyle-text").textContent = label ? `Building the ${label} front…` : "Reading your idea…";
+  $("restyle-text").textContent = text || (label ? `Building the ${label} front…` : "Reading your idea…");
   post({ type: "elevation", ...req });
   // looking at the page on its own (a local preview): whatever the preview set up answers instead of the app.
   // The page itself never fetches anything (tests/dollhouse.test.js holds it to that).
   if (!window.BricksBridge && typeof window.__bricks3dRestyle === "function") window.__bricks3dRestyle(req);
 }
-$("front").onclick = () => ($("styles").hidden ? openStyles() : closeSheet());
+$("front").onclick = () => (DIY ? diy.start() : $("styles").hidden ? openStyles() : closeSheet());
 $("styles-close").onclick = closeSheet;
-$("style-describe").onsubmit = (ev) => {
+for (const [form, words] of [["style-describe", "style-words"], ["diy-describe", "diy-words"]]) $(form).onsubmit = (ev) => {
   ev.preventDefault();
-  const t = $("style-words").value.trim();
+  const t = $(words).value.trim();
   if (t.length < 3) return;
   chooseStyle({ prompt: t.slice(0, 300) });
 };
-$("style-photo").onclick = () => chooseStyle({ photo: true });
+$("style-photo").onclick = $("diy-photo").onclick = () => chooseStyle({ photo: true });
 // touching the house closes the sheet
 renderer.domElement.addEventListener("pointerdown", closeSheet);
 buildPalettes();
@@ -1218,6 +1304,7 @@ function tourRooms(F, n = 3) {
 async function playTour() {
   if (!built || intro) return;
   if (tour) return stopTour();
+  if (diy.open) diy.stop();
   const T = tour = { stop: false, tw: [] };
   const on = () => tour === T;
   const wait = (ms) => new Promise((r) => setTimeout(r, reduceMotion ? Math.min(ms, 500) : ms));
@@ -1374,7 +1461,7 @@ function moved() {
 }
 const clock = new THREE.Clock();
 const perf = { frames: 0, cpuMs: 0, worstMs: 0 };
-let castAt = NaN;
+let castAt = NaN, stickDim = false, gotoOn = null;
 function tick(dt) {
   if (performance.now() < settleUntil && intro) renderer.shadowMap.needsUpdate = true;
   stepTweens(dt);
@@ -1391,14 +1478,15 @@ function tick(dt) {
       }
       const here = walker.roomHere();
       setHere(walker.guiding ? "Staircase" : here ? here.name : "");
-      $("stick").style.opacity = walker.guiding ? "0.35" : "";
+      if (diy.open && here && !walker.guiding && walker.floor.F.index < S.floors.length) { const i = walker.floor.F.rooms.findIndex((q) => q.name === here.name && q.x === here.x); if (i >= 0) diy.enter(walker.floor.F.index, i); }
+      if (walker.guiding !== stickDim) { stickDim = walker.guiding; $("stick").style.opacity = stickDim ? "0.35" : ""; }
       if (walker.floor !== gotoFloor && !walker.guiding) {
         // just off a stair: turn to the most open view of the new floor
         if (gotoFloor) { const p = camera.position; walker.turn = walker.bestView(walker.floor.F, p.x, -p.z); }
         buildGoto();
       }
       const hereName = here ? here.name : "";
-      for (const b of $("goto").children) b.classList.toggle("on", b.textContent === hereName);
+      if (hereName !== gotoOn) { gotoOn = hereName; for (const b of $("goto").children) b.classList.toggle("on", b.textContent === hereName); }
     } else {
       if (mode !== "walk" && !flight) controls.update();        // on a journey, the path has the camera
       updateCutaway(dt);
@@ -1408,32 +1496,50 @@ function tick(dt) {
     let cast = built.roof.visible ? Math.round(built.roof.position.y * 8) : -1;
     for (const f of built.floors) cast = cast * 31 + (f.group.visible ? Math.round(f.group.position.y * 8) + 7 : 0);
     if (cast !== castAt) { castAt = cast; renderer.shadowMap.needsUpdate = true; wake(200); }
-    if (built.points && built.points.job) built.points.job(PHONE ? 3 : 5);
+    if (built.points && built.points.job) built.points.job(mode === "walk" && walker.busy ? 1 : PHONE ? 3 : 5);
     if (mode === "walk") { LIGHT.uniforms.uTime.value = (LIGHT.uniforms.uTime.value + dt) % 3600; if (!reduceMotion) for (const f of built.floors) for (const m of f.furniture.children) if (m.userData.fan && m.visible) m.rotation.y = (m.rotation.y + dt * 2.6) % 6.28318; }
     updateLabels();
     adapt(dt);
   }
   sky.position.copy(camera.position);
 }
-let beat = 0, ran = 0;
-function frame() {
+let beat = 0, ran = 0, handAt = -1e9;
+function frame(now) {
   requestAnimationFrame(frame);
+  if (!beatOf.due(now || performance.now())) return;
   const t0 = performance.now(), dt = clock.getDelta();
-  tick(Math.min(dt, 0.12));
+  tick(Math.min(beatOf.even(dt), 0.12));
   const walking = mode === "walk" && walker.active;
+  const moving = walking && walker.busy;
   const busy = intro || tweens.size > 0 || t0 < live || !!shot || (walking ? walker.busy : false) || !!(built && built.points && built.points.job);
   const changed = moved();
+  // the light still being worked out steps back while a hand is moving the view (never for the film or the tour)
+  if ((moving || (changed && !walking)) && !intro && !tour) handAt = t0;
+  rest(LIGHT.report && t0 - handAt < 350 ? 60 : 0);
   if (!busy && !changed) {
     ran = 0;
     if (walking ? ++beat % 2 : t0 - last.t < 1500) return;
   } else if (++ran > 2 && !intro && t0 > settleUntil && LIGHT.report && LIGHT.report.done && !(built && built.points && built.points.job)) {
     // only frames drawn one after another say how fast this phone is
-    if (pace.frame(dt) != null) { sizeLens(); post({ type: "quality", level: pace.level }); }
+    if (pace.frame(dt, beatOf.rate, moving) != null) {
+      sizeLens(); post({ type: "quality", level: pace.level });
+      try { localStorage.setItem(LEVEL_KEY, String(pace.level)); } catch (_) { /* private mode */ }
+    } else if (pace.slow >= 2) { pace.slow = 0; pace.trail = []; pace.capped = false; beatOf.ease(); }
+    if (walking && moving) smooth(dt);
   }
   last.t = t0;
   draw();
   const ms = performance.now() - t0;
   perf.frames++; perf.cpuMs += ms; perf.worstMs = Math.max(perf.worstMs, ms);
+}
+/** How even the walk is on this phone: told to the app now and then, so a jerk on a real phone can be seen here. */
+const strideLog = { n: 0, t: 0, late: 0, worst: 0 };
+function smooth(dt) {
+  const L = strideLog, b = 1 / beatOf.rate;
+  L.n++; L.t += dt; if (dt > b * 1.5) L.late++; L.worst = Math.max(L.worst, dt);
+  if (L.t < 10) return;
+  post({ type: "smooth", fps: Math.round(L.n / L.t), hz: beatOf.hz, beat: Math.round(beatOf.rate), late: Math.round(L.late / L.n * 100), worst: Math.round(L.worst * 1000), level: pace.level });
+  L.n = L.t = L.late = L.worst = 0;
 }
 resize();
 requestAnimationFrame(frame);
@@ -1452,19 +1558,19 @@ window.bricks3d = {
    * shows), the house framed from the way you are looking at it now (from the
    * road if you're walking). JPEG data URL.
    */
-  snapshot: (w = 1200, h = 630) => {
+  snapshot: (w = 1200, h = 630, from = null) => {
     if (!built) return null;
     const size = renderer.getSize(new THREE.Vector2()), was = renderer.getPixelRatio();
     const cam = camera.clone();
     cam.aspect = w / h; cam.fov = 40; cam.updateProjectionMatrix();
-    const dir = mode === "outside" || mode === "dollhouse" ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(0.42, 0.36, 0.86).normalize();
-    const W = S.footprint.width, D = S.footprint.depth, H = S.heights.plinth + S.floors.length * S.heights.floor + 3;
+    const dir = from ? new THREE.Vector3(...from.dir).normalize() : mode === "outside" || mode === "dollhouse" ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(0.42, 0.36, 0.86).normalize();
+    const W = S.footprint.width, D = S.footprint.depth, roofTop = from && S.roof ? Math.max(0, ...(S.roof.boxes || []).map((b) => b[4]), ...(S.roof.shapes || []).flatMap((s) => (s.p || []).map((p) => p[1]))) : 0, H = Math.max(S.heights.plinth + S.floors.length * S.heights.floor + 3, roofTop + 0.5);
     const pts = [];
-    for (const x of [-4, W + 4]) for (const y of [0, H]) for (const z of [4, -D - 4]) pts.push(new THREE.Vector3(x, y, z));
-    const target = new THREE.Vector3(W / 2, H * 0.42, -D / 2);
+    for (const x of from ? [-1, W + 1] : [-4, W + 4]) for (const y of [0, H]) for (const z of from ? [4, -D * 0.4] : [4, -D - 4]) pts.push(new THREE.Vector3(x, y, z));
+    const target = from ? new THREE.Vector3(W / 2, H * 0.44, -D * 0.12) : new THREE.Vector3(W / 2, H * 0.42, -D / 2);
     const fits = (dist) => {
       cam.position.copy(target).addScaledVector(dir, dist); cam.lookAt(target); cam.updateMatrixWorld();
-      return pts.every((q) => { const v = q.clone().project(cam); return Math.abs(v.x) < 0.86 && Math.abs(v.y) < 0.86; });
+      return pts.every((q) => { const v = q.clone().project(cam); return Math.abs(v.x) < (from ? 0.94 : 0.86) && Math.abs(v.y) < (from ? 0.94 : 0.86); });
     };
     let lo = 5, hi = 3000;
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
@@ -1481,16 +1587,18 @@ window.bricks3d = {
   },
   // the app could not restyle (no network, a photo it couldn't read): stop waiting and say why
   styleFailed: (msg) => { $("restyle").hidden = true; if (msg) showHint(String(msg)); },
+  // the app could not keep a change (no network): say so, the house stays as it looks
+  saveFailed: (msg) => diy.failed(msg),
   palettes: PALETTES.map(({ id, name }) => ({ id, name })),
   // how hard the phone is working: draw calls, triangles, average and worst frame (CPU side)
-  quality: () => ({ level: pace.level, scale: LEVELS[pace.level].scale, dpr: +(DPR_MAX * LEVELS[pace.level].scale).toFixed(2), max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1), ao: !!(lens && lens.shade), capped: pace.capped }),
+  quality: () => ({ level: pace.level, scale: LEVELS[pace.level].scale, dpr: +(DPR_MAX * LEVELS[pace.level].scale).toFixed(2), max: DPR_MAX, device: DEVICE_DPR, fov: +camera.fov.toFixed(1), ao: !!(lens && lens.shade), capped: pace.capped, hz: beatOf.hz, rate: Math.round(beatOf.rate) }),
   stats: () => ({
     calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
     frames: perf.frames, avgMs: perf.frames ? +(perf.cpuMs / perf.frames).toFixed(2) : 0, worstMs: +perf.worstMs.toFixed(2),
   }),
 };
 // developer hook (only with ?dev in the URL): look inside while tuning performance
-if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { pace, get film() { return film; }, get lens() { return lens; }, get seen() { return seen; }, get flight() { return flight; }, draw, tick, sizeLens, renderer, scene, camera, perf, M, sun, controls, walker, LIGHT, scene3: scene, get built() { return built; }, get eye() { return eye; },
+if (/[?&]dev(&|$)/.test(location.search)) window.bricks3d._dev = { pace, diy, get film() { return film; }, get lens() { return lens; }, get seen() { return seen; }, get flight() { return flight; }, draw, tick, sizeLens, renderer, scene, camera, perf, M, sun, controls, walker, LIGHT, scene3: scene, get built() { return built; }, get eye() { return eye; },
   /** Run the clock on without waiting for the screen, then draw: for checking pictures in a hidden tab. */
   step(sec) { for (let t = 0; t < sec; t += 0.05) tick(0.05); renderer.shadowMap.needsUpdate = true; draw(); return renderer.domElement.toDataURL("image/jpeg", 0.92); }, get levels() { return levels; } };
 post({ type: "boot" });

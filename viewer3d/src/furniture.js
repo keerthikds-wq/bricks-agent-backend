@@ -2,6 +2,7 @@
 // Each is modelled in its own frame: x across, z toward whoever faces it, y up from the
 // floor, its back at −d/2. Sizes come from the plan, so a 5' bed is 5' wide.
 import { block, bend, cushion, pillow, turned, bar, sheet } from "./kit.js";
+import { car } from "./car.js";
 
 const WALNUT = "#8a5a38", OAK = "#b98a5c", DARK = "#4a2f20", LINEN = "#d9d0c1", CREAM = "#ece5d8", TAN = "#a5532c", BRASS = "#b08a4c", BLACK = "#1d1c1b", SAND = "#c2a684", CLAY = "#bb8a68", RUST = "#b0683f", OLIVE = "#7d7a52", WHITE = "#f4f2ec";
 
@@ -222,30 +223,24 @@ export const PIECES = {
     for (const x of [-1, 1]) { K.add("wood", OAK, block(0.12, 0.12, d - 0.1, 0.03), x * (w / 2 - 0.08), 2.25, 0); for (const z of [-1, 1]) K.add("metal", BRASS, bar([x * (w / 2 - 0.06), 1.3, z * (d / 2 - 0.12)], [x * (w / 2 - 0.06), top, z * 0.3], 0.03, 0.03, 6)); }
     K.add("fabric", CREAM, cushion(w - 0.3, 0.32, d - 0.3, { r: 0.1, puff: 0.05 }), 0, 1.58, 0.04); K.add("fabric", RUST, pillow(1.3, 1.2, 0.45, 2), -w / 2 + 0.85, 2.25, -d / 2 + 0.42, -14); K.add("fabric", OLIVE, pillow(1.3, 1.2, 0.45, 4), w / 2 - 0.85, 2.25, -d / 2 + 0.42, -14);
   },
-  car(K, p) {
-    // an ordinary Indian hatchback, lofted from its side profile
-    const { w, d } = p, L = d, hw = w / 2;
-    const S = [[-1, 1.0, 1.9, 0.8], [-0.97, 0.75, 2.35, 0.9], [-0.86, 0.62, 2.72, 0.96], [-0.5, 0.6, 2.98, 1], [0, 0.6, 3.05, 1], [0.45, 0.6, 2.98, 1], [0.8, 0.62, 2.62, 0.96], [0.95, 0.75, 2.3, 0.9], [1, 1.0, 1.9, 0.8]];
-    const at = (t) => { let i = 0; while (i < S.length - 2 && t > S[i + 1][0]) i++; const k = Math.max(0, Math.min(1, (t - S[i][0]) / (S[i + 1][0] - S[i][0]))), e = k * k * (3 - 2 * k); return S[i].map((a, q) => a + (S[i + 1][q] - a) * e); };
-    K.add("paint", "#8f2f1d", sheet((u, v) => { const t = v * 2 - 1, [, y0, y1, ww] = at(t), a = u * Math.PI, c = Math.cos(a), s = Math.sin(a), sx = Math.sign(c) * Math.abs(c) ** 0.28, sy = s ** 0.42; return [-sx * hw * ww, y0 + (y1 - y0) * sy, (t * L) / 2]; }, 22, 30));
-    const G = [[-0.86, 2.75, 0.84], [-0.62, 4.35, 0.74], [-0.2, 4.86, 0.72], [0.12, 4.8, 0.72], [0.52, 3.0, 0.85]], ga = (t) => { let i = 0; while (i < G.length - 2 && t > G[i + 1][0]) i++; const k = (t - G[i][0]) / (G[i + 1][0] - G[i][0]), e = i === 1 || i === 2 ? k * k * (3 - 2 * k) : k; return G[i].map((a, q) => a + (G[i + 1][q] - a) * e); };
-    const cab = (grow, slot, c, t0, t1, u0, u1) => K.add(slot, c, sheet((u, v) => { const t = t0 + (t1 - t0) * v, [, y1, ww] = ga(t), a = (u0 + (u1 - u0) * u) * Math.PI, q = Math.cos(a), s = Math.sin(a), sx = Math.sign(q) * Math.abs(q) ** 0.42; return [-sx * hw * (ww + (1 - s) * 0.12) + -sx * grow, 2.6 + (y1 - 2.6) * s ** 0.6 + grow * s, (t * L) / 2]; }, 18, 14));
-    cab(0, "screen", "#1b2126", -0.86, 0.52, 0, 1); cab(0.025, "paint", "#8f2f1d", -0.6, 0.1, 0.3, 0.7);
-    for (const s of [-1, 1]) for (const z of [-0.62, 0.62]) { K.add("dark", "#17181a", turned([[0.62, -0.32], [0.98, -0.32], [1.06, -0.2], [1.06, 0.2], [0.98, 0.32], [0.62, 0.32]], 28), s * (hw - 0.3), 1.06, (z * L) / 2, 0, 0, 90); K.add("metal", "#a8acb0", turned([[0, 0.2], [0.18, 0.24], [0.62, 0.2], [0.66, 0.28]], 28), s * (hw - 0.3), 1.06, (z * L) / 2, 0, 0, s * -90); K.add("dark", "#0e0e0f", turned([[0, 0], [1.2, 0]], 24), s * (hw - 0.02) * 0.995, 1.12, (z * L) / 2, 0, 0, s * -90); }
-    for (const s of [-1, 1]) { K.add("ceramic", "#f1f4f6", block(0.95, 0.34, 0.3, 0.12, 2), s * (hw - 0.85), 2.2, L / 2 - 0.22, -20, s * 22); K.add("matt", "#8d1713", block(0.6, 0.55, 0.25, 0.1, 2), s * (hw - 0.75), 2.35, -L / 2 + 0.2, 0, s * -20); }
-    K.add("dark", "#121314", block(2.6, 0.55, 0.12, 0.05, 2), 0, 1.35, L / 2 - 0.04);
-  },
+  car,
 };
 
 /** Model every piece on a floor into `K`. */
-export function furnish(K, F, rooms) {
+/** Every piece of a floor, one at a time: a caller in the middle of something can spread them out. */
+export function* furnish(K, F, rooms) {
   const counters = new Map();
-  for (const p of F.items) {
-    const make = PIECES[p.k];
+  for (let i = 0; i < F.items.length; i++) {
+    const p = F.items[i], make = PIECES[p.k];
     if (!make) continue;
+    K.tag = p.k; K.item = i;
     const q = { ...p };
     if (p.k === "counter") { const n = counters.get(p.room) || 0; counters.set(p.room, n + 1); q.role = n ? "sink" : F.rooms[p.room].type === "kitchen" ? "hob" : "sink"; }
     K.in(rooms(p.room)).at(p.x, p.y ?? F.base + 0.03, -p.z, p.r, !!p.m);
     make(K, q);
+    yield;
   }
+  K.tag = null; K.item = -1;
 }
+/** One piece on its own, where it stands. */
+export function furnishOne(K, F, p, room) { K.tag = p.k; K.item = 0; K.in(room).at(p.x, p.y ?? F.base + 0.03, -p.z, p.r, !!p.m); PIECES[p.k](K, { ...p }); }

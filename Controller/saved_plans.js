@@ -166,7 +166,8 @@ exports.use = async (req, res) => {
             image_url: a.image_url, image_public_id: a.image_public_id, is_preliminary: a.is_preliminary,
         })));
         const front = plan.elevation && plan.elevation.style ? plan.elevation : null;
-        if (front) await Project.updateOne({ _id: project._id }, { $set: { elevation: { style: front.style, overrides: front.overrides || undefined, source: front.source, note: front.note } } });
+        const looks = { ...(front ? { elevation: { style: front.style, overrides: front.overrides || undefined, source: front.source, note: front.note } } : {}), ...(plan.decor ? { decor: plan.decor } : {}) };
+        if (Object.keys(looks).length) await Project.updateOne({ _id: project._id }, { $set: looks });
         plan.used = [...(plan.used || []).filter((u) => String(u.project_id) !== String(project._id)), { project_id: project._id, name: project.name, at: new Date() }].slice(-20);
         await plan.save();
         return ok(res, { project_id: String(project._id), project_name: project.name, copied: made.map((m) => m.kind) }, 201);

@@ -104,16 +104,17 @@ export function sheet(fn, nu, nv, su = 1, sv = 1) {
 
 /** Everything poured into one set of buffers per material. */
 export class Pour {
-  constructor() { this.slots = new Map(); this.m = new THREE.Matrix4(); this.room = null; }
+  constructor() { this.slots = new Map(); this.m = new THREE.Matrix4(); this.room = null; this.tag = null; this.item = -1; this.tint = null; }
   /** Pieces that follow are placed here: centre (viewer feet) and heading. */
   at(x, y, z, deg = 0, mirror = false) { this.m.makeRotationY((deg * Math.PI) / 180).setPosition(x, y, z); if (mirror) this.m.multiply(new THREE.Matrix4().makeScale(-1, 1, 1)); this.flip = mirror; return this; }
   in(room) { this.room = room; return this; }
   /** Add a part: material slot, colour, the part, and where it goes in the piece (x y z, then turns in degrees). */
   add(slot, colour, P, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     let s = this.slots.get(slot);
-    if (!s) this.slots.set(slot, s = { pos: [], nor: [], uv: [], col: [], idx: [], ranges: [] });
+    if (!s) this.slots.set(slot, s = { pos: [], nor: [], uv: [], col: [], idx: [], ranges: [], parts: [] });
     const D = Math.PI / 180, M = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * D, ry * D, rz * D, "YXZ")).setPosition(x, y, z).premultiply(this.m), N = new THREE.Matrix3().setFromMatrix4(M);
-    const base = s.pos.length / 3, n = P.pos.length / 3, v = new THREE.Vector3(); C.set(colour);
+    const base = s.pos.length / 3, n = P.pos.length / 3, v = new THREE.Vector3(), own = this.tint && this.tint(this.room, this.tag, slot, colour); if (own) C.copy(own); else C.set(colour);
+    if (!P.col) s.parts.push({ start: base, count: n, hex: colour, tag: this.tag, item: this.item, room: this.room });
     // a different stretch of the cloth or timber for every part
     const ou = P.raw ? 0 : (base * 0.37) % 7, ov = P.raw ? 0 : (base * 0.73) % 5;
     for (let i = 0; i < n; i++) {
@@ -156,7 +157,7 @@ export class Pour {
         q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
         return { room, geometry: q };
       });
-      out.push({ slot, geometry: g, ranges: s.ranges, rooms });
+      out.push({ slot, geometry: g, ranges: s.ranges, rooms, parts: s.parts });
     }
     return out;
   }
