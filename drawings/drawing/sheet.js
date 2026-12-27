@@ -90,8 +90,9 @@ class Sheet {
         for (const w of widths) X.push(X[X.length - 1] + w);
         rows.forEach((r, i) => {
             const bold = i < head || (o.bold || []).includes(i), font = bold ? "B" : "R";
-            const cellsL = r.map((v, j) => wrap(v == null ? "" : v, h, font, widths[j] - 2.4));
-            const n = Math.max(1, ...cellsL.map((q) => q.length)), rh = Math.max(o.rh || 5.6, n * lead + 2);
+            // `one`: keep every row to one line, cutting what does not fit
+            const cellsL = r.map((v, j) => { const w = wrap(v == null ? "" : v, h, font, widths[j] - 2.4); return o.one && w.length > 1 ? [`${w[0].replace(/[,;]$/, "")} …`] : w; });
+            const n = Math.max(1, ...cellsL.map((q) => q.length)), rh = Math.max(o.rh || 5.6, o.one ? 0 : n * lead + (o.rh && o.rh < 5 ? 1.2 : 2));
             if (i < head) this.rect(x, y - rh, X[X.length - 1], y, { fill: C.head, c: null });
             const red = (o.red || []).includes(i);
             cellsL.forEach((ls, j) => {
@@ -104,7 +105,7 @@ class Sheet {
         });
         return y;
     }
-    title(x, y, s, sub) {
+    heading(x, y, s, sub) {
         const b = this.text(x, y, s, { h: 3.2, font: "B", al: "c" });
         this.line(b.x0 - 2, y - 1.5, b.x1 + 2, y - 1.5, { w: L.edge });
         if (sub) this.text(x, y - 5.5, sub, { h: 2.1, al: "c", c: C.grey });
@@ -158,7 +159,7 @@ class Sheet {
         for (const dy of [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20, 26, -26, 32, -32]) {
             const s = lines[0].s, al = out.x >= cx ? "l" : "r", b = Sheet.boxOf(out.x + (al === "l" ? 1 : -1), out.y + dy - 1, s, 2, "R", al, 0);
             if (!this.clear(b, 0.4)) continue;
-            this.leader(cx, cy, out.x, out.y + dy, s, { al, h: 2 });
+            this.leader(cx, cy, out.x, out.y + dy, s, { ...o.text, al, h: 2 });
             return false;
         }
         this.problems = [...(this.problems || []), `no clear place for the label "${lines[0].s}"`];
@@ -184,7 +185,7 @@ class View {
     text(x, y, s, o) { return this.s.text(this.X(x), this.Y(y), s, this.o(o)); }
     solid(r) { this.s.solid(this.X(r.x0), this.Y(r.y0), this.X(r.x1), this.Y(r.y1)); }
     paper(r) { return { x0: this.X(r.x0), y0: this.Y(r.y0), x1: this.X(r.x1), y1: this.Y(r.y1) }; }
-    label(r, lines, o) { const b = this.paper(r); return this.s.label((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, lines, { x0: b.x0 + 0.6, y0: b.y0 + 0.6, x1: b.x1 - 0.6, y1: b.y1 - 0.6 }, o); }
+    label(r, lines, o) { const b = this.paper(r); return this.s.label((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, lines, { x0: b.x0 + 0.6, y0: b.y0 + 0.6, x1: b.x1 - 0.6, y1: b.y1 - 0.6 }, { ...o, text: { view: this.id, ...(o && o.text) } }); }
     hatch(r, step, o = {}) {
         const w = r.x1 - r.x0, h = r.y1 - r.y0;
         for (let s = step; s < w + h; s += step) {
@@ -217,7 +218,7 @@ class View {
                 if (this.s.clear(bx, 0.15, false)) { placed = [tx, ty]; break; }
             }
             if (!placed) { this.s.problems = [...(this.s.problems || []), `no clear place for the dimension ${s}`]; placed = [axis === "h" ? c : l, axis === "h" ? l + 0.7 : c]; }
-            this.s.text(placed[0], placed[1], s, { h, al: "c", rot: axis === "h" ? 0 : 90, ...part });
+            this.s.text(placed[0], placed[1], s, { h, al: "c", rot: axis === "h" ? 0 : 90, bg: true, ...part });
             this.s.add({ t: "dim", axis, view: this.id, a, b, at, line: l, value: b - a, s });
             last = s;
         }
@@ -226,7 +227,7 @@ class View {
 }
 
 /** The largest standard scale at which w × h (units) fits in the paper box, never larger than `want`. */
-const SCALES = [10, 15, 20, 25, 30, 50, 75, 100, 125, 150, 200];
+const SCALES = [10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200];
 function fitScale(w, h, availW, availH, want) {
     for (const s of SCALES) if (s >= want && (U.mm(w) / s) <= availW && (U.mm(h) / s) <= availH) return s;
     return 250;

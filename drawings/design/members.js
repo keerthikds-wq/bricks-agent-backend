@@ -227,15 +227,18 @@ function designSlabs(a) {
         if (An == null || Ap == null) throw new TooSmall("slab", "a slab panel is too thin for its span");
         list.push({ p, lx, ly, w, sides, Mn, Mp, need: Math.max(An, Ap, val("slabMin") * 1000 * T), Ap, base: sides >= 2 ? val("spanDepth").continuous : val("spanDepth").simple });
     }
-    const need = Math.max(...list.map((q) => q.need), 0);
-    for (const [p, st] of [[8, [8, 7, 6, 5, 4]], [10, [6, 5, 4]]]) for (const s of st) {
-        const given = S.perMetre(p, s * 25.4);
-        if (given < need || s * 25.4 > Math.min(val("slabSpacing").main, 3 * d)) continue;
-        let ok = true;
-        for (const q of list) { const fs = (0.58 * B.fy * q.Ap) / given; q.ratio = (q.lx * 1000) / d; q.max = q.base * S.slimmer(fs, given / 10 / d); if (q.ratio > q.max) ok = false; }
-        if (ok) return { T: a.d.slab, d, bar: p, spacing: IN(s), given, need, tie: { p: 8, spacing: spacing(Math.min(S.barArea(8) * 1000 / (val("slabMin") * 1000 * T), 300)) }, panels: list, worst: [...list].sort((x, y) => y.need - x.need)[0], slimmest: [...list].sort((x, y) => y.ratio / y.max - x.ratio / x.max)[0] };
-    }
-    throw new TooSmall("slab", "a slab panel would sag too much");
+    // the lightest bars that carry each panel and keep it from sagging
+    const SPECS = [[8, 8], [8, 7], [8, 6], [8, 5], [10, 6], [8, 4], [10, 5], [10, 4]].map(([bar, sp]) => ({ bar, sp, spacing: IN(sp), given: S.perMetre(bar, sp * 25.4) })).sort((x, y) => x.given - y.given).filter((q) => q.sp * 25.4 <= Math.min(val("slabSpacing").main, 3 * d));
+    const holds = (q, z) => { if (z.given < q.need) return false; const fs = (0.58 * B.fy * q.Ap) / z.given; q.ratio = (q.lx * 1000) / d; q.max = q.base * S.slimmer(fs, z.given / 10 / d); return q.ratio <= q.max; };
+    for (const q of list) { q.k = SPECS.findIndex((z) => holds(q, z)); if (q.k < 0) throw new TooSmall("slab", "a slab panel would sag too much"); }
+    // at most two kinds of slab steel in the house: split where it saves the most
+    const ar = (q) => q.lx * q.ly, top = Math.max(...list.map((q) => q.k)), weigh = (cutAt) => list.reduce((t, q) => t + ar(q) * SPECS[q.k <= cutAt ? cutAt : top].given, 0);
+    let at = top;
+    for (let i = 0; i < top; i++) if (list.some((q) => q.k <= i) && weigh(i) < 0.9 * weigh(top) && weigh(i) < weigh(at)) at = i;
+    const types = [...new Set([at, top])].map((k, i) => ({ mark: `SL${i + 1}`, ...SPECS[k], T: a.d.slab, panels: [] }));
+    for (const q of list) { const t = types[q.k <= at ? 0 : types.length - 1]; holds(q, t); q.type = q.p.slab = t.mark; q.given = t.given; t.panels.push(q.p.id); }
+    for (const t of types) { const l = list.filter((q) => q.type === t.mark); t.worst = [...l].sort((x, y) => y.need - x.need)[0]; t.slimmest = [...l].sort((x, y) => y.ratio / y.max - x.ratio / x.max)[0]; }
+    return { T: a.d.slab, d, types, tie: { p: 8, spacing: spacing(Math.min(S.barArea(8) * 1000 / (val("slabMin") * 1000 * T), 300)) }, panels: list };
 }
 
 function designStair(a) {

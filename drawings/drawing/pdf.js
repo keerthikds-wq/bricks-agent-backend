@@ -39,7 +39,7 @@ function pdf(sheets, { title = "Drawing set", author = "Bricks Agent", date = ne
                 if (it.rot) doc.rotate(-it.rot);
                 doc.font(it.font).fontSize(size);
                 const w = doc.widthOfString(it.s), dx = it.al === "c" ? -w / 2 : it.al === "r" ? -w : 0;
-                if (it.bg) doc.rect(dx - 1.2, -it.h * K - 1, w + 2.4, it.h * K + 2).fill("#FFFFFF");
+                if (it.bg) doc.rect(dx - 0.8, -it.h * K - 0.6, w + 1.6, it.h * K + 1.2).fill("#FFFFFF");
                 doc.fillColor(it.c).text(it.s, dx, 0, { lineBreak: false, baseline: "alphabetic" }).restore();
             }
         }

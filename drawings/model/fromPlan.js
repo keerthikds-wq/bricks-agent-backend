@@ -20,7 +20,7 @@ const near = (a, b) => Math.abs(a - b) <= inch(1);
 const snap = (v, s = inch(0.5)) => Math.round(v / s) * s;
 
 /** The walls of one floor, piece by piece: what is on each side decides what stands there. */
-function wallsOf(rooms, W, D) {
+function wallsOf(rooms, W, D, ground) {
     const at = { h: new Set([0, D]), v: new Set([0, W]) };
     for (const r of rooms) { at.h.add(r.y0).add(r.y1); at.v.add(r.x0).add(r.x1); }
     const room = (x, y) => rooms.find((r) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) || null;
@@ -38,6 +38,7 @@ function wallsOf(rooms, W, D) {
                 const lobby = [A, B].find((r) => r && /stair lobby/i.test(r.name)), stairs = [A, B].find((r) => r && r.type === "stairs");
                 // a common stair's lobby is open to its stair, and to the air behind a railing
                 if (lobby && stairs) k = null;
+                else if (lobby && ground && o === "h" && a === 0) k = null; // the way in from the road
                 else if (lobby && outer) k = { kind: "rail", t: T4 };
                 else if (open[0] && open[1]) k = [A, B].some((r) => r && RAILED.has(r.type)) && !(A && B && A.type === "parking" && B.type === "parking") ? { kind: "rail", t: T4 } : null;
                 else if (outer || open[0] || open[1]) k = { kind: "ext", t: T9 };
@@ -95,9 +96,9 @@ function build(plan, o, pick) {
     const g0 = plan.floors[0].geometry, W = feet(g0.width), D = feet(g0.depth);
     const notes = [];
     const colB = o.column.b, colD = o.column.d;
-    const floors = plan.floors.map(({ label, geometry: g }) => {
+    const floors = plan.floors.map(({ label, geometry: g }, nth) => {
         const rooms = g.rooms.map((r) => ({ name: r.name, type: r.type, ...box(feet(r.x), feet(r.y), feet(r.x + r.w), feet(r.y + r.d)) }));
-        const segs = wallsOf(rooms, W, D);
+        const segs = wallsOf(rooms, W, D, nth === 0);
         const ops = [];
         const take = (p, kind, extra) => {
             const at = snap(feet(p.at)), s = segs.find((q) => q.o === p.o && near(q.at, at) && feet(p.a) >= q.a - inch(2) && feet(p.b) <= q.b + inch(2));

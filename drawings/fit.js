@@ -5,6 +5,7 @@
 const U = require("./model/units");
 const { modelOf } = require("./model/fromPlan");
 const { validate } = require("./model/validate");
+const { tidyDoors } = require("./model/doors");
 const { design } = require("./design");
 const SIZES = [[12, 15], [12, 18], [12, 21], [12, 24], [15, 24], [18, 24], [18, 30]];
 
@@ -12,7 +13,7 @@ function fit(plan, o = {}) {
     let best = null, last = null;
     for (const [b, d] of o.column ? [[U.toInch(o.column.b), U.toInch(o.column.d)]] : SIZES) {
         try {
-            const model = validate(modelOf(plan, { ...o, column: { b: U.inch(b), d: U.inch(d) } })), r = design(model), deep = U.toInch(r.sizes.main) + 0.6 * U.toInch(r.sizes.sec) + (b * d) / 72;
+            const model = tidyDoors(validate(modelOf(plan, { ...o, column: { b: U.inch(b), d: U.inch(d) } }))), r = design(model), deep = U.toInch(r.sizes.main) + 0.6 * U.toInch(r.sizes.sec) + (b * d) / 72;
             if (!best || deep < best.deep - 1) best = { model, design: r, deep };
             if (U.toInch(r.sizes.main) <= 18) break;
         } catch (e) {
