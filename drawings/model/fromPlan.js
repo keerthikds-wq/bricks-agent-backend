@@ -148,7 +148,7 @@ function build(plan, o, pick) {
             const block = (a, b2) => { runs = runs.flatMap(([p, q]) => (b2 <= p || a >= q ? [[p, q]] : [[p, Math.min(q, a)], [Math.max(p, b2), q]].filter(([u, v]) => v - u > inch(12)))); };
             for (const c of cols) if (hits(c, strip)) block((h ? c.x0 : c.y0) - inch(1), (h ? c.x1 : c.y1) + inch(1));
             for (const q of placed) if (q.o === op.o && Math.abs(q.at - op.at) < 1) block(q.a - inch(6), q.b + inch(6));
-            const least = { main: Math.min(want, feet(2.5)), door: Math.min(want, feet(2.5)), gap: feet(2.5), stair: feet(2), vent: feet(1.5), window: feet(2) }[op.kind];
+            const least = { main: Math.min(want, feet(2.5)), door: Math.min(want, near2.some((r) => ["sitout", "store", "utility", "dress"].includes(r.type)) ? feet(2.25) : feet(2.5)), gap: feet(2.5), stair: feet(2), vent: feet(1.5), window: feet(2) }[op.kind];
             let bestRun = null;
             for (const w of [want, ...STD_W.slice().reverse().filter((v) => v < want && v >= least), least]) {
                 for (const [p, q] of runs) {
@@ -160,7 +160,7 @@ function build(plan, o, pick) {
             }
             const where = near2.map((r) => r.name).join(" / ") || "outside wall";
             if (!bestRun) {
-                if (op.kind !== "window" && op.kind !== "vent" && op.kind !== "stair") throw new Refused("DOOR", `${f.label}: the ${op.kind === "gap" ? "opening" : "door"} at ${where} can't be fitted beside the column on its wall. Make that room a little bigger or draw the plan again.`, { retry: true, grid, cols: cols.filter((c) => hits(c, strip)).map((c) => c.id) });
+                if (op.kind !== "window" && op.kind !== "vent" && op.kind !== "stair") throw new Refused("DOOR", `${f.label}: the ${op.kind === "gap" ? "opening" : "door"} at ${where} has only ${U.ft(Math.max(0, ...runs.map(([p, q]) => Math.floor(q - p))))} of clear wall once the walls${cols.some((c) => hits(c, strip)) ? " and a column" : ""} are drawn at their real thickness. Make that space a little deeper and draw the plan again.`, { retry: true, grid, cols: cols.filter((c) => hits(c, strip)).map((c) => c.id) });
                 notes.push(`${f.label}: the window at ${where} was left out: a column stands there and the wall has no other space.`);
                 op.gone = true; continue;
             }
@@ -210,7 +210,7 @@ function build(plan, o, pick) {
         })),
         stair: stair && (plan.floors.length > 1 || stair.toTerrace) ? stair : null, lift: null,
         tanks: null,
-        basis: { fck: 25, fy: 500, sbc: 150, soil: "assumed", founding: feet(5), exposure: "moderate", zone: "III", wind: 47, floorsDesigned: plan.floors.length, tankLitres: 2000, openGround: ground.some((r) => r.type === "parking"), people: Math.max(4, beds * 2), ...(o.basis || {}) },
+        basis: { fck: 25, fy: 500, sbc: 150, soil: "assumed", founding: feet(6), exposure: "moderate", zone: "III", wind: 47, floorsDesigned: plan.floors.length, tankLitres: 2000, openGround: ground.some((r) => r.type === "parking"), people: Math.max(4, beds * 2), ...(o.basis || {}) },
         firm: o.firm || { name: "", address: "", phone: "" },
         units: o.units || "imperial",
         notes,
