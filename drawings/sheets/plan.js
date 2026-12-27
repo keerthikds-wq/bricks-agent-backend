@@ -166,7 +166,7 @@ function drawFloor(v, md, i, o = {}) {
     const named = rooms.filter((r) => r.type !== "stairs" && r.type !== "lift" && !/^(lift|duct)/i.test(r.name)), tight = (r) => area(r) < U.feet(8) * U.feet(6), done = [];
     const name = (r) => {
         const small = Math.min(r.x1 - r.x0, r.y1 - r.y0) < IN(50), from = v.s.texts.length;
-        v.label(r, [{ s: r.name, h: small ? 2 : 2.5, font: "B" }, { s: `${fmt(r.x1 - r.x0)} x ${fmt(r.y1 - r.y0)}`, h: 2 }], { out: { x: v.X(md.building.width) + 21, y: v.Y((r.y0 + r.y1) / 2) } });
+        v.label(clearOf(r, md.floors[i].walls), [{ s: r.name, h: small ? 2 : 2.5, font: "B" }, { s: `${fmt(r.x1 - r.x0)} x ${fmt(r.y1 - r.y0)}`, h: 2 }], { out: { x: v.X(md.building.width) + 21, y: v.Y((r.y0 + r.y1) / 2) } });
         for (const q of v.s.texts.slice(from)) done.push(box((q.x0 - v.ox) / v.k, (q.y0 - v.oy) / v.k, (q.x1 - v.ox) / v.k, (q.y1 - v.oy) / v.k));
     };
     // in a small room the name comes first and the fittings go round it

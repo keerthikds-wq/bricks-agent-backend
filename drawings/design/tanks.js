@@ -38,7 +38,7 @@ function placeTanks(a, foot) {
             if (!best || score < best.score) best = { ...box(x, y, x + w, y + l), depth: z.depth, liquid: z.liquid, score };
         } }
         if (best) { delete best.score; out[k] = { ...best }; blocks.push(grow(best, WALL + IN(6))); }
-        else notes.push(`No clear place was found on this plot for the ${k === "sump" ? "water sump" : "septic tank"} (${U.ft(s.w)} x ${U.ft(s.l)} inside) between the footings. Decide its place with the engineer, or connect to the town ${k === "sump" ? "supply with an overhead tank" : "sewer"}.`);
+        else notes.push(`No clear place was found on this plot for the ${k === "sump" ? "water sump" : "septic tank"} (${U.ft(s.w)} x ${U.ft(s.l)} inside), clear of the columns. Decide its place with the engineer, or connect to the town ${k === "sump" ? "supply with an overhead tank" : "sewer"}.`);
     }
     return { tanks: out, notes };
 }

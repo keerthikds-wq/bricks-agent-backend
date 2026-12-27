@@ -42,13 +42,20 @@ function calculations(model, r) {
         codes: Object.entries(CODES).map(([id, c]) => ({ id, ...c })),
     };
 }
+/** The finished files of a prepared set. `only: "arch"` leaves the structural sheets out. */
+async function filesOf(p, only) {
+    const sheets = only ? p.sheets.filter((s) => s.kind === only) : p.sheets, m = p.model;
+    return {
+        pdf: await require("./drawing/pdf").pdf(sheets, { title: `${m.project.name || "Residence"}, ${only ? "house plans" : "drawing set"}`, author: m.firm.name || "Bricks Agent", date: new Date(`${m.project.date}T00:00:00Z`) }),
+        dxf: require("./drawing/dxf").dxf(sheets),
+    };
+}
+
 async function generate(raw, { preview = false, ready = null } = {}) {
-    const { model, r, q, sheets, checks: list } = prepare(raw, ready), blocked = list.some((c) => c.result === "fail");
+    const p = prepare(raw, ready), { model, r, q, sheets, checks: list } = p, blocked = list.some((c) => c.result === "fail");
     const svgs = () => { const { svg } = require("./drawing/svg"); return sheets.map((s) => ({ no: s.no, title: s.title, kind: s.kind, svg: svg(s) })); };
     const base = { version: VERSION, model, checks: list, blocked, sheets: sheets.map((s) => ({ no: s.no, title: s.title, kind: s.kind, scale: s.scaleText })), quantities: { ...q, cft: undefined }, calculations: calculations(model, r), pdf: null, dxf: null, ...(preview ? { previews: svgs() } : {}) };
     if (blocked) return base;
-    base.pdf = await require("./drawing/pdf").pdf(sheets, { title: `${model.project.name || "Residence"}, drawing set`, author: model.firm.name || "Bricks Agent", date: new Date(`${model.project.date}T00:00:00Z`) });
-    base.dxf = require("./drawing/dxf").dxf(sheets);
-    return base;
+    return Object.assign(base, await filesOf(p));
 }
-module.exports = { generate, prepare, fit, validate, Refused, VERSION, SCHEMA };
+module.exports = { generate, prepare, filesOf, calculations, fit, validate, Refused, VERSION, SCHEMA };

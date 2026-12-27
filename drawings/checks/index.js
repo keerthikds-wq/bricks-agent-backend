@@ -74,9 +74,9 @@ function run(md, r, sheets) {
         if (HAB.has(q.type) && !sp.outside && !airy && !fl.windows.some((w) => sp.touches(w))) nowin.push({ message: `${fl.label}: ${q.name} has no window of its own.`, sheet: floorSheet(i), where: q.name });
     }));
     put("room-door", "Every room has a way in", bad, "Every room has a door or an opening.", { sheet: S.plan });
-    put("room-window", "Living rooms, bedrooms and kitchens have windows", nowin, "Every living room, bedroom and kitchen has a window.", { sheet: S.plan, warn: true });
+    put("room-window", "Living rooms, bedrooms, kitchens have windows", nowin, "Every living room, bedroom and kitchen has a window.", { sheet: S.plan, warn: true });
     const sb = md.plot.setbacks, low = [["front", 3], ["rear", 3], ["left", 3], ["right", 3]].filter(([k, v]) => sb[k] < U.feet(v));
-    put("setbacks", "Open space round the building", low.map(([k]) => ({ message: `Only ${f(sb[k])} is open on the ${k} side. Most towns ask for 3 feet or more: check the local rule${sb[k] === 0 ? " and the neighbour's wall" : ""}.`, where: k, values: { open: U.toFeet(sb[k]) } })), "At least 3 feet is open on every side. The town's own rule still has to be checked.", { sheet: S.site, warn: true });
+    put("setbacks", "Open space round the building", low.map(([k]) => ({ message: `Only ${f(sb[k])} is open on the ${k} side. Most towns ask for 3 feet or more: check the local rule${sb[k] === 0 ? " and the neighbour's wall" : ""}.`, where: k, values: { open: U.toFeet(sb[k]) } })), "At least 3 feet is open on every side. Check the town's own rule.", { sheet: S.site, warn: true });
     const H = md.levels.plinth + md.floors.length * md.levels.storey;
     put("height", "Height of the building", U.m(H) > 15 ? [{ message: `The roof is ${U.m(H).toFixed(1)} m up; over 15 m needs fire department approval.` }] : [], `The roof is ${U.m(H).toFixed(1)} m above the ground, under 15 m.`, { sheet: S.section, warn: true, values: { m: +U.m(H).toFixed(2) } });
     const park = md.floors[0].rooms.filter((q) => q.type === "parking").map((q) => clearOf(q, md.floors[0].walls)), open = md.plot.setbacks.front;
@@ -103,7 +103,7 @@ function run(md, r, sheets) {
     put("tank-depth", "Tanks are no deeper than the footings near them", bad, tk.length ? "No tank is dug below a footing near it." : "No tank is drawn.", { sheet: S.foot });
     const Ld = devLength(md.basis.fy, md.basis.fck);
     put("bar-grip", "Bars are long enough to grip", Math.abs(r.ld - Ld) > 0.05 * Ld / 5 ? [{ message: `The notes give a length of ${r.ld.toFixed(1)} bar diameters; Fe ${md.basis.fy} in M${md.basis.fck} needs ${Ld.toFixed(1)}.`, values: { used: r.ld, needed: Ld } }] : r.foot.marks.filter((k) => !k.hook && k.room < k.Ld).map((k) => ({ message: `Bars of ${k.mark} are too short to grip and are not turned up.`, sheet: S.footD, where: k.mark })), `${Ld.toFixed(1)} bar diameters for Fe ${md.basis.fy} in M${md.basis.fck}, used everywhere.`, { sheet: S.cover, values: { needed: +Ld.toFixed(1) } });
-    put("footing-steel", "Footings have at least the least steel", r.foot.marks.filter((k) => k.bar.given < 0.0012 * 1000 * U.mm(k.D) - 0.5 || k.bar.given < k.need - 0.5).map((k) => ({ message: `${k.mark} has ${Math.round(k.bar.given)} mm²/m; it needs ${Math.round(Math.max(k.need, 1.2 * U.mm(k.D)))}.`, where: k.mark, values: { given: k.bar.given, needed: k.need } })), "Every footing has more steel than the least allowed and than its bending needs.", { sheet: S.footD });
+    put("footing-steel", "Footings have at least the least steel", r.foot.marks.filter((k) => k.bar.given < 0.0012 * 1000 * U.mm(k.D) - 0.5 || k.bar.given < k.need - 0.5).map((k) => ({ message: `${k.mark} has ${Math.round(k.bar.given)} mm²/m; it needs ${Math.round(Math.max(k.need, 1.2 * U.mm(k.D)))}.`, where: k.mark, values: { given: k.bar.given, needed: k.need } })), "Every footing has the least steel or more.", { sheet: S.footD });
     put("footing-stress", "Footings and soil are not overloaded", r.foot.marks.filter((k) => k.gross > md.basis.sbc + 0.01 || k.tv > k.tc || k.vp > k.tp).map((k) => ({ message: `${k.mark}: soil pressure ${k.gross.toFixed(0)} of ${md.basis.sbc} kN/m², shear ${k.tv.toFixed(2)} of ${k.tc.toFixed(2)}, punching ${k.vp.toFixed(2)} of ${k.tp.toFixed(2)} N/mm².`, where: k.mark })), `The highest soil pressure is ${Math.max(...r.foot.marks.map((k) => k.gross)).toFixed(0)} of ${md.basis.sbc} kN/m².`, { sheet: S.footD });
     bad = []; for (const c of r.columns.marks) { if (c.use > 1) bad.push({ message: `${c.mark} is loaded to ${(100 * c.use).toFixed(0)}% of what it can carry.`, where: c.mark }); if (c.pct < 0.8 || c.pct > 4) bad.push({ message: `${c.mark} has ${c.pct.toFixed(2)}% steel; 0.8% to 4% is allowed.`, where: c.mark }); if (c.Vc > c.Vcap) bad.push({ message: `${c.mark}'s links are too few for the push of an earthquake.`, where: c.mark }); }
     put("columns-strong", "Columns carry their loads", bad, `The hardest worked column uses ${(100 * Math.max(...r.columns.marks.map((c) => c.use))).toFixed(0)}% of its strength.`, { sheet: S.col });
@@ -136,7 +136,7 @@ function run(md, r, sheets) {
         for (const q of s.schedule || []) if (q.w) same(q.kind, q.mark, q.w, q.h, s);
         for (const it of s.items) if (it.t === "poly" && it.tag && (it.tag[0] === "column" || it.tag[0] === "footing") && it.tag[2] && it.tag[1]) { const k = s.views[it.view].k, xs = it.loops[0].map((p) => p[0]), ys = it.loops[0].map((p) => p[1]); same(it.tag[0], it.tag[1], (Math.max(...xs) - Math.min(...xs)) / k, (Math.max(...ys) - Math.min(...ys)) / k, s); }
     }
-    put("one-mark-one-size", "One mark, one size", bad, "Each mark has the same size on every sheet, as measured from the drawing.");
+    put("one-mark-one-size", "One mark, one size", bad, "Each mark is drawn the same size on every sheet.");
     // drawn, labelled and listed
     const missing = [], unequal = [];
     for (const s of sheets) {

@@ -70,10 +70,12 @@ async function stockOf(projectId, materials = null) {
 exports.overview = async (req, res) => {
     try {
         const pid = req.project._id;
-        const [stock, recent, checks] = await Promise.all([
+        const [stock, recent, checks, need] = await Promise.all([
             stockOf(pid),
             MaterialMove.find({ project_id: pid, is_delete: 0 }).sort({ date: -1, createdAt: -1 }).limit(40).lean(),
             MaterialMove.find({ project_id: pid, is_delete: 0, kind: "used", expected_qty: { $gt: 0 } }).lean(),
+            // what the drawings say the house takes, if the builder chose to use it (Controller/drawings)
+            require("../Model/MaterialNeed").findOne({ project_id: pid, is_delete: 0 }).sort({ createdAt: -1 }).lean(),
         ]);
         // over-use per material across all checked work
         const over = {};
@@ -91,6 +93,7 @@ exports.overview = async (req, res) => {
         return ok(res, {
             stock: [...stock.values()].sort((a, b) => (MATERIALS[a.material] ? 0 : 1) - (MATERIALS[b.material] ? 0 : 1) || a.label.localeCompare(b.label)),
             usage,
+            needed: need ? { rev: need.rev, at: need.createdAt, items: need.items.map((i) => { const s = stock.get(i.material); return { ...i, came: s ? Math.round((s.received + s.moved_in - s.moved_out - s.returned) * 10) / 10 : 0 }; }) } : null,
             recent,
             catalogue: Object.entries(MATERIALS).map(([key, v]) => ({ key, label: v.label, unit: v.unit })),
         });

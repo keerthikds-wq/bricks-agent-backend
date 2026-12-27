@@ -273,6 +273,19 @@ router.get ("/:pid/ai/plan-quantities", Auth, projectAccess("any"),   ai.planQua
 router.get ("/:pid/ai/plan-dollhouse",  Auth, projectAccess("any"),   ai.planDollhouse);
 router.put ("/:pid/elevation",          Auth, projectAccess("builder"), ai.setElevation);
 router.put ("/:pid/decor",              Auth, projectAccess("builder"), ai.setDecor);
+// working drawings made from the floor plan (Controller/drawings, drawings/)
+const drawings = require("../Controller/drawings");
+router.get   ("/:pid/drawings",               Auth, projectAccess("any"),     drawings.list);
+router.get   ("/:pid/drawings/start",         Auth, projectAccess("builder"), drawings.start);
+router.post  ("/:pid/drawings",               Auth, projectAccess("builder"), drawings.create);
+router.get   ("/:pid/drawings/:did",          Auth, projectAccess("any"),     drawings.get);
+router.get   ("/:pid/drawings/:did/file/:kind", Auth, projectAccess("any"),   drawings.file);
+router.post  ("/:pid/drawings/:did/approve",  Auth, projectAccess("builder"), drawings.approve);
+router.delete("/:pid/drawings/:did/approve",  Auth, projectAccess("builder"), drawings.unapprove);
+router.post  ("/:pid/drawings/:did/use",      Auth, projectAccess("builder"), drawings.use);
+router.delete("/:pid/drawings/:did/use",      Auth, projectAccess("builder"), drawings.unuse);
+router.delete("/:pid/drawings/:did",          Auth, projectAccess("builder"), drawings.remove);
+router.post  ("/:pid/drawings/:did/restore",  Auth, projectAccess("builder"), drawings.restore);
 // sharing the design: a link for WhatsApp (Controller/share)
 const shares = require("../Controller/share");
 router.post  ("/:pid/shares",       Auth, projectAccess("builder"), shares.create);

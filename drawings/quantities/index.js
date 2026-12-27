@@ -155,4 +155,7 @@ function quantities(md, r) {
     ];
     return { bars: list, steel, steelBy: parts, steelKg: kgs, concrete: conc, concreteTotal: concrete, bed, flooring, dig, brick9, brick4, below, bricks: nb, plaster: { inside: inner + ceiling, outside }, floor: floor9, items, perSqft: { steel: kgs / U.sqft(plate * n), concrete: cft(concrete) / U.sqft(plate * n) }, cft };
 }
-module.exports = { quantities, bars, kg };
+/** The steel that goes with a line of concrete: some lines hold several kinds of member. */
+const HOLDS = { "Floor and roof beams": ["Floor beams", "Roof beams", "Secondary beams"], Slabs: ["Floor slabs", "Roof slab"], Tanks: ["Water sump", "Septic tank"] };
+const steelIn = (q, member) => (HOLDS[member] || [member]).reduce((t, p) => t + (q.steelBy[p] || 0), 0);
+module.exports = { quantities, bars, kg, steelIn };
