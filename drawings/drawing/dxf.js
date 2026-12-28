@@ -6,7 +6,7 @@
  * Schedules and notes are in the PDF.
  */
 const U = require("../model/units");
-const LAYERS = { WALL: 7, COLUMN: 1, BEAM: 3, FOOTING: 5, SLAB_STEEL: 30, GRID: 8, OPENING: 6, DIM: 2, TEXT: 7, FURNITURE: 9, STAIR: 4, PLOT: 1, TANK: 5, DETAIL: 7 };
+const LAYERS = { WALL: 7, COLUMN: 1, BEAM: 3, FOOTING: 5, SLAB_STEEL: 30, SLAB: 8, GRID: 8, OPENING: 6, DIM: 2, TEXT: 7, FURNITURE: 9, STAIR: 4, PLOT: 1, TANK: 5, DETAIL: 7 };
 const f = (v) => (Math.round(v * 1000) / 1000).toString();
 /** R12 is plain ASCII: spell out what isn't. */
 const ascii = (s) => String(s).replace(/⅛/g, " 1/8").replace(/¼/g, " 1/4").replace(/⅜/g, " 3/8").replace(/½/g, " 1/2").replace(/⅝/g, " 5/8").replace(/¾/g, " 3/4").replace(/⅞/g, " 7/8")

@@ -145,7 +145,8 @@ class Sheet {
             }
             return null;
         };
-        const spot = fits(1, 0) || fits(0.8, 0) || fits(0.8, 90) || (lines.length > 1 && !o.keep ? null : null);
+        const spot = fits(1, 0) || fits(0.8, 0) || (o.dry ? null : fits(0.8, 90));
+        if (o.dry) return !!spot;
         if (spot) {
             let off = spot.rot ? spot.x - spot.bw / 2 : spot.y + spot.bh / 2;
             for (const l of spot.ls) {
@@ -198,7 +199,7 @@ class View {
         const units = this.s.units, P = axis === "h" ? (v) => this.X(v) : (v) => this.Y(v);
         const base = axis === "h" ? this.Y(at) : this.X(at), l = base + off, sg = Math.sign(off) || 1, h = o.h || MIN_TEXT;
         const list = [...new Set(vals)].sort((a, b) => a - b), ln = (a, b, c, d, q) => (axis === "h" ? this.s.line(a, b, c, d, q) : this.s.line(b, a, d, c, q));
-        const part = { view: this.id, dim: true };
+        const part = { view: this.id, dim: true }, chain = (this.s.chains = (this.s.chains || 0) + 1);
         ln(P(list[0]), l, P(list[list.length - 1]), l, { w: L.thin, c: C.grey, ...part });
         for (const v of list) {
             const p = P(v);
@@ -210,7 +211,7 @@ class View {
             const a = list[i - 1], b = list[i], s = U.len(b - a, units), w = width(s, h), span = P(b) - P(a), c = (P(a) + P(b)) / 2;
             // inside its own span when it fits, else stepped off the line, never over a neighbour
             let placed = null;
-            const opts = w + 1.4 <= span ? [[c, axis === "h" ? 0.7 : -0.7]] : [];
+            const opts = w + 1.4 <= span ? [[c, axis === "h" ? 0.95 : -0.95]] : [];
             for (const lift of [1, 2, 3]) for (const dx of [0, w * 0.35, -w * 0.35, w * 0.7, -w * 0.7]) opts.push([c + dx, sg * (axis === "h" ? 0.7 + (lift - 1) * (h + 0.9) + (sg < 0 ? h + 0.2 : 0) + 0.4 : 0.7 + lift * (h + 0.9) - h - 0.4)]);
             for (const [pc, lift] of opts) {
                 const [tx, ty] = axis === "h" ? [pc, l + lift] : [l + (lift > 0 ? lift + h : lift), pc];
@@ -219,7 +220,7 @@ class View {
             }
             if (!placed) { this.s.problems = [...(this.s.problems || []), `no clear place for the dimension ${s}`]; placed = [axis === "h" ? c : l, axis === "h" ? l + 0.7 : c]; }
             this.s.text(placed[0], placed[1], s, { h, al: "c", rot: axis === "h" ? 0 : 90, bg: true, ...part });
-            this.s.add({ t: "dim", axis, view: this.id, a, b, at, line: l, value: b - a, s });
+            this.s.add({ t: "dim", axis, view: this.id, a, b, at, line: l, chain, value: b - a, s });
             last = s;
         }
         return last;

@@ -22,6 +22,10 @@ The building model is the only source. The same model and the same engine versio
 
 Inside `drawings/`: `model/` (exact units, from plan to model, checks on input), `codes/` (every code value), `analysis/` (3D frame), `design/`, `sheets/`, `drawing/` (PDF, DXF, SVG writers), `quantities/`, `checks/`. `drawings/index.js` is the only way in: `fit(plan)` and `generate(model)`.
 
+In `sheets/`: `plan.js` (floor plans), `house.js` (cover, site, terrace, section, elevations, schedule), `structure.js` (steel sheets), `papers.js` (tables). They share `fittings.js` (furniture and cars, flat and solid), `axo.js` (3D pictures), `faces.js` (the outside walls), `details.js` (enlarged corners) and `patterns.js` (brick, concrete, sand, earth).
+
+The house sheets are open to everyone on the site, so no bar is ever drawn on them. `tests/drawing_sets.test.js` checks this.
+
 ## Why JavaScript and not Python
 
 The kit's reference engine is Python. The choices were:

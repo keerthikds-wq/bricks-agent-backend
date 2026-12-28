@@ -24,7 +24,7 @@ function quantities(md, r, q) {
     s.notes(x2, z - 10, 158, "Notes", [
         `Measured from the same model as the drawings: ${q.bars.length} kinds of bar, each with its length and number. The full bar list is in the spreadsheet that comes with this set.`,
         `Steel is ${q.perSqft.steel.toFixed(1)} kg and concrete ${q.perSqft.concrete.toFixed(2)} cu ft for each sq ft of floor (${n0(U.sqft(area))} sq ft, all floors).`,
-        "Not included: compound wall, gate, sunshades, lofts, lift pit, waterproofing, pipes, wiring, doors, windows and tiles.",
+        "Not included: compound wall, gate, sunshades, balcony railings, lofts, lift pit, waterproofing, pipes, wiring, doors, windows and tiles.",
         "Brick count is for 9 x 4½ x 3 inch bricks with mortar. Blocks need a different count.",
         "Order steel only from the signed set: the engineer may change it.",
     ]);

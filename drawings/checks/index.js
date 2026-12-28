@@ -125,7 +125,7 @@ function run(md, r, sheets) {
     bad = [];
     for (const s of sheets) {
         const chains = new Map();
-        for (const it of s.items) if (it.t === "dim") { if (it.s !== U.len(it.b - it.a, md.units)) bad.push({ message: `${s.no}: a dimension reads ${it.s} but measures ${f(it.b - it.a)}.`, sheet: s.no }); const k = [it.view, it.axis, it.line].join(); if (!chains.has(k)) chains.set(k, []); chains.get(k).push(it); }
+        for (const it of s.items) if (it.t === "dim") { if (it.s !== U.len(it.b - it.a, md.units)) bad.push({ message: `${s.no}: a dimension reads ${it.s} but measures ${f(it.b - it.a)}.`, sheet: s.no }); const k = [it.view, it.axis, it.line, it.chain].join(); if (!chains.has(k)) chains.set(k, []); chains.get(k).push(it); }
         for (const l of chains.values()) { const sum = l.reduce((t, d) => t + d.value, 0), all = Math.max(...l.map((d) => d.b)) - Math.min(...l.map((d) => d.a)); if (sum !== all) bad.push({ message: `${s.no}: a line of dimensions adds up to ${f(sum)}, not ${f(all)}.`, sheet: s.no, values: { sum, all } }); }
     }
     put("dimensions-add", "Dimensions add up", bad, "Every line of dimensions adds up to its overall size.");

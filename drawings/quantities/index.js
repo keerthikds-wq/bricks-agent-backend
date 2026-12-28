@@ -121,7 +121,7 @@ function quantities(md, r) {
     md.floors.forEach((f) => {
         const h = LV.storey - D.main;
         for (const w of f.walls) {
-            const t = Math.min(w.x1 - w.x0, w.y1 - w.y0), rail = w.kind === "rail", H = rail ? LV.parapet : h, thick = t >= IN(8);
+            const t = Math.min(w.x1 - w.x0, w.y1 - w.y0), rail = w.kind === "rail", H = rail ? IN(6) : h, thick = t >= IN(8);
             let len = Math.max(w.x1 - w.x0, w.y1 - w.y0), gaps = 0;
             for (const c of cols) if (hits(c, w)) { const q = cut(c, w); len -= Math.max(0, w.x1 - w.x0 >= w.y1 - w.y0 ? q.x1 - q.x0 : q.y1 - q.y0); }
             for (const p of [...f.doors, ...f.windows]) if (hits(p, w)) { const o = md.openings[p.mark], q = cut(p, w), along = Math.max(q.x1 - q.x0, q.y1 - q.y0) === Math.min(q.x1 - q.x0, q.y1 - q.y0) ? o.w : w.x1 - w.x0 >= w.y1 - w.y0 ? q.x1 - q.x0 : q.y1 - q.y0; gaps += along * o.h; lintel += vol((along + IN(16)) * t, IN(6)); }

@@ -21,8 +21,8 @@ const { notifyUsers } = require("../Utils/projectNotify");
  *   - only the builder makes, approves, uses or deletes a set
  * Every query carries the site's id, so a set can't be reached through another site.
  */
-const ok = (res, data, status = 200) => res.status(status).json({ status, data, error: false });
-const fail = (res, status, message, more = {}) => res.status(status).json({ status, message, error: true, ...more });
+const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
+const fail = (res, status, message, more = {}) => res.status(status).json({ success: false, message, ...more });
 const MAX_SETS = 60, PER_DAY = 25, STALE = 8 * 60 * 1000;
 
 /**
