@@ -38,6 +38,7 @@ function wallsOf(rooms, W, D, ground) {
                 const lobby = [A, B].find((r) => r && /stair lobby/i.test(r.name)), stairs = [A, B].find((r) => r && r.type === "stairs");
                 // a common stair's lobby is open to its stair, and to the air behind a railing
                 if (lobby && stairs) k = null;
+                else if (lobby && [A, B].some((r) => r && r.type === "parking" && /stilt/i.test(r.name))) k = null;   // off the parking you walk straight in
                 else if (lobby && ground && o === "h" && a === 0) k = null; // the way in from the road
                 else if (lobby && outer) k = { kind: "rail", t: T4 };
                 else if (open[0] && open[1]) k = [A, B].some((r) => r && RAILED.has(r.type)) && !(A && B && A.type === "parking" && B.type === "parking") ? { kind: "rail", t: T4 } : null;
@@ -52,6 +53,12 @@ function wallsOf(rooms, W, D, ground) {
         if (cur) segs.push(cur);
     }
     return segs;
+}
+/** Where columns run straight up through these floors, or null if they can't. Rooms in feet ({ x, y, w, d }), ground first. → [{ x, y, b, d }] */
+function standsUp(floors, width, depth) {
+    const W = feet(width), D = feet(depth);
+    const fs = floors.map((list, nth) => { const rooms = list.map((r) => ({ name: r.name, type: r.type, ...box(feet(r.x), feet(r.y), feet(r.x + r.w), feet(r.y + r.d)) })); return { rooms, segs: wallsOf(rooms, W, D, nth === 0), ops: [] }; });
+    try { return placeGrid({ W, D, floors: fs, stair: fs[0].rooms.find((r) => r.type === "stairs"), lift: null, b: inch(12), d: inch(18) }).slice(0, 1).flatMap((g) => g.x.flatMap((x) => g.y.filter((y) => !g.omit.includes(x.id + y.id)).map((y) => ({ x: U.toFeet(x.at), y: U.toFeet(y.at), b: 1, d: 1.5 })))); } catch (e) { if (e.code) return null; throw e; }
 }
 /** A wall piece as a rectangle: outside walls stand inside the building line, others on their line. */
 function rectOf(s, W, D, segs) {
@@ -195,7 +202,8 @@ function build(plan, o, pick) {
         project: { siteId: o.siteId || "", name: o.name || "Residence", client: o.client || "", address: o.address || "", drawingNo: o.drawingNo || "", date: o.date, revisions: o.revisions || [{ rev: "R0", date: o.date, note: "First issue for review" }] },
         plot: { width: PW, depth: PD, facing: o.facing || g0.facing || "North", roadWidth: null, setbacks },
         building: { width: W, depth: D },
-        levels: { plinth: feet(2), storey: feet(10), headroom: feet(8), parapet: feet(3.5), slab: 0 },
+        // on stilts the ground floor is a kerb above the drive: cars roll in, people walk in
+        levels: { plinth: ground.some((r) => r.type === "parking" && /stilt/i.test(r.name)) ? feet(0.5) : feet(2), storey: feet(10), headroom: feet(8), parapet: feet(3.5), slab: 0 },
         grid, columns: { b: colB, d: colD, byLine: {} },
         openings,
         floors: floors.map((f) => ({
@@ -218,4 +226,4 @@ function build(plan, o, pick) {
     };
 }
 
-module.exports = { modelOf, wallsOf };
+module.exports = { standsUp, modelOf, wallsOf };

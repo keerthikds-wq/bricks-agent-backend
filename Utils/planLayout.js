@@ -38,11 +38,15 @@ const R = require("./planRules");
 const V = require("./vastu");
 const { makeVastuGround } = require("./planVastu");
 const { makeNarrow, NARROW } = require("./planNarrow");
+const { makeMixed } = require("./planMixed");
 const { refine } = require("./planRefine");
 const { withTopFloor } = require("./planTopFloor");
 let _nr = null;
 /** Homes for narrow plots (Utils/planNarrow), made once with this file's helpers. */
 const narrow = () => (_nr = _nr || makeNarrow({ fitWidths, makeRow, rearRow, stairBay, cellOf, bathColumn, depthRange, TOILET_D }));
+let _mx = null;
+/** Buildings with a different use on every floor (Utils/planMixed), made once with this file's helpers. */
+const mixed = () => (_mx = _mx || makeMixed({ makeRow, rearRow, cellOf, fitWidths, stairBay, mirrorRows, homeGroups, groundFloors, hubFloors, vastuFirst, narrow, NARROW, take, chain, uniqueNames, shapePenalty, spinePositions }));
 let _vg = null;
 /** The Vastu-first ground floors (Utils/planVastu), made once with this file's helpers. */
 const vastuGround = (...a) => {
@@ -1020,6 +1024,7 @@ const VASTU_LEFT_OUT = {
  * @returns { floors: [{label, rows, entrance}], notes, check, errors } or null
  */
 function planLayout(o0, { maxMs = 30000, onStep = null } = {}) {
+    if (o0.kind === "mixed") return mixed()(o0, { maxMs });
     const t0 = Date.now();
     const maxBeds = o0.D >= 40 && o0.W >= 28 ? 4 : 3;
     const o = { ...o0, maxBeds, unitsAbove: false, homeUp: o0.kind === "house" && o0.nFloors > 1 && o0.b.bhk > maxBeds, hardDeadline: t0 + maxMs };

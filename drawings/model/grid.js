@@ -3,12 +3,13 @@
  *
  * A column has to run straight from its footing to the roof, so it may only stand where there
  * is a wall (or the edge of the building) on EVERY floor — never in a room, a car bay or a
- * stair. Every set of wall lines that keeps the spans within reach is tried and scored:
+ * stair. On a floor of stilt parking it may also stand in the open, between the vehicles. Every set of wall lines that keeps the spans within reach is tried and scored:
  * spans near 10'–15', few columns, few beams showing across a ceiling, few doors to shift.
  * Where two lines cross inside a room the column is left out and the beams carry across.
  */
 const U = require("./units");
 const { Refused } = require("./errors");
+const { vehicles, isStiltBay, isTwoWheeler } = require("../../Utils/parkingBays");
 
 const MAX_SPAN = U.fromMm(6000), TOL = U.inch(4);
 const ftOf = U.toFeet;
@@ -47,13 +48,18 @@ function placeGrid({ W, D, floors, stair, lift, b, d }) {
         throw new Refused("SPAN", `Columns can't be placed: ${!xs.length ? "from side to side" : "from front to back"} there is no wall line that keeps every beam within 6 m (19'-8"). Add a wall or make the biggest room smaller, and draw the plan again.`);
     }
     const onWall = (f, x, y) => f.segs.some((s) => s.kind !== "rail" && (s.o === "h" ? Math.abs(s.at - y) <= TOL && x >= s.a - TOL && x <= s.b + TOL : Math.abs(s.at - x) <= TOL && y >= s.a - TOL && y <= s.b + TOL));
+    // under a building on stilts the columns stand among the cars, best where no car is meant to be
+    const open = floors.map((f) => f.rooms.filter((r) => isStiltBay(r) || isTwoWheeler(r)));
+    const amongCars = (i, x, y) => open[i].some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
     const memo = new Map();
     /** 0 = a wall on every floor; 100 = it would stand in a room. */
     const badness = (x, y) => {
         const k = `${x},${y}`;
         if (memo.has(k)) return memo.get(k);
         let v = 0;
-        if (x > 0 && x < W && y > 0 && y < D) v = floors.every((f) => onWall(f, x, y)) ? 0 : 100;
+        if (x > 0 && x < W && y > 0 && y < D) {
+            v = floors.every((f, i) => onWall(f, x, y) || amongCars(i, x, y)) ? 0 : 100;
+        }
         else {
             // on the outside wall: a door or window there has to shift; a car can't
             for (const f of floors) for (const op of f.ops) {
@@ -100,6 +106,15 @@ function placeGrid({ W, D, floors, stair, lift, b, d }) {
     }
     if (!found.length) throw new Refused("COLUMNS", "Columns can't be placed without one standing in a room or a beam reaching further than 6 m (19'-8\"). Walls that stand one above another on every floor fix this: draw the plan again with fewer or smaller rooms.");
     // the outer lines run through the columns' middles, so the columns sit flush with the outside walls
+    // the columns decide how many cars still fit below: a grid that keeps a car more is worth a longer beam
+    if (open[0].length) {
+        const at = (v, size, half) => Math.min(size - half, Math.max(half, v));
+        for (const f of found) {
+            const cols = f.X.flatMap((x) => f.Y.filter((y) => !f.omit.has(`${x},${y}`)).map((y) => ({ x: ftOf(at(x, W, b / 2)), y: ftOf(at(y, D, d / 2)), b: ftOf(b), d: ftOf(d) })));
+            f.cars = open[0].reduce((n, r) => n + vehicles({ name: r.name, type: r.type, x: ftOf(r.x0), y: ftOf(r.y0), w: ftOf(r.x1 - r.x0), d: ftOf(r.y1 - r.y0) }, cols).filter((v) => v.k === "car").length, 0);
+        }
+        found.sort((p, q) => p.cost - 40 * p.cars - (q.cost - 40 * q.cars));
+    }
     const place = (l, half, size) => l.map((v, i) => (i === 0 ? half : i === l.length - 1 ? size - half : v));
     return found.map((best) => {
     const x = place(best.X, b / 2, W).map((at, i) => ({ id: String.fromCharCode(65 + i + (i >= 8 ? 1 : 0)), at })), y = place(best.Y, d / 2, D).map((at, i) => ({ id: String(i + 1), at }));

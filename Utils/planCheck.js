@@ -37,7 +37,7 @@ function checkBuilding(floors, { W, D, flat = false, facing = null, party = [] }
     roomsByFloor.forEach((rooms, i) => {
         const label = floors[i].label || `Floor ${i}`;
         const stairOpenings = [...(designs[i]?.cuts?.below || []), ...(designs[i - 1]?.cuts?.above || [])];
-        const { doors, unplaced, entry } = R.planDoors(rooms, { W, D, entry: i === 0, stairOpenings, facing });
+        const { doors, unplaced, entry } = R.planDoors(rooms, { W, D, entry: i === 0, stairOpenings, facing, party });
         const here = [];
         const tag = (f) => ({ ...f, floor: label });
         // where you start on this floor: the main door below, the stair arrival above

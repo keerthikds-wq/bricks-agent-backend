@@ -5,6 +5,7 @@
 const U = require("../model/units");
 const { box, hits, grow, inside } = require("../model/geom");
 const { C, L } = require("../drawing/sheet");
+const { vehicles } = require("../../Utils/parkingBays");
 const IN = (v) => U.inch(v);
 
 /**
@@ -71,7 +72,14 @@ function layout(rooms, cols, doors, swingOf, more = []) {
         else if (t === "pooja") put("pooja", r, Math.min(w, d, IN(40)) - IN(4), IN(16), ["t", "r", "l", "b"], { walk: 14, extra: 1 });
         else if (t === "study" || t === "office") { const k = put("desk", r, IN(48), IN(24), ["t", "r", "l", "b"], { extra: 1 }); if (!k && big) put("desk", r, IN(40), IN(22), ["t", "r", "l", "b"], { extra: 1 }); }
         else if (t === "store") put("shelf", r, Math.round(Math.max(w, d) * 0.8), IN(15), w >= d ? ["t", "b"] : ["l", "r"], { walk: 18, extra: 1 });
-        else if (t === "parking") {
+        else if (t === "parking" && /stilt/i.test(r.name)) {
+            // the same cars the floor plan shows, between the columns
+            const ft = U.toFeet, posts = cols.map((c) => ({ x: ft((c.x0 + c.x1) / 2), y: ft((c.y0 + c.y1) / 2), b: ft(c.x1 - c.x0), d: ft(c.y1 - c.y0) }));
+            for (const q of vehicles({ name: r.name, type: t, x: ft(r.x0), y: ft(r.y0), w: ft(w), d: ft(d) }, posts)) {
+                const m = box(U.feet(q.x - q.w / 2), U.feet(q.y - q.d / 2), U.feet(q.x + q.w / 2), U.feet(q.y + q.d / 2));
+                if (inside(m, r)) add("car", r, m, "b", { pad: 2 });
+            }
+        } else if (t === "parking" && !/two-wheeler/i.test(r.name)) {
             const along = d >= IN(180) ? "y" : "x", [cw, cl] = [IN(70), IN(168)], n = Math.min(2, Math.floor((along === "y" ? w : d) / IN(100))), shifts = [];   // towards the walls, so the way between them stays free
             for (let a = -8; a <= 8; a++) for (let b = -4; b <= 4; b++) shifts.push([IN(a * 4), IN(b * 5)]);
             shifts.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));

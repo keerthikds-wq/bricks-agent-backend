@@ -25,7 +25,7 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
 (async () => {
     console.log("\nProject life tests\n" + "=".repeat(60));
     const mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 90000 } });
-    Object.assign(process.env, { URL: mongo.getUri(), SECRET: "life_secret", SESSION_SECRET: "life_session", NODE_ENV: "test", ALLOWED_ORIGINS: "" });
+    Object.assign(process.env, { URL: mongo.getUri(), SECRET: "life_secret", SESSION_SECRET: "life_session", NODE_ENV: "test", ALLOWED_ORIGINS: "", BILLING: "on" });
     await mongoose.connect(process.env.URL);
     const { app } = require(path.join(REPO, "index.js"));
     const M = (n) => require(path.join(REPO, "Model", n));

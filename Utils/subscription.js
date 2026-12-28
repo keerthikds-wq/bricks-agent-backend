@@ -21,6 +21,12 @@ const PLANS = {
     pro:     { key: "pro",     label: "Pro",        price_inr: 999, max_projects: 5, duration_days: 30 },
 };
 
+/**
+ * Is anyone being charged yet? Off until `BILLING=on` is set on the server: while there is no way
+ * to pay, no builder may be stopped by a plan, so sites are unlimited and nothing expires.
+ */
+const billingOn = () => /^on$/i.test(String(process.env.BILLING || "").trim());
+
 const BASE_FEATURES = [
     "AI site plan, floor plan & Vastu check",
     "BOQ + cost estimation & quotations",
@@ -59,6 +65,20 @@ async function getStatus(user) {
             days_remaining: null,
             max_projects: null,
             projects_used: 0,
+            can_create_project: true,
+            expires_at: null,
+        };
+    }
+
+    if (!billingOn()) {
+        return {
+            role: "builder",
+            plan: "free",
+            status: "active",
+            billing: false,
+            days_remaining: null,
+            max_projects: null,
+            projects_used: await Project.activeCountForBuilder(user._id),
             can_create_project: true,
             expires_at: null,
         };
@@ -138,4 +158,4 @@ function requireActivePlan(action = "create_project") {
     };
 }
 
-module.exports = { PLANS, TRIAL_DAYS, publicPlans, getStatus, requireActivePlan, limitsFor: (p) => PLANS[p] || PLANS.trial };
+module.exports = { billingOn, PLANS, TRIAL_DAYS, publicPlans, getStatus, requireActivePlan, limitsFor: (p) => PLANS[p] || PLANS.trial };

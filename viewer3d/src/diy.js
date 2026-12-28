@@ -27,7 +27,7 @@ const NAMES = {
 };
 const SHADE = { stone: "#a39a8c", brick: "#a4553a", concrete: "#a9a49c", wood: "#8a5a35", laterite: "#9d4e36", accent: "#7a5a44", glass: "#bfdce3", ms: "#3b3a38", slats: "#8a5a36", jaali: "#c46a43", balustrade: "#efe8da", solid: "#e8e1d4", acp: "#3a3f46" };
 const HALF = 0.37;                                            // the face of a wall, from the line on the plan
-const STAY = new Set(["counter", "uppers", "wc", "basin", "shower", "car"]);     // where their pipes are
+const STAY = new Set(["counter", "uppers", "wc", "basin", "shower", "car", "scooter"]);     // where their pipes are
 const BACKED = new Set(["sofa", "chaise", "bed", "wardrobe", "tvunit", "nightstand", "dresser", "desk", "shelf", "console", "mandir", "fridge", "washer", "armchair"]);
 const SIZES = { sofa: [4.5, 8.5], wardrobe: [3, 10], table: [3, 8], rug: [4, 11], shelf: [2, 8], tvunit: [4, 8], bed: [3.2, 6.6], desk: [3, 7], console: [2.4, 6], mandir: [1.8, 4.5] };
 const TITLES = { looks: "Looks", wall: "Walls", feature: "Feature wall", floor: "Floor", curtain: "Curtains", items: "Furniture", sofa: "Sofa", bed: "Bed", wood: "Woodwork", kitchen: "Kitchen", rug: "Rug", style: "Style", palette: "Colours", paint: "Wall colour", trim: "Trim", frontWall: "Wall by the door", rail: "Railings", windows: "Windows", roof: "Roof", screen: "Screens", idea: "Your idea" };
@@ -202,7 +202,7 @@ export function createDiy(A) {
     if (!open || tab !== "items" || !inside() || !e.isPrimary || e.target !== A.dom || !room || drag) return;
     aim(e); const b = touched(...room);
     if (!b) return;
-    if (STAY.has(b.p.k)) { A.hint(b.p.k === "car" ? "The car stays in its parking" : "This stays where its pipes are"); return; }
+    if (STAY.has(b.p.k)) { A.hint(b.p.k === "car" || b.p.k === "scooter" ? "This stays in its parking" : "This stays where its pipes are"); return; }
     e.stopPropagation();
     if (!picked || picked.i !== b.i || picked.fi !== room[0]) { picked = { p: { ...b.p }, i: b.i, fi: room[0] }; mark(); show(); }
     const g = point(room[0]); drag = { id: e.pointerId, from: [e.clientX, e.clientY], off: g ? [picked.p.x - g[0], picked.p.z - g[1]] : [0, 0], was: { ...picked.p }, on: false };

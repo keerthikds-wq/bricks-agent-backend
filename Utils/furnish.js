@@ -16,6 +16,7 @@
  * Sizes are ordinary Indian ones: a 6' × 6'6" queen bed, a 2' deep wardrobe,
  * a 2' counter at 2'10", a 7' three-seater.
  */
+const { vehicles, isTwoWheeler, isStiltBay } = require("./parkingBays");
 const r2 = (v) => Math.round(v * 100) / 100;
 
 /* ───────────── each piece as solids: [u0, v0, u1, v1, y0, y1, colour] from its centre ───────────── */
@@ -39,6 +40,7 @@ const SOLIDS = {
     wc: (p) => [[-p.w / 2, -p.d / 2, p.w / 2, p.d / 2, 0, 1.4, "#FAFAF7"]],
     shower: () => [],
     swing: (p) => [[-p.w / 2, -p.d / 2, p.w / 2, p.d / 2, 1.2, 1.6, WOOD]],
+    scooter: (p) => [[-p.w * 0.3, -p.d / 2, p.w * 0.3, p.d / 2, 0.5, 2.5, "#8f2f1d"], [-p.w / 2, p.d * 0.2, p.w / 2, p.d * 0.3, 2.5, 3.4, "#17181a"]],
     car: (p) => [[-p.w / 2, -p.d / 2, p.w / 2, p.d / 2, 0.7, 2.9, "#B4532A"], [-p.w / 2 + 0.35, -p.d * 0.24, p.w / 2 - 0.35, p.d * 0.18, 2.9, 4.6, "#38424F"]],
 };
 const COLOUR = { wardrobe: WOOD, nightstand: WOOD, tvunit: "#4C525C", coffee: WOOD, side: WOOD, fridge: "#B9BDC1", mandir: "#C8922E", shelf: WOOD, washer: "#F4F4F0", console: WOOD, dresser: WOOD };
@@ -214,6 +216,7 @@ const TALL = new Set(["wardrobe", "shelf", "fridge", "mandir"]);
  * floor's doors and windows ({kind, o, at, a, b}).
  */
 function furnishRoom(r, zones, openings = []) {
+    if (isStiltBay(r) || isTwoWheeler(r)) return vehicles(r).map((v) => ({ k: v.k, x: v.x, z: v.y, w: v.w, d: v.d, h: v.k === "car" ? 4.9 : 3.9, r: v.across ? 90 : 180, keep: 3 }));
     const layout = LAYOUTS[r.type];
     if (!layout) return [];
     const mine = zones.filter((q) => q.x1 > r.x && q.x0 < r.x + r.w && q.z1 > r.y && q.z0 < r.y + r.d);

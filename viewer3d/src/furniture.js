@@ -3,6 +3,7 @@
 // floor, its back at −d/2. Sizes come from the plan, so a 5' bed is 5' wide.
 import { block, bend, cushion, pillow, turned, bar, sheet } from "./kit.js";
 import { car } from "./car.js";
+import { scooter } from "./scooter.js";
 
 const WALNUT = "#8a5a38", OAK = "#b98a5c", DARK = "#4a2f20", LINEN = "#d9d0c1", CREAM = "#ece5d8", TAN = "#a5532c", BRASS = "#b08a4c", BLACK = "#1d1c1b", SAND = "#c2a684", CLAY = "#bb8a68", RUST = "#b0683f", OLIVE = "#7d7a52", WHITE = "#f4f2ec";
 
@@ -223,7 +224,7 @@ export const PIECES = {
     for (const x of [-1, 1]) { K.add("wood", OAK, block(0.12, 0.12, d - 0.1, 0.03), x * (w / 2 - 0.08), 2.25, 0); for (const z of [-1, 1]) K.add("metal", BRASS, bar([x * (w / 2 - 0.06), 1.3, z * (d / 2 - 0.12)], [x * (w / 2 - 0.06), top, z * 0.3], 0.03, 0.03, 6)); }
     K.add("fabric", CREAM, cushion(w - 0.3, 0.32, d - 0.3, { r: 0.1, puff: 0.05 }), 0, 1.58, 0.04); K.add("fabric", RUST, pillow(1.3, 1.2, 0.45, 2), -w / 2 + 0.85, 2.25, -d / 2 + 0.42, -14); K.add("fabric", OLIVE, pillow(1.3, 1.2, 0.45, 4), w / 2 - 0.85, 2.25, -d / 2 + 0.42, -14);
   },
-  car,
+  car, scooter,
 };
 
 /** Model every piece on a floor into `K`. */

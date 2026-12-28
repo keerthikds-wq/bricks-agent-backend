@@ -79,6 +79,22 @@ const eq = (n, a, e) => check(`${n} = ${JSON.stringify(e)}`, JSON.stringify(a) =
     eq("and a cupboard", (await draw({ built_up_sqft: 90 })).status, 400);
 
     const flat = await Project.create({ name: "Flat 4B", builder_id: me._id });
+    // a building with a different use on every floor
+    r = await draw({ plot_width: 30, plot_length: 40, type: "mixed", prompt: "as per vastu", floors: 1, floor_uses: ["parking", "rooms", "home2"] });
+    eq("each floor different: it draws", [r.status, r.body.data && r.body.data.type], [201, "mixed"]);
+    eq("…every floor, whatever 'floors' said", r.body.data.floors.map((f) => f.label.split(" — ")[0]), ["Ground floor", "First floor", "Second floor"]);
+    fp = await Art.findOne({ project_id: site._id, kind: "floor_plan" }).sort({ createdAt: -1 }).lean();
+    eq("…and the uses are kept, to open it again", [fp.input.floor_uses, fp.input.floors], [["parking", "rooms", "home2"], 3]);
+    check("…with the columns the cars stand between", fp.result.floors[0].geometry.rooms.some((q) => (q.columns || []).length > 3));
+    const n0 = await Art.countDocuments({ project_id: site._id, kind: "floor_plan" });
+    for (const [what, uses] of [["no list", undefined], ["parking upstairs", ["home1", "parking"]], ["an unknown use", ["spa"]], ["five floors", ["parking", "home1", "home1", "home1", "home1"]]]) {
+        r = await draw({ plot_width: 30, plot_length: 40, type: "mixed", floor_uses: uses });
+        check(`${what} is refused, in words`, r.status === 400 && /what each floor is for/.test(r.body.message), `${r.status} ${r.body.message}`);
+    }
+    r = await draw({ plot_width: 16, plot_length: 30, type: "mixed", floor_uses: ["parking", "home2"] });
+    check("land too small for it is said plainly", r.status === 400 && /do not fit/.test(r.body.message), `${r.status} ${r.body.message}`);
+    eq("…and nothing was kept", await Art.countDocuments({ project_id: site._id, kind: "floor_plan" }), n0);
+
     r = await api.post(`/api/projects/${flat._id}/ai/floor-plan`).set(as(me)).send({ prompt: "2bhk flat", type: "flat", area_sqft: 1100 });
     eq("a flat has no plot and needs none", r.status, 201);
     eq("…and leaves no site plan behind", await Art.countDocuments({ project_id: flat._id, kind: "site_plan" }), 0);

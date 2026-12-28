@@ -133,7 +133,7 @@ function report(rooms, o) {
     const out = [];
     for (const r of rooms) {
         const rule = RULES[r.type];
-        if (!rule) continue;
+        if (!rule || (r.type === "parking" && /stilt|two-wheeler/i.test(r.name))) continue;      // a whole open floor stands in no one corner
         const zone = zoneOf(r.x + r.w / 2, r.y + r.d / 2, W, D, facing);
         const v = verdict(r.type, zone);
         out.push({ name: r.name, type: r.type, zone, zone_name: NAME[zone], verdict: v, ideal: rule.ideal.map((z) => NAME[z]), why: rule.why, weight: rule.weight });
@@ -196,8 +196,20 @@ function breaches(rooms, o) {
     return out;
 }
 
+/** The door of a home behind stilt parking: on the wall its living shares with the parking, at the Vastu end. */
+function stiltDoor(rooms, facing) {
+    for (const room of rooms.filter((r) => r.type === "living")) for (const from of rooms.filter((r) => r.type === "parking" && Math.abs(r.y + r.d - room.y) < 0.06)) {
+        const s0 = Math.max(room.x, from.x), s1 = Math.min(room.x + room.w, from.x + from.w), dw = 3.5;
+        if (s1 - s0 < dw + 1) continue;
+        const side = facing ? doorSide(facing) : 0, a = side > 0 ? s1 - 0.5 - dw : s0 + 0.5;
+        return { room, from, at: room.y, a, b: a + dw };
+    }
+    return null;
+}
+
 /** The main door of a floor: the living's (or the entry room's) front wall, at its Vastu end. */
 function entryDoorFor(rooms, W, facing) {
+    if (rooms.some((r) => r.type === "parking" && /stilt/i.test(r.name))) { const d = stiltDoor(rooms, facing); return d && { a: d.a, b: d.b }; }
     const front = rooms.filter((r) => Math.abs(r.y) < 0.05 && r.type !== "parking");
     const e = front.find((r) => r.type === "living") || front.find((r) => r.type === "sitout") || front.sort((a, b) => b.w * b.d - a.w * a.d)[0];
     if (!e) return null;
@@ -208,4 +220,4 @@ function entryDoorFor(rooms, W, facing) {
     return { a, b: a + dw };
 }
 
-module.exports = { zoneOf, report, penalty, breaches, verdict, entranceOf, doorSide, entryDoorFor, RULES, NAME, DIR8, compass, facingDegrees };
+module.exports = { zoneOf, report, penalty, breaches, verdict, entranceOf, doorSide, entryDoorFor, stiltDoor, RULES, NAME, DIR8, compass, facingDegrees };

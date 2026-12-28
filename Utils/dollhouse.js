@@ -262,7 +262,9 @@ function dollhouse(floors, opts = {}) {
     const flat = opts.kind === "flat";
     // a sloped roof (Kerala, Mangalorean, tropical…): no walkable terrace, so no flight up to one
     const terrace = !flat && opts.terrace !== false;
-    const plinth = flat ? 0.5 : PLINTH;
+    const stilt = !flat && floors[0].geometry.rooms.some((r) => r.type === "parking" && /stilt/i.test(r.name));
+    // on stilts the whole ground floor is a kerb above the drive, so cars roll in and people walk through
+    const plinth = flat || stilt ? 0.5 : PLINTH;
     const baseOf = (i) => plinth + i * FLOOR_H;
     const stairsReport = [];
 
@@ -276,11 +278,11 @@ function dollhouse(floors, opts = {}) {
     // ── the plot: ground, road, compound wall with a gate, a drive, trees ──
     const S = out.site;
     // a car porch is at the level of the drive; the rest of the house stands on its plinth
-    const bays = g0.rooms.filter((r) => r.type === "parking" && near(r.y, 0));
+    const bays = stilt ? [] : g0.rooms.filter((r) => r.type === "parking" && near(r.y, 0));
     const hole = bays[0] && { x: near(bays[0].x, 0) ? -0.25 : bays[0].x + T / 2, y: -0.25, w: 0, d: 0 };
     if (hole) { const r = bays[0]; hole.w = (near(r.x + r.w, W) ? W + 0.25 : r.x + r.w - T / 2) - hole.x; hole.d = r.y + r.d - T / 2 - hole.y; }
     for (const rc of slabMinus({ x: -0.25, y: -0.25, w: W + 0.5, d: D + 0.5 }, flat ? null : hole)) S.boxes.push(box(rc.x, 0, rc.y, rc.x + rc.w, plinth, rc.y + rc.d, "plinth"));
-    if (!flat) siteBoxes(S, { W, D, g0, plinth, opts, park: bays[0] || null });
+    if (!flat) siteBoxes(S, { W, D, g0, plinth, opts, park: bays[0] || (stilt && g0.rooms.find((r) => r.type === "parking" && near(r.y, 0))) || null });
 
     // ── the stairs, designed first: each floor's wall cuts, slab well and arrival come from them ──
     const designs = [];
@@ -346,6 +348,13 @@ function dollhouse(floors, opts = {}) {
                 F.walls.inside.push(...solid);
                 F.detail.push(...extra);
             }
+        }
+        // on stilts: the building's columns, each on its own face of the house, the inner ones among the cars
+        if (i === 0) for (const c of new Map(g.rooms.flatMap((r) => r.columns || []).map((q) => [`${q.x},${q.y}`, q])).values()) {
+            const x0 = c.x < 1 ? -T / 2 : c.x > W - 1 ? W + T / 2 - c.b : c.x - c.b / 2, z0 = c.y < 1 ? -T / 2 : c.y > D - 1 ? D + T / 2 - c.d : c.y - c.d / 2;
+            const face = c.y < 1 ? F.walls.front : c.y > D - 1 ? F.walls.back : c.x < 1 ? F.walls.left : c.x > W - 1 ? F.walls.right : F.walls.inside;
+            const col = box(x0, 0, z0, x0 + c.b, base + FLOOR_H - SLAB, z0 + c.d, "ext");
+            face.push(col); stops.push(col);
         }
         // the porch's columns, at the corners of the house it holds up
         if (i === 0 && bays[0] && !flat) {

@@ -121,7 +121,7 @@ async function run({
         return {
             ok: false,
             limitReached: true,
-            message: `Daily AI limit of ${quota.limit} reached. Upgrade your plan or come back tomorrow.`,
+            message: `Daily AI limit of ${quota.limit} reached. ${require("./subscription").billingOn() ? "Upgrade your plan or come back" : "Please come back"} tomorrow.`,
             usage: quota,
         };
     }

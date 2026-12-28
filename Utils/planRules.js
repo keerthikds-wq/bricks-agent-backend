@@ -92,6 +92,8 @@ const roleOf = (r) => (r.type === "living" && /lounge/i.test(r.name) ? "lounge" 
 const isCirc = (r) => CIRC.has(roleOf(r));
 /** The lobby of a common stair (rental floors): shared by every unit, part of no home. */
 const isCommon = (r) => r.type === "passage" && /stair lobby|common lobby|landing/i.test(r.name);
+/** Cars under the building: people walk through it to the stair, the toilet and a home behind. */
+const isStilt = (r) => r.type === "parking" && /stilt|two-wheeler/i.test(r.name);
 const label = (r) => r.name;
 
 /**
@@ -103,9 +105,9 @@ function hostsFor(u, rooms) {
     const R = (r) => roleOf(r);
     const circ = (r) => isCirc(r) && r.type !== "sitout";
     if (t === "bathroom" || t === "dress") return [(r) => /bedroom/.test(r.type), (r) => R(r) === "passage" || R(r) === "lounge"];
-    if (t === "toilet") return [(r) => R(r) === "passage" || R(r) === "lounge"];
+    if (t === "toilet") return [(r) => (R(r) === "passage" && !isCommon(r)) || R(r) === "lounge", isStilt, isCommon];
     if (t === "kitchen") return [(r) => r.type === "dining", (r) => r.type === "living" || R(r) === "passage" || R(r) === "lounge"];
-    if (t === "store" || t === "utility") return [(r) => r.type === "kitchen" || r.type === "utility", (r) => R(r) === "passage" || R(r) === "dining" || R(r) === "lounge"];
+    if (t === "store" || t === "utility") return [(r) => r.type === "kitchen" || r.type === "utility", (r) => R(r) === "passage" || R(r) === "dining" || R(r) === "lounge", isStilt];
     if (t === "balcony") return [(r) => R(r) === "lounge" || R(r) === "living" || R(r) === "passage", (r) => /bedroom/.test(r.type)];
     if (t === "parking") return [(r) => R(r) === "living" || R(r) === "passage"];
     if (t === "pooja") return [(r) => r.type === "living" || r.type === "dining" || R(r) === "passage" || R(r) === "lounge"];
@@ -119,7 +121,7 @@ function hostsFor(u, rooms) {
  * @param opts    { W, D, entry: true|false, stairOpenings: [{o, at, a, b}] }
  * @returns { doors: [{o, at, a, b, from, to, kind: "door"|"opening"|"main"|"gap", swing}], unplaced: [room names] }
  */
-function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = null } = {}) {
+function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = null, party = [] } = {}) {
     const doors = [];
     const unplaced = [];
     const byId = (id) => rooms[id];
@@ -131,7 +133,13 @@ function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = nul
     if (entry) {
         const front = rooms.filter((r) => near(r.y, 0) && r.type !== "parking");
         entryRoom = front.find((r) => r.type === "living") || front.find((r) => r.type === "sitout") || front.sort((a, b) => b.w * b.d - a.w * a.d)[0] || null;
-        if (entryRoom) {
+        // cars across the front: a home behind them has its door off the parking; with no home, the way in is the stair lobby
+        const behind = rooms.some(isStilt) ? require("./vastu").stiltDoor(rooms, facing) : null;
+        if (behind) {
+            entryRoom = behind.room;
+            const dd = { o: "h", at: r2(behind.at), a: r2(behind.a), b: r2(behind.b), from: behind.from.id, to: entryRoom.id, kind: "main", swing: entryRoom.id };
+            doors.push(dd); claim(entryRoom, dd);
+        } else if (entryRoom && !(isCommon(entryRoom) && rooms.some(isStilt))) {
             const dw = Math.min(DOOR.main, entryRoom.w - 2);
             // vastu: the door in the half of the front wall towards the auspicious corner — right up
             // to the living's end when that end is an inside wall (not the building's corner)
@@ -150,6 +158,22 @@ function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = nul
         for (const p of rooms.filter((r) => isCommon(r) && near(r.y, 0))) {
             const gw = Math.min(p.w - 1, 4);
             doors.push({ o: "h", at: 0, a: r2(p.x + (p.w - gw) / 2), b: r2(p.x + (p.w + gw) / 2), from: null, to: p.id, kind: "gap", swing: null });
+        }
+    }
+
+    // a stilt floor is open: the car bays join each other and the stair lobby
+    if (entry) for (const p of rooms.filter(isStilt)) {
+        // on its open sides it stands on pillars, not walls: wide open; its columns carry it
+        for (const [side, on, o, at, lo, len] of [["left", near(p.x, 0), "v", 0, p.y, p.d], ["right", near(p.x + p.w, W), "v", W, p.y, p.d], ["back", near(p.y + p.d, D), "h", D, p.x, p.w]]) {
+            if (!on || party.includes(side)) continue;
+            doors.push({ o, at: r2(at), a: r2(lo + 0.5), b: r2(lo + len - 0.5), from: null, to: p.id, kind: "gap", swing: null });
+        }
+        for (const q of rooms) {
+            if (q === p || !(isCommon(q) || (isStilt(q) && q.id > p.id))) continue;
+            const w = sharedWall(p, q);
+            if (!w || w.len < 3) continue;
+            const open = isCommon(q) ? Math.min(w.len - 0.5, 3.5) : w.len - 0.6, mid = (w.s0 + w.s1) / 2;
+            doors.push({ o: w.o, at: r2(w.at), a: r2(mid - open / 2), b: r2(mid + open / 2), from: p.id, to: q.id, kind: "opening", swing: null });
         }
     }
 
@@ -190,25 +214,31 @@ function planDoors(rooms, { W, D, entry = true, stairOpenings = [], facing = nul
         .map((u) => ({ u, n: rooms.filter((h) => h !== u && sharedWall(h, u)).length }))
         .sort((p, q) => p.n - q.n).map((p) => p.u);
     const placed = new Set();
-    let progress = true;
-    while (progress) {
+    // an attached bath (or dressing room) waits for its bedroom's door rather than open onto the passage
+    let progress = true, wait = true;
+    while (progress || wait) {
+        if (!progress) wait = false;
         progress = false;
         for (const u of order) {
             if (placed.has(u.id)) continue;
             const prefs = hostsFor(u, rooms);
+            const roomFor = (h) => { const w = sharedWall(h, u); return !!w && w.len >= (u.type === "dress" ? DOOR.room : DOOR.wet) + 0.5; };
+            if (wait && (u.type === "bathroom" || u.type === "dress") && rooms.some((h) => /bedroom/.test(h.type) && !placed.has(h.id) && roomFor(h))) continue;
             let best = null;
             prefs.forEach((ok, rank) => {
                 for (const h of rooms) {
                     if (h === u || !ok(h)) continue;
                     // a non-circulation host (bedroom, kitchen) must itself already have its door
-                    if (!isCirc(h) && !placed.has(h.id)) continue;
+                    if (!isCirc(h) && !isStilt(h) && !placed.has(h.id)) continue;
                     const w = sharedWall(h, u);
                     if (!w) continue;
                     const dw = WET.has(u.type) ? DOOR.wet : DOOR.room;
                     if (w.len < dw + 0.5) continue;
                     const pos = doorOnWall(w, dw, u, h, used);
                     if (!pos) continue;
-                    const score = rank * 100 - w.len - (pos.atCorner ? 5 : 0) * -1;
+                    // one bath to a bedroom before a second for the same one
+                    const has = u.type === "bathroom" && doors.some((d) => d.from === h.id && d.to != null && rooms[d.to].type === "bathroom");
+                    const score = rank * 100 - w.len - (pos.atCorner ? 5 : 0) * -1 + (has ? 50 : 0);
                     if (!best || score < best.score) best = { score, h, w, pos, dw };
                 }
             });
@@ -273,7 +303,7 @@ function validateAccess(rooms, doors, { start }) {
         const id = queue.shift();
         const r = rooms[id];
         // you walk THROUGH only circulation (and the stair, which is where you arrive)
-        const through = isCirc(r) || r.type === "stairs";
+        const through = isCirc(r) || r.type === "stairs" || isStilt(r);
         for (const n of adj.get(id)) {
             if (reached.has(n)) continue;
             const m = rooms[n];
@@ -300,7 +330,7 @@ function validateAccess(rooms, doors, { start }) {
     for (const d of doors) {
         if (d.kind !== "door") continue;
         const u = rooms[d.to], h = d.from != null ? rooms[d.from] : null;
-        if (u && u.type === "toilet" && h && !["passage", "lounge"].includes(roleOf(h))) {
+        if (u && u.type === "toilet" && h && !["passage", "lounge"].includes(roleOf(h)) && !isStilt(h)) {
             out.push(finding("toilet_access", "error", `The common toilet opens into ${h.name} — it should open onto a lobby or passage.`, [u.name, h.name]));
         }
         if (u && u.type === "kitchen" && h && !["dining", "living", "passage", "lounge"].includes(roleOf(h))) {
@@ -379,6 +409,7 @@ function validateVentilation(rooms, W, D, party = []) {
 function validateStacking(floorsRooms) {
     const out = [];
     for (let i = 1; i < floorsRooms.length; i++) {
+        if (floorsRooms[i - 1].some(isStilt)) continue;      // over parking the pipes run under the slab, in the open
         const below = floorsRooms[i - 1].filter((r) => WET.has(r.type) || r.type === "kitchen");
         for (const r of floorsRooms[i].filter((q) => WET.has(q.type))) {
             const over = below.some((b) => overlap({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.d }, { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.d }) > 4);
@@ -409,4 +440,4 @@ function wetOver(floorsRooms) {
 
 const fi = (f) => { const i = Math.round(f * 12); return `${Math.floor(i / 12)}'-${i % 12}"`; };
 
-module.exports = { isCommon, roleOf, roomsOf, sharedWall, planDoors, validateAccess, validateDoors, validateSizes, validateVentilation, validateStacking, wetOver, swingBox, touchesOutside, isCirc, MIN, CIRC };
+module.exports = { isCommon, isStilt, roleOf, roomsOf, sharedWall, planDoors, validateAccess, validateDoors, validateSizes, validateVentilation, validateStacking, wetOver, swingBox, touchesOutside, isCirc, MIN, CIRC };

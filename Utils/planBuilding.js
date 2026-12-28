@@ -16,6 +16,7 @@
  *             master and other bedrooms, a family lounge and a balcony above.
  *   rental    G+N with one self-contained unit per floor and a common stair
  *             at the front.
+ *   mixed     every floor its own use (Utils/planMixed): parking, a home to let, guest rooms…
  *   flat      one apartment unit: no plot, no setbacks, no stairs; the main
  *             door opens from the lobby and "facing" is the door's direction.
  *
@@ -25,6 +26,7 @@
  */
 const P = require("./planDrawing");
 const { planLayout } = require("./planLayout");
+const { isStiltBay, isTwoWheeler } = require("./parkingBays");
 const { checkBuilding } = require("./planCheck");
 const Rules = require("./planRules");
 const Vastu = require("./vastu");
@@ -48,8 +50,9 @@ const TYPE_ALIASES = {
     duplex: "duplex", villa: "duplex", villament: "duplex", row_house: "duplex", rowhouse: "duplex",
     rental: "rental", apartment_building: "rental", multi_unit: "rental", building: "rental",
     flat: "flat", apartment: "flat",
+    mixed: "mixed",
 };
-const LABELS = { house: "Independent house", duplex: "Duplex / villa", rental: "Rental floors", flat: "Apartment flat" };
+const LABELS = { house: "Independent house", duplex: "Duplex / villa", rental: "Rental floors", flat: "Apartment flat", mixed: "Building with different floors" };
 
 /** Pull the building type from an explicit field or from the brief itself. */
 function typeOf(type, brief) {
@@ -141,6 +144,7 @@ function unitSpec(b, beds, pin) {
  * resolve — and then its findings are shown, never hidden.
  */
 function planBuilding(args) {
+    if (args.type === "mixed") return mixedBuilding(args);
     const { brief, type, floors = 1, facing = "North", fpWidth, fpDepth, setbacks = null, plotWidth = null } = args;
     // a side with no gap is a wall shared with the neighbour: no windows on it
     const partyWall = !setbacks || typeOf(type, brief) === "flat" ? [] : setbacks.oneSide ? "either" : [...(setbacks.left === 0 ? ["left"] : []), ...(setbacks.right === 0 ? ["right"] : [])];
@@ -179,6 +183,22 @@ function planBuilding(args) {
     lnotes.push(...missingFrom(b, { floors: legacy.floors, notes: lnotes }));
     if (errs(legacyCheck) > 0) lnotes.unshift(TOO_TIGHT);
     return { ...legacy, notes: dedupe(lnotes), check: legacyCheck, footprint: { width: fpWidth, depth: fpDepth }, planner: "rows" };
+}
+
+/** A different use on every floor. Null when nothing keeps the rules: a building for tenants is never drawn as a sketch. */
+function mixedBuilding({ brief, uses, facing = "North", fpWidth, fpDepth, setbacks = null, plotWidth = null }) {
+    const partyWall = !setbacks ? [] : setbacks.oneSide ? "either" : ["left", "right"].filter((k) => setbacks[k] === 0);
+    const b = { ...P.readBrief(brief, uses.length), parking: false, sitout: false };
+    // the drawing engine itself says whether columns, doors and openings all have their room
+    const { modelOf } = require("../drawings/model/fromPlan"), { inch } = require("../drawings/model/units");
+    const draws = (path, { W, D }, party) => {
+        const floors = path.map((c, i) => ({ label: `Floor ${i}`, rows: c.rows, entrance: i === 0 })), check = checkBuilding(floors, { W, D, facing: b.vastu ? facing : null, party });
+        const drawn = drawBuilding({ floors, check, type: "mixed", party }, { fpWidth: W, fpDepth: D, plotWidth: W, plotDepth: D, facing, title: "" });
+        try { modelOf({ floors: drawn, opts: { plot: { width: W, depth: D }, setbacks: {} } }, { date: "2000-01-01", facing, column: { b: inch(12), d: inch(18) } }); return true; } catch (e) { if (e.code) return false; throw e; }
+    };
+    const r = planLayout({ kind: "mixed", uses, b, draws, W: fpWidth, D: fpDepth, facing, partyWall, frontGap: setbacks ? setbacks.front : undefined, plotWidth });
+    if (!r) return null;
+    return { type: "mixed", label: LABELS.mixed, floors: r.floors, notes: dedupe(r.notes), brief: b, check: r.check, footprint: { width: r.W, depth: r.D }, planner: "circulation", party: r.party, uses: r.uses, stands: r.stands, draws: r.draws, columns: r.columns };
 }
 
 /** Said first when no layout keeps every rule: the drawing is a sketch, and why. */
@@ -312,6 +332,10 @@ function drawBuilding(planned, { fpWidth, fpDepth, plotWidth, plotDepth, facing,
             rows: fl.rows, fpWidth: W, fpDepth: D, plotWidth, plotDepth, facing, title, floorLabel: fl.label, entrance: fl.entrance,
             plan: ck ? { rooms: ck.rooms, doors: ck.doors, stair: ck.design, toTerrace: i === planned.floors.length - 1, party: planned.party || [] } : null,
         });
+        // under a building on stilts the columns are part of the plan: cars stand between them
+        if (i === 0 && planned.columns) for (const r of d.geometry.rooms.filter((q) => isStiltBay(q) || isTwoWheeler(q))) {
+            r.columns = planned.columns.filter((c) => c.x > r.x - 0.6 && c.x < r.x + r.w + 0.6 && c.y > r.y - 0.6 && c.y < r.y + r.d + 0.6);
+        }
         return { label: fl.label, svg: d.svg, rooms: d.rooms, geometry: d.geometry };
     });
 }

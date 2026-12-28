@@ -426,6 +426,7 @@ exports.progressReport = async (req, res) => {
 const plans = require("../Utils/planDrawing");
 const building = require("../Utils/planBuilding");
 const { planInWorker } = require("../Utils/planWorker");
+const { readUses } = require("../Utils/planMixed");
 const plan3d = require("../Utils/plan3d");
 const { planToWadi } = require("../Utils/planToWadi");
 const { wallQuantities } = require("../Utils/wallQuantities");
@@ -592,7 +593,10 @@ async function drawFloorPlan({ body, project, userId, ready = null }) {
 
         const kind   = building.typeOf(body.type, brief);
         const facing = String(body.facing || (await lastFacing(project)) || "North").slice(0, 20);
-        const floors = Math.max(1, Math.min(4, Number(body.floors) || Number(project.floors) || 1));
+        // a building with a different use on every floor says them all, ground first
+        const uses = kind === "mixed" ? readUses(body.floor_uses) : null;
+        if (kind === "mixed" && !uses) throw no(400, "Choose what each floor is for. Parking can only be on the ground floor.");
+        const floors = uses ? uses.length : Math.max(1, Math.min(4, Number(body.floors) || Number(project.floors) || 1));
 
         // a flat has no plot: its footprint comes from its carpet area
         let plot, fp, sb, buildable = 0, asked = 0, site = null;
@@ -620,7 +624,8 @@ async function drawFloorPlan({ body, project, userId, ready = null }) {
             if (plot.from === "request") site = { land, last: await lastSite(project) };
         }
 
-        let planned = ready || await planInWorker({ brief, type: kind, floors, facing, fpWidth: fp.width, fpDepth: fp.depth, setbacks: kind === "flat" ? null : sb, plotWidth: plot.width });
+        let planned = ready || await planInWorker({ brief, type: kind, uses, floors, facing, fpWidth: fp.width, fpDepth: fp.depth, setbacks: kind === "flat" ? null : sb, plotWidth: plot.width });
+        if (!planned && uses) throw no(400, `These floors do not fit on ${fp.width}' × ${fp.depth}' after the open space. This kind of building needs about 17' × 30' to build on. Try fewer or smaller homes, or change the open space.`);
         if (!planned) {
             // nothing in the rules fits this footprint: the single-floor planner always answers
             const one = plans.layoutFromBrief({ brief, floors: 1, facing, fpWidth: fp.width, fpDepth: fp.depth });
@@ -691,7 +696,7 @@ async function drawFloorPlan({ body, project, userId, ready = null }) {
         };
         const artifact = await saveArtifact({
             ...planHome(project), user_id: userId, kind: "floor_plan",
-            input: { prompt: brief, type: kind, floors, plot_width: plot.width, plot_length: plot.depth, facing, ...(asked ? { built_up_sqft: asked } : {}) },
+            input: { prompt: brief, type: kind, floors, ...(uses ? { floor_uses: uses } : {}), plot_width: plot.width, plot_length: plot.depth, facing, ...(asked ? { built_up_sqft: asked } : {}) },
             text: notes, result,
             image_url: img.url, image_public_id: img.public_id,
             is_preliminary: true,

@@ -71,6 +71,7 @@ const LABEL = {
 };
 
 const EXT = 0.75;   // 9" outer wall, in feet
+const { vehicles } = require("./parkingBays");
 const V = require("./vastu");
 const INT = 0.375;  // 4½" partition
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -271,6 +272,12 @@ const PIECES = {
         s += P.rect(-0.1, d * 0.3, 0.3, 0.45, { fill: body }) + P.rect(w - 0.2, d * 0.3, 0.3, 0.45, { fill: body });                                                   // mirrors
         return s;
     },
+    scooter(P, w, d) {
+        const c = P.st.furnColor, m = w / 2;
+        return P.rect(m - 0.22, 0, 0.44, 1.5, { fill: c ? "#3A3F46" : P.ff(), r: 0.2 }) + P.rect(m - 0.22, d - 1.5, 0.44, 1.5, { fill: c ? "#3A3F46" : P.ff(), r: 0.2 })     // wheels
+            + P.rect(m - 0.62, d * 0.24, 1.24, d * 0.2, { fill: c ? "#9C4B36" : P.ff(), r: 0.35 }) + P.rect(m - 0.5, d * 0.46, 1, d * 0.46, { fill: c ? "#9C4B36" : P.ff(), r: 0.45 })   // shield, body
+            + P.rect(m - 0.4, d * 0.52, 0.8, d * 0.32, { fill: c ? "#2F343A" : "none", r: 0.35 }) + P.rect(m - 1.05, d * 0.27, 2.1, 0.22, { fill: c ? "#2F343A" : P.ff(), r: 0.1 });            // seat, handlebar
+    },
     chair(P, w, d) { return P.rect(0, 0, w, d, { fill: P.st.furnColor ? "#B98D63" : P.ff(), r: 0.3 }) + P.rect(0, 0, w, 0.45, { fill: P.st.furnColor ? "#A97D55" : P.ff(), r: 0.2 }); },
     side(P, w) { return P.circle(w / 2, w / 2, w / 2, { fill: P.wood() }); },
     washer(P, w, d) { return P.rect(0, 0, w, d, { fill: P.st.furnColor ? "#F2F4F6" : P.ff(), r: 0.12 }) + P.circle(w / 2, d / 2 + 0.1, w * 0.3, { fill: "none" }); },
@@ -464,6 +471,11 @@ function furnish(r, g) {
         tryPut("basin", 1.8, 1.4, order, [0.15, 0.85, 0.5, 0.02, 0.98].concat(FINE), {}, 0.15);
     } else if (t === "pooja") {
         tryPut("pooja", Math.min(3, r.w - 1), 1.6, ["n", "w", "e", "s"].filter(doorless).concat(["n", "w", "e", "s"]));
+    } else if (t === "parking" && /stilt|two-wheeler/i.test(r.name)) {
+        for (const v of vehicles(r)) {
+            const w = v.across ? v.d : v.w, d = v.across ? v.w : v.d, x = v.x - w / 2, y = v.y - d / 2;
+            placed.push({ piece: v.k, w: v.w, d: v.d, box: { x, y, w, d, frame: v.across ? { ox: x + w, oy: y + d, rot: 90 } : { ox: x, oy: y + d, rot: 0 } }, opts: {} });
+        }
     } else if (t === "parking") {
         const along = r.d >= r.w;
         const cw = 6, cd = Math.min(14.5, (along ? r.d : r.w) - 1);
@@ -669,6 +681,11 @@ function renderPlan(g, o = {}) {
         }
     }
     out.push(`<g id="A-FLOR">${floorG.join("")}</g>`);
+
+    // the columns under a building on stilts
+    const posts = new Map(g.rooms.flatMap((r) => r.columns || []).map((c) => [`${c.x},${c.y}`, c]));
+    const postsG = [...posts.values()].map((c) => `<rect x="${r1(Math.min(X(c.x - c.b / 2), X(c.x + c.b / 2)))}" y="${r1(Math.min(Y(c.y - c.d / 2), Y(c.y + c.d / 2)))}" width="${r1(Math.abs(X(c.b) - X(0)))}" height="${r1(Math.abs(Y(c.d) - Y(0)))}" fill="#23272C"/>`).join("");
+    if (postsG) out.push(`<g id="S-COLS">${postsG}</g>`);
 
     /* furniture (under the walls, over the floors) */
     const labelsAvoid = [];

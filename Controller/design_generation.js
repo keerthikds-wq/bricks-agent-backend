@@ -641,8 +641,8 @@ async function handleGeneration(req, res, generationType) {
             return res.status(429).json({
                 error:        true,
                 rate_limited: true,
-                message:      `Free daily limit of ${DAILY_GEN_LIMIT} AI designs reached. Upgrade to Bricks Pro for unlimited generations!`,
-                message_hi:   `आज की ${DAILY_GEN_LIMIT} AI designs की सीमा पूरी हुई। अनलिमिटेड के लिए Bricks Pro लें!`,
+                message:      `Free daily limit of ${DAILY_GEN_LIMIT} AI designs reached. Please come back tomorrow.`,
+                message_hi:   `आज की ${DAILY_GEN_LIMIT} AI designs की सीमा पूरी हुई। कृपया कल फिर आएँ।`,
                 message_te:   `రోజువారీ ${DAILY_GEN_LIMIT} AI designs పరిమితి అయిపోయింది!`,
                 used:         usageCount,
                 limit:        DAILY_GEN_LIMIT,

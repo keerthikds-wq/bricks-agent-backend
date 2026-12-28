@@ -142,6 +142,7 @@ function model(p) {
             out.push(B(0.75, w - 0.75, d * 0.36, d * 0.7, 4.2, 4.4, "#AEB6BE"));   // roof
             break;
         }
+        case "scooter": out.push(B(w * 0.38, w * 0.62, 0, d, 0, 1.3, "#25282B"), B(w * 0.25, w * 0.75, d * 0.45, d * 0.95, 1, 2.5, "#9C4B36"), B(w * 0.22, w * 0.78, d * 0.22, d * 0.3, 0.8, 3.2, "#9C4B36")); break;
         case "chair": out.push(B(0, w, 0, d, 0, 1.5, "#B98D63"), B(0, w, 0, 0.45, 1.5, 3, "#A97D55")); break;
         case "washer": out.push(B(0, w, 0, d, 0, 2.8, "#F1F3F5")); break;
         case "desk": out.push(B(0, w, 0, d, 2.3, 2.5, "#C49A6C"), B(0.1, w - 0.1, 0.1, d - 0.1, 0, 2.3, "#A27650", { legs: true }), B(w / 2 - 0.75, w / 2 + 0.75, d + 0.15, d + 1.55, 0, 1.5, "#3E4A57")); break;

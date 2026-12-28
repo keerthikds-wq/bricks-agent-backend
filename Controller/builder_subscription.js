@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const User = require("../Model/User");
 const SubscriptionLog = require("../Model/SubscriptionLog");
-const { PLANS, publicPlans, getStatus, TRIAL_DAYS } = require("../Utils/subscription");
+const { PLANS, publicPlans, getStatus, TRIAL_DAYS, billingOn } = require("../Utils/subscription");
 const { callerId } = require("../Middleware/projectAccess");
 
 const ok   = (res, data, s = 200) => res.status(s).json({ success: true, data });
@@ -36,6 +36,8 @@ exports.mySubscription = async (req, res) => {
     try {
         const user = await User.findById(callerId(req));
         if (!user) return fail(res, 404, "User not found");
+        // nothing to buy yet: no plan and no prices to show
+        if (!billingOn()) return ok(res, { subscription: null, plans: [], billing: false });
         return ok(res, { subscription: await getStatus(user), plans: publicPlans() });
     } catch (err) {
         console.error("mySubscription error:", err);
@@ -49,6 +51,7 @@ exports.createOrder = async (req, res) => {
         const user = await User.findById(callerId(req));
         if (!user) return fail(res, 404, "User not found");
         if (user.role !== "builder") return fail(res, 403, "Only builder accounts can subscribe");
+        if (!billingOn()) return fail(res, 409, "Bricks Agent is free for now. There is nothing to pay.");
 
         const plan = PLANS[req.body.plan];
         if (!plan || req.body.plan === "trial") return fail(res, 400, "Choose a valid plan");
