@@ -7,7 +7,8 @@
  * The worker knows nothing of the database. It answers with plain data, or says why not.
  */
 const { Worker, isMainThread, parentPort, workerData } = require("worker_threads");
-const MAX_MS = 240000;
+// A set takes about 25 s of full processor time; a small host gives a part of one, so it may need minutes.
+const MAX_MS = 14 * 60 * 1000;
 
 if (!isMainThread && workerData && workerData.drawing) work(workerData.drawing).catch((e) => parentPort.postMessage({ done: { status: "failed", message: "", error: String(e.stack || e).slice(0, 2000) } }));
 
