@@ -26,7 +26,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const admin = require("firebase-admin");
+const admin = require("./later")(() => require("firebase-admin")); // heavy: on first use
 
 const ROOT = path.join(__dirname, "..");
 

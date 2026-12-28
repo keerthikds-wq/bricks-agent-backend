@@ -10,7 +10,9 @@ const server = app.listen(PORT, () => console.log(`Bricks Agent server started o
 // building the credential succeeds offline, so push notifications failed
 // silently for months. Non-fatal on purpose — a dead credential should not
 // stop the API serving — but it must never again be invisible.
-require('./Utils/firebase').verifyAtStartup().catch(() => {});
+//
+// Half a minute in: whoever's opening the app woke this server, and goes first.
+setTimeout(() => require('./Utils/firebase').verifyAtStartup().catch(() => {}), 30 * 1000);
 
 // Realtime project rooms (builder-centric merge). Attaches to the same HTTP
 // server so the live project feed pushes without polling. Safe no-op if

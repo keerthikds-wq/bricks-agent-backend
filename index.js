@@ -1,16 +1,9 @@
 require("dotenv").config();
-const { express, app, cors, connect, cookieParser, session, cloudinary } = require('./config');
-const serverless = require('serverless-http');
+const { express, app, cors, connect, cookieParser, session } = require('./config');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
-
-cloudinary.config({
-    cloud_name: process.env.CLOUDANARY_CLOUD_NAME,
-    api_key:    process.env.CLOUDANARY_API_KEY,
-    api_secret: process.env.CLOUDANARY_API_SECRET,
-});
 
 // Render puts one proxy in front of the app: trust it, so req.ip is the phone's address, not
 // the proxy's. Without this every user shared one rate-limit bucket (and secure cookies
@@ -182,5 +175,6 @@ app.use((err, req, res, next) => {
     });
 });
 
-module.exports.handler = serverless(app);
+let lambda;
+module.exports.handler = (...a) => (lambda ??= require('serverless-http')(app))(...a);
 module.exports.app = app;

@@ -1,7 +1,7 @@
 const Subcategory = require("../Model/Subcategory");
 const { fs, path } = require('../config');
 const { randomString } = require('../Utils');
-const {ObjectId}=require('mongodb')
+const {ObjectId}=require('mongoose').Types; // the driver mongoose already has, not a second copy
 
 const addSubcategory = async (req, res, next) => {
     try {

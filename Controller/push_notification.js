@@ -1,4 +1,4 @@
-var admin=require("firebase-admin");
+const admin=require("../Utils/later")(()=>require("firebase-admin"));
 const {StatusCodes}=require("http-status-codes");
 const Notification=require("../Model/Notification")
 const Allusernotification=require("../Model/allusernotification");

@@ -1,4 +1,4 @@
-const admin = require("firebase-admin");
+const admin = require("./later")(() => require("firebase-admin"));
 const ProjectNotification = require("../Model/ProjectNotification");
 const ProjectMember       = require("../Model/ProjectMember");
 const Project             = require("../Model/Project");

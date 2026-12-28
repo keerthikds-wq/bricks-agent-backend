@@ -1,4 +1,4 @@
-const Razorpay        = require('razorpay');
+const later           = require('../Utils/later');
 const crypto          = require('crypto');
 const { StatusCodes } = require('http-status-codes');
 const SellerPremium   = require('../Model/sellerpremium');
@@ -6,10 +6,10 @@ const BuyerPremium    = require('../Model/premium');
 const MasonryPremium  = require('../Model/MasonryPremium');
 const Package         = require('../Model/Package');
 
-const razorpay = new Razorpay({
+const razorpay = later(() => new (require('razorpay'))({
     key_id:     process.env.RAZORPAY_KEY_ID     || 'rzp_test_Rjse3RiytiS7dE',
     key_secret: process.env.RAZORPAY_KEY_SECRET || 'REPLACE_WITH_YOUR_SECRET',
-});
+}));
 
 function _verifySignature(orderId, paymentId, signature) {
     const body     = orderId + '|' + paymentId;

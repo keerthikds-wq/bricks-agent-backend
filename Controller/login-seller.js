@@ -2,7 +2,6 @@ const { jwt, sg_mail, md5, fs, path, app } = require('../config');
 const Seller = require("../Model/Seller");
 const Otp = require('../Model/Otp');
 const { randomString } = require('../Utils');
-const axios = require('axios');
 const { sendOtp } = require("../Utils/sms");
 const cloudinary = require("../Utils/cloudinary");
 

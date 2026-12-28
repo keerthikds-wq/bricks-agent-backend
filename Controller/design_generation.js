@@ -21,9 +21,10 @@
  *   4. Completed record contains output_images[] with Cloudinary URLs
  */
 
-const axios      = require('axios');
+const later      = require('../Utils/later');
+const axios      = later(() => require('axios'));
 const FormData   = require('form-data');
-const cloudinary = require('cloudinary').v2;
+const { cloudinary } = require('../config');
 const multer     = require('../Utils/multer');
 
 const DesignGeneration = require('../Model/DesignGeneration');

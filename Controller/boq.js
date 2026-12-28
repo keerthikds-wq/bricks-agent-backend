@@ -1,5 +1,5 @@
 const BOQ        = require("../Model/BOQ");
-const cloudinary = require("cloudinary").v2;
+const { cloudinary } = require("../config");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // INDIAN CONSTRUCTION THUMB RULES

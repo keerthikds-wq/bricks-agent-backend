@@ -1,11 +1,5 @@
-require("dotenv").config();
-const { v2: cloudinary } = require("cloudinary");
-
-cloudinary.config({
-    cloud_name: process.env.CLOUDANARY_CLOUD_NAME,
-    api_key:    process.env.CLOUDANARY_API_KEY,
-    api_secret: process.env.CLOUDANARY_API_SECRET,
-});
+// the one picture store, set up and loaded on first use (config.js)
+const { cloudinary } = require("../config");
 
 /**
  * Upload a file (local path, URL, or base64 data URI) to Cloudinary.
@@ -20,5 +14,4 @@ const uploads = (file, folder) => {
     });
 };
 
-module.exports = cloudinary;
-module.exports.uploads = uploads;
+module.exports = { get uploader() { return cloudinary.uploader; }, uploads };

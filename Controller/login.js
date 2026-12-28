@@ -2,7 +2,6 @@ const { jwt, sg_mail, md5, fs, path, app, cloudinary } = require('../config');
 const User = require("../Model/User");
 const Otp = require('../Model/Otp');
 const { randomString } = require('../Utils');
-const axios = require('axios');
 const { sendOtp } = require("../Utils/sms");
 
 const loginUser = async (req, res, next) => {
